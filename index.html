@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TryTrabby — SalesOps &amp; Daily Accounting Hub</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            brand: {
+              50: '#ecfeff',
+              100: '#cffafe',
+              500: '#0891b2',
+              600: '#0b6e8c',
+              700: '#084c6e',
+              900: '#06334d'
+            },
+            lagoon: {
+              50: '#f0fdfa',
+              100: '#ccfbf1',
+              600: '#0d9488'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="min-h-screen flex flex-col overflow-x-hidden">
+  <!-- Top Header -->
+  <header id="internalAppHeader" class="bg-white/90 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between gap-2 py-2.5 sm:py-3">
+        <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <img id="appBrandLogo" src="logo.png" alt="TryTrabby Logo" class="h-10 sm:h-11 w-auto object-contain shrink-0 drop-shadow-xs" />
+          <div class="min-w-0">
+            <h1 class="text-sm sm:text-lg font-bold text-brand-900 truncate">TryTrabby SalesOps</h1>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <label class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-xs font-medium text-slate-700 cursor-pointer transition" title="Change active working date">
+            <i data-lucide="calendar" class="w-3.5 h-3.5 text-brand-600"></i>
+            <input id="globalTodayPicker" type="date" class="bg-transparent text-xs font-semibold text-slate-800 focus:outline-none cursor-pointer" />
+          </label>
+          <div class="relative">
+            <button id="btnMobileMoreMenu" type="button" class="md:hidden p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100" title="More options">
+              <i data-lucide="more-vertical" class="w-4 h-4"></i>
+            </button>
+            <div id="mobileMoreDropdown" class="hidden md:hidden absolute right-0 mt-1.5 w-44 bg-white rounded-xl shadow-lg border border-slate-200 py-1.5 z-50">
+              <button id="btnMobImportCsv" type="button" class="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2">
+                <i data-lucide="upload" class="w-3.5 h-3.5 text-brand-600"></i> Import CSV
+              </button>
+
+            </div>
+          </div>
+          <button id="btnOpenImportCsv" type="button" class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-lg border border-slate-200 transition">
+            <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+            <span>Import CSV</span>
+          </button>
+
+          <button id="btnOpenNewSale" type="button" class="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl bg-brand-700 hover:bg-brand-900 text-white text-xs sm:text-sm font-semibold shadow-sm whitespace-nowrap transition">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">Log Sold Package</span>
+            <span class="sm:hidden">New Sale</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Desktop Navigation Tabs -->
+      <nav class="hidden md:flex items-center gap-1.5 overflow-x-auto pb-2.5 pt-0.5" aria-label="Primary Views">
+        <button data-tab="radar" type="button" class="nav-tab tab-active inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition">
+          <i data-lucide="bell-ring" class="w-4 h-4"></i>
+          <span>Payment Radar</span>
+          <span id="badgeUrgentCount" class="px-1.5 py-0.5 text-[11px] font-bold rounded-full bg-rose-500 text-white">0</span>
+        </button>
+        <button data-tab="pipeline" type="button" class="nav-tab tab-inactive inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition">
+          <i data-lucide="kanban" class="w-4 h-4"></i>
+          <span>Operations Pipeline</span>
+        </button>
+        <button data-tab="sales" type="button" class="nav-tab tab-inactive inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition">
+          <i data-lucide="briefcase" class="w-4 h-4"></i>
+          <span>Sales Handover</span>
+        </button>
+        <button data-tab="cabs" type="button" class="nav-tab tab-inactive inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition">
+          <i data-lucide="car" class="w-4 h-4"></i>
+          <span>Cab Logistics</span>
+          <span id="badgeCabPending" class="px-1.5 py-0.5 text-[11px] font-bold rounded-full bg-indigo-100 text-indigo-700">0</span>
+        </button>
+        <button data-tab="accounting" type="button" class="nav-tab tab-inactive inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition">
+          <i data-lucide="indian-rupee" class="w-4 h-4"></i>
+          <span>Daily Accounting</span>
+        </button>
+        <button data-tab="reports" type="button" class="nav-tab tab-inactive inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition">
+          <i data-lucide="file-bar-chart" class="w-4 h-4"></i>
+          <span>Reports</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main id="internalAppMain" class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 pb-24 md:pb-8">
+    <!-- TAB 1: PAYMENT RADAR -->
+    <section id="view-radar" class="space-y-6">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <button type="button" data-kpi-filter="overdue" class="kpi-card text-left bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 hover:border-slate-300 hover:shadow-sm transition cursor-pointer focus:outline-none">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+            <span class="text-xs font-medium text-slate-500">Overdue Payouts</span>
+          </div>
+          <p id="kpiOverdueAmt" class="mt-2.5 text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">₹0</p>
+          <p id="kpiOverdueSub" class="mt-1 text-xs text-rose-600 font-medium">0 items past due</p>
+        </button>
+
+        <button type="button" data-kpi-filter="today" class="kpi-card text-left bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 hover:border-slate-300 hover:shadow-sm transition cursor-pointer focus:outline-none">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+            <span class="text-xs font-medium text-slate-500">Due Today</span>
+          </div>
+          <p id="kpiDueTodayAmt" class="mt-2.5 text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">₹0</p>
+          <p id="kpiDueTodaySub" class="mt-1 text-xs text-slate-500">0 payments today</p>
+        </button>
+
+        <button type="button" data-kpi-filter="next48" class="kpi-card text-left bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 hover:border-slate-300 hover:shadow-sm transition cursor-pointer focus:outline-none">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-sky-500"></span>
+            <span class="text-xs font-medium text-slate-500">Next 48 Hours</span>
+          </div>
+          <p id="kpiDue48Amt" class="mt-2.5 text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">₹0</p>
+          <p id="kpiDue48Sub" class="mt-1 text-xs text-slate-500">Upcoming payouts</p>
+        </button>
+
+        <button type="button" data-kpi-filter="verify" class="kpi-card text-left bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 hover:border-slate-300 hover:shadow-sm transition cursor-pointer focus:outline-none">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+            <span class="text-xs font-medium text-slate-500">Ops Verification</span>
+          </div>
+          <p id="kpiEmailCount" class="mt-2.5 text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">0</p>
+          <p id="kpiEmailSub" class="mt-1 text-xs text-slate-500">Pending quote check</p>
+        </button>
+      </div>
+
+      <!-- Urgent Action Queue -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <h2 class="text-base font-bold text-slate-900">Action Queue</h2>
+            <button id="btnCopyOpsDigest" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold transition">
+              <i data-lucide="message-square-share" class="w-3.5 h-3.5"></i>
+              <span>Copy Today's WhatsApp Digest</span>
+            </button>
+          </div>
+          <div class="flex items-center gap-2">
+            <div class="relative flex-1">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="radarSearchInput" type="text" placeholder="Search guest, ID, hotel, cab..." class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <button id="btnToggleRadarFilters" type="button" class="md:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-700 shrink-0">
+              <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-brand-600"></i>
+              <span>Filters</span>
+            </button>
+          </div>
+          <div id="radarFiltersPanel" class="hidden md:grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+            <select id="radarFilterSelect" class="w-full text-xs border border-slate-300 rounded-xl px-2.5 py-2 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
+              <option value="all">All Actionable Items</option>
+              <option value="overdue">Overdue Only</option>
+              <option value="today">Due Today</option>
+              <option value="next48">Due Next 48 Hours</option>
+              <option value="advance">50% Advance Due</option>
+              <option value="balance">Pre-Check-in Balance Due</option>
+              <option value="verify">Pending Ops Verification</option>
+            </select>
+            <select id="radarTypeFilter" class="w-full text-xs border border-slate-300 rounded-xl px-2.5 py-2 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
+              <option value="all">All Services</option>
+              <option value="hotel">Hotels Only</option>
+              <option value="ferry">Ferries Only</option>
+              <option value="cab">Cab Logistics Only</option>
+              <option value="extra">Extra Services Only</option>
+            </select>
+            <select id="radarIslandFilter" class="w-full text-xs border border-slate-300 rounded-xl px-2.5 py-2 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
+              <option value="all">All Islands</option>
+              <option value="havelock">Swaraj Dweep (Havelock)</option>
+              <option value="port blair">Sri Vijaya Puram (Port Blair)</option>
+              <option value="neil">Shaheed Dweep (Neil)</option>
+            </select>
+            <select id="radarSortSelect" class="w-full text-xs border border-slate-300 rounded-xl px-2.5 py-2 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
+              <option value="urgency">Sort: Urgency</option>
+              <option value="amount_desc">Sort: Highest Amount</option>
+              <option value="checkin_asc">Sort: Earliest Check-in</option>
+            </select>
+            <button id="btnClearRadarFilters" type="button" class="hidden w-full px-2.5 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-xl border border-rose-200 transition">
+              Clear Filters
+            </button>
+          </div>
+        </div>
+        <div id="radarListContainer" class="divide-y divide-slate-100"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: OPERATIONS PIPELINE -->
+    <section id="view-pipeline" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200/90 p-3.5 sm:p-4 shadow-sm space-y-3">
+        <div class="flex items-center gap-2">
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="pipelineSearch" type="text" placeholder="Search client, ID, hotel, ferry..." class="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <button id="btnTogglePipeFilters" type="button" class="md:hidden inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-700 shrink-0">
+            <i data-lucide="sliders-horizontal" class="w-4 h-4 text-brand-600"></i>
+            <span>Filters</span>
+          </button>
+        </div>
+        <div id="pipelineFiltersPanel" class="hidden md:grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+          <select id="pipelineStatusFilter" class="w-full text-xs sm:text-sm border border-slate-300 rounded-xl px-3 py-2 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <option value="all">All Item Statuses</option>
+            <option value="pending_verification">Pending Ops Verification</option>
+            <option value="advance_due">50% Advance Due</option>
+            <option value="balance_due">Balance Due Before Check-in</option>
+            <option value="settled">Fully Settled</option>
+          </select>
+          <select id="pipelineTypeFilter" class="w-full text-xs sm:text-sm border border-slate-300 rounded-xl px-3 py-2 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <option value="all">All Services</option>
+            <option value="hotel">Hotels Only</option>
+            <option value="ferry">Ferries Only</option>
+            <option value="cab">Cab Logistics Only</option>
+            <option value="extra">Extra Services Only</option>
+          </select>
+          <select id="pipelineIslandFilter" class="w-full text-xs sm:text-sm border border-slate-300 rounded-xl px-3 py-2 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <option value="all">All Islands</option>
+            <option value="havelock">Havelock</option>
+            <option value="port blair">Port Blair</option>
+            <option value="neil">Neil Island</option>
+          </select>
+          <select id="pipelineClientFilter" class="w-full text-xs sm:text-sm border border-slate-300 rounded-xl px-3 py-2 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <option value="all">All Client Balances</option>
+            <option value="due">Client Balance Pending</option>
+            <option value="paid">Client Fully Paid</option>
+          </select>
+          <select id="pipelineWindowFilter" class="w-full text-xs sm:text-sm border border-slate-300 rounded-xl px-3 py-2 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <option value="all">All Arrival Dates</option>
+            <option value="7d">Arriving Next 7 Days</option>
+            <option value="15d">Arriving Next 15 Days</option>
+            <option value="custom">Specific Date / Range...</option>
+          </select>
+          <div id="pipelineCustomDateBox" class="hidden sm:col-span-2 lg:col-span-5 flex flex-wrap items-center gap-2 pt-1">
+            <input id="pipelineDateFrom" type="date" title="Specific date or start of range" class="flex-1 min-w-[130px] text-xs sm:text-sm border border-slate-300 rounded-xl px-3 py-2 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            <span class="text-xs text-slate-400">to</span>
+            <input id="pipelineDateTo" type="date" title="End of range (leave blank for exact date)" class="flex-1 min-w-[130px] text-xs sm:text-sm border border-slate-300 rounded-xl px-3 py-2 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+        </div>
+      </div>
+
+      <div id="pipelineContainer" class="space-y-4"></div>
+    </section>
+
+    <!-- TAB 3: SALES HANDOVER -->
+    <section id="view-sales" class="hidden space-y-6">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-200">
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">Sales Handover</h2>
+        </div>
+
+        <form id="salesHandoverForm" class="mt-5 space-y-6">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Client / Group Name *</label>
+              <input id="saleClientName" type="text" required placeholder="e.g., Arjun Mehta (Family)" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Client WhatsApp / Phone *</label>
+              <input id="saleClientPhone" type="text" required placeholder="e.g., +91 98450 11223" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Pax &amp; Package Title *</label>
+              <input id="salePackageTitle" type="text" required placeholder="e.g., 4 Pax • 5N/6D Port Blair-Havelock-Neil" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Arrival / Trip Start Date *</label>
+              <input id="saleStartDate" type="date" required value="2026-12-10" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Client Selling Price (₹) *</label>
+              <input id="saleSellingPrice" type="number" min="1000" required placeholder="e.g., 145000" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Client Advance Received Now (₹)</label>
+              <input id="saleClientAdvance" type="number" min="0" value="0" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+            </div>
+          </div>
+
+          <!-- Guest Composition -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">No. of Adults *</label>
+              <input id="saleAdults" type="number" min="1" value="2" required class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">Children (5–12 Years)</label>
+              <input id="saleChildren512" type="number" min="0" value="0" class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">Children (Below 5 Years)</label>
+              <input id="saleChildrenUnder5" type="number" min="0" value="0" class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">Extra Mattress (Adult)</label>
+              <input id="saleExtraAdult" type="number" min="0" value="0" class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">Extra Mattress (Child)</label>
+              <input id="saleExtraChild" type="number" min="0" value="0" class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+            </div>
+          </div>
+
+          <!-- Dynamic Vendor Line Items -->
+          <div class="border-t border-slate-200 pt-5">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-slate-900">Package Services</h3>
+              <div class="flex flex-wrap gap-2">
+                <button id="btnAddHotelRow" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 transition">
+                  <i data-lucide="building-2" class="w-3.5 h-3.5"></i> + Add Hotel
+                </button>
+                <button id="btnAddFerryRow" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-200 transition">
+                  <i data-lucide="ship" class="w-3.5 h-3.5"></i> + Add Ferry
+                </button>
+                <button id="btnAddExtraRow" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition">
+                  <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> + Add Extra Service
+                </button>
+              </div>
+            </div>
+            <div id="saleVendorRows" class="space-y-3"></div>
+          </div>
+
+          <div class="flex flex-wrap justify-end gap-3 pt-3 border-t border-slate-200">
+            <button id="btnSaleGroupWa" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-sm font-semibold transition">
+              <i data-lucide="message-square-plus" class="w-4 h-4"></i>
+              <span>Create Group WhatsApp Message</span>
+            </button>
+            <button type="submit" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition">
+              <i data-lucide="send" class="w-4 h-4"></i>
+              <span>Handover to Operations</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- TAB: CAB LOGISTICS & VENDOR BILLING -->
+    <section id="view-cabs" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Create Cab Duty Sheet -->
+        <div class="lg:col-span-5 bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
+          <h2 class="text-base font-bold text-slate-900">New Cab Duty Sheet</h2>
+          <form id="formCabSheet" class="space-y-3.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Select Booking *</label>
+              <select id="cabBookingSelect" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"></select>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Island *</label>
+                <select id="cabIslandSelect" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+                  <option value="Port Blair">Port Blair</option>
+                  <option value="Havelock">Havelock</option>
+                  <option value="Neil">Neil</option>
+                  <option value="Multi-Island">Multi-Island</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Cab Vendor Name *</label>
+                <input id="cabVendorName" type="text" required placeholder="e.g., Andaman Fleet" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Vendor Phone</label>
+                <input id="cabVendorPhone" type="text" placeholder="+91 94742 11220" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+              </div>
+            </div>
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-semibold text-slate-700">Cab Schedule / Duties</label>
+                <button id="btnAddCabDutyRow" type="button" class="text-xs font-semibold text-brand-700 hover:text-brand-800">+ Add Day / Trip</button>
+              </div>
+              <div id="cabDutyRows" class="space-y-2"></div>
+            </div>
+            <button type="submit" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+              <i data-lucide="link" class="w-4 h-4"></i>
+              <span>Save &amp; Generate Vendor Billing Link</span>
+            </button>
+          </form>
+        </div>
+
+        <!-- Cab Logistics Tracker -->
+        <div class="lg:col-span-7 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-base font-bold text-slate-900">Cab Billing Tracker</h3>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="cabIslandFilter" class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-700">
+                <option value="all">All Islands</option>
+                <option value="Port Blair">Port Blair</option>
+                <option value="Havelock">Havelock</option>
+                <option value="Neil">Neil</option>
+                <option value="Multi-Island">Multi-Island</option>
+              </select>
+              <select id="cabStatusFilter" class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-700">
+                <option value="all">All Cab Sheets</option>
+                <option value="pending_vendor">Awaiting Vendor Bill</option>
+                <option value="sent_for_payment">Sent for Payment (3-Day SLA)</option>
+                <option value="cleared">Cleared / Paid</option>
+              </select>
+            </div>
+          </div>
+          <div id="cabSheetsList" class="divide-y divide-slate-100"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: DAILY ACCOUNTING -->
+    <section id="view-accounting" class="hidden space-y-6">
+      <!-- Date Selector & Daily KPIs -->
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex items-center gap-3">
+          <label for="acctDateInput" class="text-xs font-semibold uppercase tracking-wider text-slate-600">Daily Register Date:</label>
+          <input id="acctDateInput" type="date" value="2026-11-30" class="text-sm font-medium border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btnLogClientPayment" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition">
+            <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Record Client Receipt
+          </button>
+          <button id="btnExportCsv" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i> Export Ledger CSV
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <button type="button" data-acct-card="inflow" class="acct-kpi-card text-left bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 hover:border-slate-300 hover:shadow-sm transition cursor-pointer focus:outline-none">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span class="text-xs font-medium text-slate-500">Day Collections</span>
+          </div>
+          <p id="acctInflow" class="mt-2.5 text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">₹0</p>
+          <p class="mt-1 text-xs text-emerald-600 font-medium">Filter receipts</p>
+        </button>
+        <button type="button" data-acct-card="outflow" class="acct-kpi-card text-left bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 hover:border-slate-300 hover:shadow-sm transition cursor-pointer focus:outline-none">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+            <span class="text-xs font-medium text-slate-500">Day Payouts</span>
+          </div>
+          <p id="acctOutflow" class="mt-2.5 text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">₹0</p>
+          <p class="mt-1 text-xs text-rose-600 font-medium">Filter payouts</p>
+        </button>
+        <button type="button" data-acct-card="payables" class="acct-kpi-card text-left bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 hover:border-slate-300 hover:shadow-sm transition cursor-pointer focus:outline-none">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+            <span class="text-xs font-medium text-slate-500">Pending Payables</span>
+          </div>
+          <p id="acctPendingPayables" class="mt-2.5 text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">₹0</p>
+          <p class="mt-1 text-xs text-slate-500">View unpaid vendors</p>
+        </button>
+        <button type="button" data-acct-card="receivables" class="acct-kpi-card text-left bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 hover:border-slate-300 hover:shadow-sm transition cursor-pointer focus:outline-none">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-brand-600"></span>
+            <span class="text-xs font-medium text-slate-500">Client Receivables</span>
+          </div>
+          <p id="acctReceivables" class="mt-2.5 text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">₹0</p>
+          <p class="mt-1 text-xs text-slate-500">View unpaid clients</p>
+        </button>
+      </div>
+
+      <!-- Accounting Drilldown Panel (Payables / Receivables) -->
+      <div id="acctDrilldownPanel" class="hidden bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3">
+          <div>
+            <h3 id="acctDrilldownTitle" class="text-sm font-bold text-slate-900">Breakdown</h3>
+            <p id="acctDrilldownSub" class="text-xs text-slate-500"></p>
+          </div>
+          <button id="btnCloseAcctDrilldown" type="button" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <div id="acctDrilldownBody" class="divide-y divide-slate-100"></div>
+      </div>
+
+
+
+
+
+      <!-- Daily Transaction Ledger -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <h3 class="text-sm font-bold text-slate-900">Accounting Transaction Ledger</h3>
+          <div class="flex items-center gap-2">
+            <select id="ledgerTypeFilter" class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-700">
+              <option value="all">All Entries</option>
+              <option value="inflow">Client Receipts (Inflow)</option>
+              <option value="outflow">Vendor Payouts (Outflow)</option>
+            </select>
+            <select id="ledgerDateScope" class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-700">
+              <option value="all">All Dates</option>
+              <option value="selected">Selected Date Only</option>
+            </select>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                <th class="px-4 py-3">Date</th>
+                <th class="px-4 py-3">Type</th>
+                <th class="px-4 py-3">Booking / Client</th>
+                <th class="px-4 py-3">Vendor / Description</th>
+                <th class="px-4 py-3">Mode &amp; Ref</th>
+                <th class="px-4 py-3 text-right">Amount</th>
+              </tr>
+            </thead>
+            <tbody id="ledgerTableBody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: REPORTS (HOTELS, FERRIES, CAB LOGISTICS & EXTRA SERVICES) -->
+    <section id="view-reports" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
+        <div class="px-4 sm:px-5 py-4 border-b border-slate-200 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <h2 class="text-base font-bold text-slate-900">Vendor Payment Reports</h2>
+            <button id="btnDownloadVendorReport" type="button" class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold rounded-lg bg-brand-600 hover:bg-brand-700 text-white shadow-sm transition w-full sm:w-auto">
+              <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Download Vendor Report CSV
+            </button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Category</label>
+              <select id="reportCategorySelect" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white text-slate-700">
+                <option value="all">All Vendors</option>
+                <option value="hotel">Hotels</option>
+                <option value="ferry">Ferries</option>
+                <option value="cab">Cab Logistics</option>
+                <option value="extra">Extra Services / Add-Ons</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Specific Vendor</label>
+              <select id="reportVendorSelect" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white text-slate-700">
+                <option value="all">All Selected Category</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">From Date</label>
+              <input id="reportDateFrom" type="date" value="2026-11-01" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white text-slate-700" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">To Date</label>
+              <input id="reportDateTo" type="date" value="2026-12-31" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white text-slate-700" />
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2 flex items-center justify-between sm:block sm:text-right">
+              <span class="block text-[11px] font-semibold text-slate-500 uppercase">Total Paid in Range</span>
+              <span id="reportRangeTotal" class="text-lg font-bold text-slate-900">₹0</span>
+            </div>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                <th class="px-4 py-3">Type</th>
+                <th class="px-4 py-3">Vendor Name</th>
+                <th class="px-4 py-3">Payments</th>
+                <th class="px-4 py-3 text-right">Total Paid (₹)</th>
+                <th class="px-4 py-3 text-right">Report</th>
+              </tr>
+            </thead>
+            <tbody id="vendorReportBody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Navigation Bar -->
+  <nav id="internalMobileNav" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-lg grid grid-cols-6" aria-label="Mobile Navigation">
+    <button data-tab="radar" type="button" class="nav-tab-mob flex flex-col items-center justify-center py-2 px-1 text-[10px] font-semibold text-brand-600 relative">
+      <i data-lucide="bell-ring" class="w-4 h-4 mb-0.5"></i>
+      <span>Radar</span>
+      <span id="mobBadgeUrgent" class="absolute top-1 right-2 px-1 rounded-full text-[9px] font-bold bg-rose-500 text-white">0</span>
+    </button>
+    <button data-tab="pipeline" type="button" class="nav-tab-mob flex flex-col items-center justify-center py-2 px-1 text-[10px] font-medium text-slate-500">
+      <i data-lucide="kanban" class="w-4 h-4 mb-0.5"></i>
+      <span>Pipeline</span>
+    </button>
+    <button data-tab="sales" type="button" class="nav-tab-mob flex flex-col items-center justify-center py-2 px-1 text-[10px] font-medium text-slate-500">
+      <i data-lucide="briefcase" class="w-4 h-4 mb-0.5"></i>
+      <span>Sales</span>
+    </button>
+    <button data-tab="cabs" type="button" class="nav-tab-mob flex flex-col items-center justify-center py-2 px-1 text-[10px] font-medium text-slate-500 relative">
+      <i data-lucide="car" class="w-4 h-4 mb-0.5"></i>
+      <span>Cabs</span>
+      <span id="mobBadgeCabs" class="absolute top-1 right-2 px-1 rounded-full text-[9px] font-bold bg-indigo-100 text-indigo-700">0</span>
+    </button>
+    <button data-tab="accounting" type="button" class="nav-tab-mob flex flex-col items-center justify-center py-2 px-1 text-[10px] font-medium text-slate-500">
+      <i data-lucide="indian-rupee" class="w-4 h-4 mb-0.5"></i>
+      <span>Accounts</span>
+    </button>
+    <button data-tab="reports" type="button" class="nav-tab-mob flex flex-col items-center justify-center py-2 px-1 text-[10px] font-medium text-slate-500">
+      <i data-lucide="file-bar-chart" class="w-4 h-4 mb-0.5"></i>
+      <span>Reports</span>
+    </button>
+  </nav>
+
+  <!-- MODAL: HOTEL AVAILABILITY EMAIL -->
+  <div id="modalEmail" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xl w-full shadow-xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Draft Hotel Availability &amp; Rate Email</h3>
+        <button data-close-modal="modalEmail" type="button" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-5 space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div>
+            <span class="text-slate-500">To Hotel Email:</span>
+            <input id="emailToInput" type="email" class="mt-1 w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-slate-800" />
+          </div>
+          <div>
+            <span class="text-slate-500">Subject:</span>
+            <input id="emailSubjectInput" type="text" class="mt-1 w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-slate-800" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-500 mb-1">Email Body (Ready to Copy &amp; Send):</label>
+          <textarea id="emailBodyTextarea" rows="9" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-lg font-mono text-slate-800 focus:ring-2 focus:ring-brand-500 focus:outline-none"></textarea>
+        </div>
+      </div>
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap justify-end gap-2">
+        <button id="btnCopyEmail" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700">
+          <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy Email
+        </button>
+        <button id="btnMarkEmailSent" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-brand-600 hover:bg-brand-700 text-white">
+          <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> Mark Email Sent
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: OPS VERIFICATION & PAYOUT APPROVAL -->
+  <div id="modalQuote" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Ops Verification &amp; Payout Approval</h3>
+        <button data-close-modal="modalQuote" type="button" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="formConfirmQuote" class="p-5 space-y-3.5">
+        <div id="quoteVendorLabel" class="text-xs font-medium text-slate-700 bg-indigo-50/70 p-3 rounded-lg border border-indigo-200"></div>
+        <div class="space-y-2 bg-slate-50 p-3 rounded-lg border border-slate-200 text-xs">
+          <label class="flex items-start gap-2 cursor-pointer">
+            <input id="verifyOrigQuoteChk" type="checkbox" required class="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+            <span class="text-slate-700">Verified against <strong>original Sales quote</strong> (room category, pax, meal plan &amp; dates match)</span>
+          </label>
+          <label class="flex items-start gap-2 cursor-pointer">
+            <input id="verifyHotelEmailChk" type="checkbox" required class="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+            <span class="text-slate-700">Verified against <strong>hotel confirmation email</strong> &amp; agreed net rate</span>
+          </label>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Approved Net Cost (₹) *</label>
+            <input id="quoteTotalCost" type="number" min="1" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Payout / 50% Adv Due *</label>
+            <input id="quoteAdvanceDueDate" type="date" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Hotel Email / Quote Ref *</label>
+            <input id="quoteRefInput" type="text" required placeholder="e.g., SS-HL-8821" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Approved By (Ops)</label>
+            <input id="verifyOpsName" type="text" placeholder="e.g., Karthick" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button data-close-modal="modalQuote" type="button" class="px-3.5 py-2 text-xs font-semibold rounded-lg border border-slate-300 text-slate-700">Cancel</button>
+          <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white">
+            <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> Approve for Payout
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: LOG VENDOR PAYMENT -->
+  <div id="modalPayVendor" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 id="payModalTitle" class="text-base font-bold text-slate-900">Record Vendor Payment</h3>
+        <button data-close-modal="modalPayVendor" type="button" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="formPayVendor" class="p-5 space-y-4">
+        <div id="payVendorSummary" class="text-xs text-slate-700 bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-1"></div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Amount Paying (₹) *</label>
+            <input id="payAmountInput" type="number" min="1" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Payment Date *</label>
+            <input id="payDateInput" type="date" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Payment Mode *</label>
+            <select id="payModeSelect" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+              <option value="NEFT/IMPS">NEFT / IMPS</option>
+              <option value="UPI">UPI</option>
+              <option value="Corporate Card">Corporate Card</option>
+              <option value="Cash">Cash</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">UTR / Ref No. *</label>
+            <input id="payUtrInput" type="text" required placeholder="e.g., UTR611309821" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button data-close-modal="modalPayVendor" type="button" class="px-3.5 py-2 text-xs font-semibold rounded-lg border border-slate-300 text-slate-700">Cancel</button>
+          <button type="submit" class="px-4 py-2 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white">Save Payment &amp; Post to Ledger</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: LOG CLIENT RECEIPT -->
+  <div id="modalClientReceipt" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Record Client Payment Receipt</h3>
+        <button data-close-modal="modalClientReceipt" type="button" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="formClientReceipt" class="p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Select Booking *</label>
+          <select id="clientReceiptBooking" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"></select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Amount Received (₹) *</label>
+            <input id="clientReceiptAmt" type="number" min="1" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Date *</label>
+            <input id="clientReceiptDate" type="date" required value="2026-11-30" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Mode</label>
+            <select id="clientReceiptMode" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+              <option value="Razorpay">Razorpay</option>
+              <option value="UPI">UPI</option>
+              <option value="NEFT/IMPS">NEFT / IMPS</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Ref / Txn ID *</label>
+            <input id="clientReceiptRef" type="text" required placeholder="e.g., RZP_99210" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button data-close-modal="modalClientReceipt" type="button" class="px-3.5 py-2 text-xs font-semibold rounded-lg border border-slate-300 text-slate-700">Cancel</button>
+          <button type="submit" class="px-4 py-2 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white">Post Receipt</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CLIENT WHATSAPP PAYMENT REMINDER -->
+  <div id="modalWhatsApp" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Client Payment Reminder (WhatsApp)</h3>
+        <button data-close-modal="modalWhatsApp" type="button" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-5 space-y-3">
+        <p id="waClientMeta" class="text-xs text-slate-600 bg-emerald-50 border border-emerald-200 rounded-lg p-2.5 font-medium"></p>
+        <textarea id="waMessageTextarea" rows="7" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-lg font-mono text-slate-800 focus:ring-2 focus:ring-emerald-500 focus:outline-none"></textarea>
+      </div>
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+        <button data-close-modal="modalWhatsApp" type="button" class="px-3.5 py-2 text-xs font-semibold rounded-lg border border-slate-300 text-slate-700">Close</button>
+        <button id="btnCopyWaMessage" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white">
+          <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy WhatsApp Message
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: DAILY OPS WHATSAPP DIGEST -->
+  <div id="modalDigest" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Today's WhatsApp Ops &amp; Payment Digest</h3>
+        <button data-close-modal="modalDigest" type="button" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-5 space-y-3">
+        <p class="text-xs text-slate-600">Share this daily summary in your TryTrabby Sales &amp; Ops WhatsApp group so no hotel advance or pre-check-in balance is missed:</p>
+        <textarea id="digestTextarea" rows="10" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-lg font-mono text-slate-800 focus:ring-2 focus:ring-emerald-500 focus:outline-none"></textarea>
+      </div>
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap justify-end gap-2">
+        <button data-close-modal="modalDigest" type="button" class="px-3.5 py-2 text-xs font-semibold rounded-lg border border-slate-300 text-slate-700">Close</button>
+        <button id="btnCopyDigestModal" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border border-emerald-600 text-emerald-700 hover:bg-emerald-50">
+          <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy Text
+        </button>
+        <a id="btnOpenDigestWa" href="https://wa.me/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white">
+          <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Open in WhatsApp
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: BULK CSV MIGRATION -->
+  <div id="modalImportCsv" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xl w-full shadow-xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Migrate Old Data via CSV</h3>
+        <button data-close-modal="modalImportCsv" type="button" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-5 space-y-4 text-xs sm:text-sm">
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p class="font-bold text-slate-900">Step 1: Download CSV Format Template</p>
+              <p class="text-xs text-slate-500">Rows sharing the same <code>Booking_ID</code> are grouped into one client package.</p>
+            </div>
+            <button id="btnDownloadCsvTemplate" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs font-semibold transition">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i> Download Template CSV
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-500">Dates accept <code>YYYY-MM-DD</code> or <code>DD-MM-YYYY</code>. Leave <code>Status</code> blank to auto-detect from paid amounts.</p>
+        </div>
+
+        <div class="space-y-2">
+          <label class="block text-xs font-bold text-slate-800">Step 2: Upload Your Filled CSV File</label>
+          <input id="csvFileInput" type="file" accept=".csv,text/csv" class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100 border border-slate-300 rounded-lg p-1.5" />
+          <div id="csvPreviewBox" class="hidden p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900"></div>
+        </div>
+
+        <div class="space-y-2 pt-1 text-xs">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input id="csvReplaceExisting" type="checkbox" class="rounded border-slate-300 text-brand-600" />
+            <span class="text-slate-700">Replace current demo bookings &amp; ledger with this CSV (uncheck to append)</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input id="csvPostLedger" type="checkbox" checked class="rounded border-slate-300 text-brand-600" />
+            <span class="text-slate-700">Also post historical <code>Client_Paid</code> &amp; <code>Vendor_Paid</code> into Daily Accounting Ledger</span>
+          </label>
+        </div>
+      </div>
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+        <button data-close-modal="modalImportCsv" type="button" class="px-3.5 py-2 text-xs font-semibold rounded-lg border border-slate-300 text-slate-700">Cancel</button>
+        <button id="btnConfirmImportCsv" type="button" disabled class="px-4 py-2 text-xs font-semibold rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-40 disabled:cursor-not-allowed text-white">
+          Import Migrated Data
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ON-TRIP ADD-ON / EXTRA EXPENSE -->
+  <div id="modalOnTrip" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Log On-Trip Add-On / Ops Expense</h3>
+        <button data-close-modal="modalOnTrip" type="button" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="formOnTrip" class="p-5 space-y-3.5">
+        <p id="onTripBookingLabel" class="text-xs font-semibold text-slate-700 bg-amber-50 border border-amber-200 rounded-lg p-2.5"></p>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Add-On Category *</label>
+            <select id="onTripCategory" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-lg bg-white">
+              <option value="Water Activity (Scuba / Sea Walk / Jet Ski)">Water Activity (Scuba / Sea Walk)</option>
+              <option value="Extra Cab / Transfer">Extra Cab / Transfer</option>
+              <option value="Candle Light Dinner / Decor">Candle Light Dinner / Decor</option>
+              <option value="Ferry Upgrade / Extra Ticket">Ferry Upgrade / Extra Ticket</option>
+              <option value="Hotel Extension / Extra Meal">Hotel Extension / Extra Meal</option>
+              <option value="Other On-Trip Expense">Other On-Trip Expense</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Service Date *</label>
+            <input id="onTripDate" type="date" required value="2026-11-30" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-lg" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Vendor / Operator Name *</label>
+            <input id="onTripVendor" type="text" required placeholder="e.g., Dive Andaman / Local Cab" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Cost Amount (₹) *</label>
+            <input id="onTripCost" type="number" min="1" required placeholder="e.g., 4500" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-lg" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Details / Notes *</label>
+          <input id="onTripNotes" type="text" required placeholder="e.g., Elephant Beach Scuba x 2 Pax" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-lg" />
+        </div>
+        <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-2.5">
+          <label class="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+            <input id="onTripPaidNow" type="checkbox" class="rounded border-slate-300 text-emerald-600" />
+            <span>Already paid on-spot (log immediately in Daily Accounting Ledger)</span>
+          </label>
+          <div id="onTripPayFields" class="hidden grid grid-cols-2 gap-2.5">
+            <select id="onTripPayMode" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+              <option value="UPI">UPI</option>
+              <option value="Cash">Cash</option>
+              <option value="NEFT/IMPS">NEFT / IMPS</option>
+              <option value="Corporate Card">Corporate Card</option>
+            </select>
+            <input id="onTripPayRef" type="text" placeholder="UTR / Receipt Ref" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button data-close-modal="modalOnTrip" type="button" class="px-3.5 py-2 text-xs font-semibold rounded-lg border border-slate-300 text-slate-700">Cancel</button>
+          <button type="submit" class="px-4 py-2 text-xs font-semibold rounded-lg bg-amber-600 hover:bg-amber-700 text-white">Save On-Trip Add-On</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: EDIT EXISTING VENDOR ITEM (OPS) -->
+  <div id="modalEditVendor" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Edit Booking Item (Ops)</h3>
+        <button data-close-modal="modalEditVendor" type="button" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="formEditVendor" class="p-5 space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Vendor / Hotel / Ferry Name *</label>
+          <input id="editVendorName" type="text" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Location / Route *</label>
+            <input id="editVendorLoc" type="text" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Check-in / Date *</label>
+            <input id="editVendorDate" type="date" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Rooms / Class / Details *</label>
+          <input id="editVendorSpec" type="text" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Total Cost (₹) *</label>
+            <input id="editVendorCost" type="number" min="0" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Balance Due Date</label>
+            <input id="editVendorBalDate" type="date" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button data-close-modal="modalEditVendor" type="button" class="px-3.5 py-2 text-xs font-semibold rounded-lg border border-slate-300 text-slate-700">Cancel</button>
+          <button type="submit" class="px-4 py-2 text-xs font-semibold rounded-lg bg-brand-600 hover:bg-brand-700 text-white">Update Item</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CAB VENDOR BILLING PORTAL (DYNAMIC FORM LINK VIEW) -->
+  <div id="modalCabPortal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xl w-full shadow-xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col">
+      <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold">TryTrabby Cab Vendor Billing Form</h3>
+          <p id="cabPortalMeta" class="text-xs text-slate-300"></p>
+        </div>
+        <button data-close-modal="modalCabPortal" type="button" class="p-1 text-slate-300 hover:text-white rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-4">
+        <div class="bg-brand-50 border border-brand-200 rounded-lg p-3 text-xs text-brand-900">
+          Enter the actual trip cost for each cab duty below. Click <strong>Send for Payment</strong> once completed—TryTrabby Accounts will verify and clear your balance within <strong>3 days</strong>.
+        </div>
+        <div id="cabPortalDutiesList" class="space-y-3"></div>
+        <button id="btnVendorAddExtraCab" type="button" class="w-full py-2 px-3 rounded-xl border border-dashed border-amber-400 bg-amber-50/70 hover:bg-amber-100 text-amber-800 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+          <i data-lucide="plus-circle" class="w-4 h-4"></i>
+          <span>+ Add Additional On-Trip Cab</span>
+        </button>
+        <div class="grid grid-cols-2 gap-3 pt-2 border-t border-slate-200">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Driver / Vehicle No.</label>
+            <input id="cabPortalDriver" type="text" placeholder="e.g., AN-01-P-4412 (Ramesh)" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Total Bill Amount (₹)</label>
+            <input id="cabPortalTotal" type="number" readonly class="w-full px-3 py-2 text-sm font-bold border border-slate-300 rounded-lg bg-slate-50 text-slate-900" />
+          </div>
+        </div>
+      </div>
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap justify-end gap-2">
+        <button id="btnCabSaveDraft" type="button" class="px-3.5 py-2 text-xs font-semibold rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700">Save Draft</button>
+        <button id="btnCabSendPayment" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white">
+          <i data-lucide="send" class="w-3.5 h-3.5"></i> Submit &amp; Send for Payment (3-Day SLA)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: SHARE CAB VENDOR FORM LINK -->
+  <div id="modalShareCabLink" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Share Cab Vendor Billing Link</h3>
+        <button data-close-modal="modalShareCabLink" type="button" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-5 space-y-3.5 text-xs">
+        <div id="shareCabBlobNotice" class="hidden p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 space-y-2">
+          <p><strong>Why this link won&rsquo;t open in a new tab:</strong> You are viewing from a <code>blob:</code> preview or local <code>file://</code> path. Open the app via <strong>VS Code Live Server</strong> (<code>http://127.0.0.1:5500/index.html</code>) or your hosted domain, or click <strong>Preview Vendor Form Here</strong> below.</p>
+          <div>
+            <label class="block text-[11px] font-semibold text-amber-900 mb-0.5">Optional Hosted Base URL (updates link below):</label>
+            <input id="shareBaseUrlOverride" type="url" placeholder="e.g. http://127.0.0.1:5500/index.html or https://ops.trytrabby.com/" class="w-full px-2.5 py-1.5 text-xs border border-amber-300 rounded-lg bg-white text-slate-800" />
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Dynamic Vendor Form Link</label>
+          <div class="flex gap-2">
+            <input id="shareCabUrlInput" type="text" readonly class="flex-1 px-2.5 py-2 border border-slate-300 rounded-lg bg-slate-50 font-mono text-slate-800" />
+            <button id="btnCopyShareCabUrl" type="button" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-semibold shrink-0">Copy Link</button>
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Ready-to-Send Vendor WhatsApp Message</label>
+          <textarea id="shareCabWaTextarea" rows="6" class="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono text-slate-800"></textarea>
+        </div>
+      </div>
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap justify-end gap-2">
+        <button id="btnPreviewFromShare" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200">
+          Preview Vendor Form Here
+        </button>
+        <button id="btnCopyShareCabWa" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border border-emerald-600 text-emerald-700 hover:bg-emerald-50">
+          <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy WhatsApp Msg
+        </button>
+        <a id="btnOpenShareCabWa" href="https://wa.me/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white">
+          <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Send on WhatsApp
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- STANDALONE VENDOR-ONLY BILLING PAGE (NO ACCESS TO INTERNAL APP) -->
+  <div id="vendorStandalonePage" class="hidden min-h-screen bg-[#f3f8fb] py-6 px-3 sm:px-6">
+    <div class="max-w-xl mx-auto bg-white rounded-2xl shadow-md border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 bg-brand-900 text-white flex items-center gap-3">
+        <img id="vendorPageLogo" src="" alt="TryTrabby" class="h-10 w-auto object-contain bg-white/10 rounded-lg p-1" />
+        <div>
+          <h1 class="text-base font-bold">TryTrabby Cab Vendor Billing Form</h1>
+          <p id="vpMeta" class="text-xs text-cyan-100"></p>
+        </div>
+      </div>
+
+      <div id="vpFormBody" class="p-4 sm:p-5 space-y-4">
+        <div class="bg-cyan-50 border border-cyan-200 rounded-xl p-3 text-xs text-brand-900">
+          Enter actual trip costs below. You can <strong>Save Draft</strong> and re-edit later, or click <strong>Submit &amp; Send for Payment</strong> once completed (3-day payout SLA).
+        </div>
+        <div id="vpDutiesList" class="space-y-3"></div>
+        <button id="btnVpAddExtra" type="button" class="w-full py-2.5 px-3 rounded-xl border border-dashed border-amber-400 bg-amber-50/70 hover:bg-amber-100 text-amber-800 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+          <i data-lucide="plus-circle" class="w-4 h-4"></i>
+          <span>+ Add Additional On-Trip Cab</span>
+        </button>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-200">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Driver / Vehicle No.</label>
+            <input id="vpDriver" type="text" placeholder="e.g., AN-01-P-4412 (Ramesh)" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Total Bill Amount (₹)</label>
+            <input id="vpTotal" type="number" readonly class="w-full px-3 py-2 text-sm font-bold border border-slate-300 rounded-xl bg-slate-50 text-slate-900" />
+          </div>
+        </div>
+
+        <div id="vpDraftSavedBox" class="hidden p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 text-xs">
+          <p class="font-semibold text-slate-800">Draft saved! Use this link if you want to re-edit later from any device:</p>
+          <div class="flex gap-2">
+            <input id="vpResumeLinkInput" type="text" readonly class="flex-1 px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-mono text-[11px]" />
+            <button id="btnCopyVpResume" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 text-white font-semibold">Copy</button>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2.5 pt-2">
+          <button id="btnVpSaveDraft" type="button" class="flex-1 py-2.5 px-4 text-xs sm:text-sm font-semibold rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700">
+            Save Draft (Edit Later)
+          </button>
+          <button id="btnVpSubmitPay" type="button" class="flex-1 py-2.5 px-4 text-xs sm:text-sm font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white inline-flex items-center justify-center gap-1.5">
+            <i data-lucide="send" class="w-4 h-4"></i> Submit &amp; Send for Payment
+          </button>
+        </div>
+      </div>
+
+      <div id="vpSubmittedBody" class="hidden p-6 text-center space-y-4">
+        <div class="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
+          <i data-lucide="check-circle-2" class="w-7 h-7"></i>
+        </div>
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Submitted for Payment!</h2>
+          <p id="vpSubmittedMeta" class="text-xs text-slate-600 mt-1"></p>
+        </div>
+        <a id="btnVpSendOpsWa" href="https://wa.me/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold">
+          <i data-lucide="message-square-share" class="w-4 h-4"></i> Send Confirmation to TryTrabby Ops (WhatsApp)
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toastBox" class="hidden fixed bottom-5 right-5 z-50 max-w-sm bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5">
+    <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+    <span id="toastMsg">Saved</span>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
