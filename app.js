@@ -6,18 +6,47 @@ function getLocalTodayStr() {
       return `${y}-${m}-${day}`;
     }
     let TODAY = getLocalTodayStr();
+    let GLOBAL_RANGE = { isRange: false, from: TODAY, to: TODAY };
+
+    function getSalesCycleRange(refDateStr) {
+      const [yStr, mStr, dStr] = (refDateStr || TODAY).split('-');
+      let y = Number(yStr), m = Number(mStr), d = Number(dStr);
+      let startY = y, startM = m;
+      if (d < 5) {
+        startM -= 1;
+        if (startM < 1) { startM = 12; startY -= 1; }
+      }
+      let endY = startY, endM = startM + 1;
+      if (endM > 12) { endM = 1; endY += 1; }
+      const pad = n => String(n).padStart(2, '0');
+      return { start: `${startY}-${pad(startM)}-05`, end: `${endY}-${pad(endM)}-05` };
+    }
+
+    function getSalesCupBadge(count) {
+      if (count > 15) return { icon: '🏆', label: 'Over Achiever', cls: 'bg-purple-50 text-purple-800 border-purple-200' };
+      if (count === 15) return { icon: '🥇', label: 'Gold Cup', cls: 'bg-amber-50 text-amber-800 border-amber-300' };
+      if (count >= 10) return { icon: '🥈', label: 'Silver Cup', cls: 'bg-slate-100 text-slate-800 border-slate-300' };
+      if (count >= 5) return { icon: '🥉', label: 'Bronze Cup', cls: 'bg-orange-50 text-orange-800 border-orange-200' };
+      return { icon: '🎯', label: `${count}/5 to Bronze`, cls: 'bg-slate-50 text-slate-600 border-slate-200' };
+    }
+
+    function isDateInGlobalFilter(dt) {
+      if (!dt) return false;
+      if (!GLOBAL_RANGE.isRange) return dt === TODAY;
+      return dt >= GLOBAL_RANGE.from && dt <= GLOBAL_RANGE.to;
+    }
     const STORAGE_KEY = 'trytrabby_salesops_v1';
     const HOTEL_CATALOG = {"Port Blair": {"AR Pride": ["Deluxe", "Super Deluxe"], "Hotel Shreesh": ["Deluxe", "Super Deluxe"], "Island Tourister": ["Standard Room", "Deluxe", "Honey Moon", "Standard Luxuary"], "Hotel Seagull": ["Deluxe Room"], "The Pearl": ["Deluxe", "Super Deluxe", "Suite", "Family Deluxe"], "The Marina Manor": ["Deluxe", "Family Room"], "Sampat Regency": ["Standard Room", "Deluxe Room", "Triple Room", "Suite Room"], "Bell Elite": ["P.Deluxe without Balcony", "P.Deluxe with Balcony", "P.Suite with Bathtub"], "Beyond Blu": ["Harmony Hideout", "Elegance Retreat", "Zen Executive", "Zen Premium"], "Darwin City": ["Darwin Deluxe", "Darwin Suite"], "Hotel Atlanta": ["Deluxe Room (No View)", "Family Room (No View)", "Signature Sea View with Bathtub", "Premium Sea View with Balcony"], "Driftwood": ["Deluxe Room", "Royal Suite", "Honeymoon Suite"], "Hotel Silver Spring": ["Deluxe", "Luxuary"], "Sea Deck": ["Executive Room", "Superior Room (Bistro Balcony & Bathtub)", "Semi Deluxe Room (Sea facing & Bathtub)", "Deluxe Room (Sea Facing with Balcony & Bath Tub)"], "Olive Hotel & Suites": ["Studio Room", "Classic Seaview", "Privileged Seaview"], "Reef Atlantis": ["Deluxe Room", "Family Room", "Suite Room"], "Star Paradise": ["Basic Deluxe Room", "Deluxe Room", "Sea Facing Deluxe Room"], "Adhvasaha Beach Spa Resort": ["Premium Cottage with Bathtub & Balcony", "Executive Room with Bathtub", "Premium Luxuary Cottage with Balcony", "Premium Beach Cottage with Balcony", "Deluxe Suite Cottage with Balcony"], "Eastern Gate": ["Superior Room", "Premium Room", "Executive Room"], "Mansha Palace": ["Deluxe Room", "Executive Room", "Elegant Suite Room", "Palace Suite", "Royal Suite"], "Mansha Regency": ["Deluxe Room", "Suite Room"], "Sand Heaven": ["Super Deluxe Room"], "Sea Shell Marine Hill": ["Standard Room", "Executive Room", "Deluxe Room"], "Sea Shell Coral Cove": ["Standard Room", "Executive Room", "Deluxe Room", "Club Room"], "Hill Top International": ["Premium Room", "Superior Room"], "Coral Reef Port Blair": ["Coral Premium", "Coral Deluxe", "Coral Suite"], "Sandhya Residency": ["Standard", "Deluxe", "Deluxe Family", "Premium Room", "Premium Bathtub"], "Grand Paradise": ["Deluxe"], "GKM Grand Hotel": ["Deluxe", "Standard"], "Bay Leaf Inn": ["Standard", "Deluxe", "Premium"], "Coral Inn": ["Standard", "Deluxe", "Deluxe King", "Twin Family Room"], "Seven Sea's Dream Castle": ["Double Bed Room", "Triple Bed Room", "4 Bedded Room"], "Hotel Rain Bird": ["Deluxe", "Super Deluxe", "Family Deluxe"], "Haywizz": ["Premium", "Deluxe"], "TSG Emerald View": ["Cozy Room", "Standard Room", "Deluxe Room", "Suite"], "TSG Grand": ["Cozy Room", "Deluxe Room"], "LemonTree Hotels": ["Superior Room", "Studio Room", "Suite Room"], "Silver Sand Sentinal": ["Premiere Room", "Deluxe Room", "Luxuary Room", "Royal Suite"], "Silver Sand Sea Princess Beach Resort": ["Deluxe Room (Partial Sea Facing)", "Superior (Ocean View)", "Premiere Room (Beach-front)", "Luxuary Room (Beachfront with Jacuzzi)"], "Symphony Samudra": ["Casa Tropicana (Tropical Rainforest)", "Casa Tropicana (Lake with Resort View)", "Sky Villa(Sea View & Sunset View)", "Aqua Villa(Lake View with Direct Access)", "Hill Villa(Lake View)", "Garden Suit Villa"], "Peerless Beach Resort": ["Superior Room", "Deluxe Room", "Cottage"], "Sea Scape": ["Deluxe Room", "Deluxe King Room", "Deluxe Triple Bed Room", "Family Room"], "6IX Sea Shores": ["Deluxe Ocean View", "Superior Ocean View (Double Sized Jacuzzi)", "Suite Ocean View (Double Sized Jacuzzi)"], "Hotel Kings": ["Standard Room", "Deluxe Room", "Suite Room", "Family Room"], "Seahills Hotel": ["Standard Room", "Premium Deluxe Room", "Premium Suite Pool View Room", "Premium Suite Sea VIew Room", "VIP Lounge"]}, "Havelock": {"Havelock Gateway": ["Deluxe Room", "Super Deluxe"], "Havelock Exotic Beach Resort": ["Sea View Deluxe Cottage", "Sea View Cottage + Bathtub", "Sea View Luxuary Pool Cottage", "Sea Facing Cottage with Jacuzzi"], "Holiday N Holiday Beach Resort": ["Studio Room", "Modern Margin", "Royal Reins", "Suite Rooms with 2 Beds"], "White Coral Beach Resort": ["Deluxe Room", "Deluxe Room with Bath Tub", "Family Room"], "Arina Island Resort": ["Barren", "Red Skin Villa", "Ross Villa", "Smith Villa"], "Aquays Resort": ["Havelock Plaza", "Lagoon Plaza (Bath Tub)", "Family Plaza (2 King Beds + Bath Tub)"], "Havelock Island Beach Resort": ["Deluxe Cottage", "Super Deluxe Cottage", "Premium Cottage", "Suite Cottage Garden Facing", "Suite Cottage Partial Beach Facing", "Luxuary Suit Cottage", "Family Cottage"], "Shangrilas Beach Resort": ["Deluxe Room", "Family Room", "Cottage Room"], "Radha Krishna Resort": ["Deluxe Room", "Super Deluxe Room", "Cottage Room", "Family Cottage Room"], "Lemon Grass Beach Resort": ["Cottage Room", "Lagoon Room", "Lagoon Suite", "Honeymoon Suite", "Executive Suite"], "Barefoot Resort": ["Nicobari Cottage", "Andaman Villa", "Duplex Cottage", "Nicobari Villa", "Tented Cottage"], "Placid Garden": ["Cottage Room", "Cottage Plus Room", "Villa Room"], "De Havelock Queen": ["Coral Room", "Whistling Water Pool Access", "Havelock Queen Suite", "Coral Family Room", "Coral Family Room + Bathtub"], "Silver Sand Beach Resort": ["Andaman Villa", "Andaman Pearl", "Andaman Exotica (Sea Side)", "Andaman Lagoon (Beach Front)", "Pool Villa (Pool & Sea View)", "Indulgence Suite (Ocean View)"], "Coral Bently": ["Platinum Deluxe", "Signature Stay", "Family Nest"], "Golden Pebbles": ["Wooden Deluxe Room"], "Moonlit Sands": ["Standard Room", "Family Room"], "Symphony Palms Beach Resort": ["Havelock Casa Forest View", "Havelock Casa Pool View", "Havelock Cottage Pool Access Pool View", "Havelock Lagoon Beach View+Beach Access", "Havelock Garden Suite", "Havelock Water Villa", "Havelock Pool Villa", "Presidential Palm Suite"], "Sea Hills Resort Havelock": ["Bamboo Saa Room", "La Bougain Villa Room"], "Ocean Blue Resort": ["Deluxe Room", "Super Deluxe Room", "Family Room"], "Haywizz Havelock": ["Premium Pool View", "Deluxe with Private Pool"], "Honey Moon Beach Resort": ["Standard Room", "Premium Deluxe"], "Dolphin Beach Resort": ["Standard Cottage", "Executive Cottage", "Deluxe Cottage", "Deluxe Suite Cottage", "VIP Cottage"], "Satya Resort": ["Villa Koko", "Villa Pyima", "Villa Mahua", "Villa Cirrus", "Villa Saal"], "De Foret": ["De Tropical", "De Standing Duplex", "De Belle VIlla (Bathtub)", "De Belle Villa (Private Pool)"], "Wild Orchid Resort": ["Classic Room", "Style Room", "Suite Room"], "Sandy Waves": ["Premium Room", "Superior Room (Bathtub)", "Family Suite (Bathtub)"], "Ocean Pearl Beach Resort": ["Deluxe", "Executive", "Cottage"]}, "Neil": {"Deep Sea Resort": ["Standard Cottage", "Standard Triple Bed Cottage", "Deluxe Room", "Deluxe Family Room"], "Save Green Resort": ["AC Deluxe Room", "AC Super Deluxe Room"], "CS Empire": ["Premium Room", "Deluxe Room", "Super Deluxe Room", "Suite Room with B.Tub"], "Reef Valley Resort": ["AC Deluxe Cottage", "AC Deluxe Villa", "AC Family Executive Villa"], "Coco N Huts Resort": ["Deluxe Room", "Family Room", "Semi Deluxe Room", "Building / Garden VIew", "New Standard AC Cottage", "Standard AC Cottage"], "Symphony Summer Sands Beach Resort": ["Casa Earth", "Casa Air", "Casa Aqua", "Neil Ocean Suite", "The Beach Mansion"], "Lakshmi Continental": ["Double Bedroom", "Triple Bedroom"], "Seven Seas Dream Casstle": ["Double Bedroom", "Triple Bedroom", "Four Bedded Room"], "Hotel Shreesh": ["Deluxe Double Bed", "Deluxe Triple Bed"], "Purnima Resorts": ["Deluxe Double Bed", "Deluxe Triple Bed"], "Hotel Exotica Squares": ["Premium AC Room", "Deluxe AC Room"], "Neil Banjara": ["Deluxe Cottage"], "Coral Garden Resort": ["Garden Suite", "Grand Suite", "Royal Suite", "Fancy Suite"], "Silver Sand Beach Resort Neil": ["Neil Panaroma", "Luxuary Bliss", "Neil Exotica"], "Aquas Neil": ["Neil Plaza", "Family Suite", "Lagoon VIsta", "Crane Sea Villa (Bath Tub)", "Vinsons Sea Villa (Private Pool+Bathtub+Beachside)"], "Sandy Ridge Resort": ["Deluxe Cottage", "Family Villa Triple", "Suite with Bathtub"], "Neha Palace": ["Deluxe AC Room", "Cottage AC Room"], "Tango Beach Resort": ["Semi Deluxe Room", "Deluxe Room", "Lagoon Room", "Suite Villa"], "TSG Aura": ["Seaside Room with Balcony"]}};
 
     function addDays(dateStr, days) {
-      const d = new Date(dateStr + 'T00:00:00');
-      d.setDate(d.getDate() + days);
+      const d = new Date(dateStr + 'T00:00:00Z');
+      d.setUTCDate(d.getUTCDate() + days);
       return d.toISOString().slice(0, 10);
     }
 
     function diffDays(fromStr, toStr) {
-      const a = new Date(fromStr + 'T00:00:00');
-      const b = new Date(toStr + 'T00:00:00');
+      const a = new Date(fromStr + 'T00:00:00Z');
+      const b = new Date(toStr + 'T00:00:00Z');
       return Math.round((b - a) / (1000 * 60 * 60 * 24));
     }
 
@@ -37,6 +66,7 @@ function getLocalTodayStr() {
         bookings: [
           {
             id: 'TT-0212-Rohan & Priya Deshmukh',
+            salesExec: 'Anish',
             clientName: 'Rohan & Priya Deshmukh',
             clientPhone: '+91 98201 44312',
             packageTitle: '2 Pax • 5N/6D Honeymoon Andaman Special',
@@ -94,6 +124,7 @@ function getLocalTodayStr() {
           },
           {
             id: 'TT-0312-Vikramjit Singh',
+            salesExec: 'Pavan',
             clientName: 'Vikramjit Singh & Family',
             clientPhone: '+91 98112 77890',
             packageTitle: '4 Pax • 6N/7D Islands & Beyond Expedition',
@@ -151,6 +182,7 @@ function getLocalTodayStr() {
           },
           {
             id: 'TT-1412-IMFA Bhubaneswar',
+            salesExec: 'Anish',
             clientName: 'IMFA Bhubaneswar Corporate Offsite',
             clientPhone: '+91 94370 55421',
             packageTitle: '35 Pax • 3N/4D Corporate Retreat',
@@ -193,6 +225,7 @@ function getLocalTodayStr() {
           },
           {
             id: 'TT-0812-Ananya & Karthik Nair',
+            salesExec: 'Pavan',
             clientName: 'Ananya & Karthik Nair',
             clientPhone: '+91 99001 33410',
             packageTitle: '2 Pax • 4N/5D Quick Andaman Escape',
@@ -475,9 +508,8 @@ function getLocalTodayStr() {
           if (v.status === 'pending_verification') {
             verifyCnt++;
           } else if (due && due.date) {
-            const delta = diffDays(TODAY, due.date);
-            if (delta < 0) { overdueAmt += due.amount; overdueCnt++; }
-            else if (delta === 0) { todayAmt += due.amount; todayCnt++; }
+            if (isDateInGlobalFilter(due.date)) { todayAmt += due.amount; todayCnt++; }
+            else if (due.date < GLOBAL_RANGE.from) { overdueAmt += due.amount; overdueCnt++; }
             else { upcomingAmt += due.amount; upcomingCnt++; }
           }
           items.push({ kind: 'vendor', booking: b, vendor: v, due, urgency });
@@ -490,8 +522,8 @@ function getLocalTodayStr() {
         const amt = Number(p.amount) || 0;
         const dueDate = p.dueBy || addDays(p.date || TODAY, 2);
         const delta = diffDays(TODAY, dueDate);
-        if (delta < 0) { overdueAmt += amt; overdueCnt++; }
-        else if (delta === 0) { todayAmt += amt; todayCnt++; }
+        if (isDateInGlobalFilter(dueDate)) { todayAmt += amt; todayCnt++; }
+        else if (dueDate < GLOBAL_RANGE.from) { overdueAmt += amt; overdueCnt++; }
         else { upcomingAmt += amt; upcomingCnt++; }
         const urgency = delta < 0 ? 0 : delta === 0 ? 1 : 3;
         items.push({
@@ -504,6 +536,28 @@ function getLocalTodayStr() {
         });
       });
 
+      // Render 5th-to-5th Monthly Cycle Payouts & Sales Exec Cups
+      const cycle = getSalesCycleRange(TODAY);
+      document.getElementById('cycleRangeLabel').textContent = `${formatDateShort(cycle.start)} – ${formatDateShort(cycle.end)}`;
+
+
+      const execs = ['Anish', 'Pavan'];
+      document.getElementById('salesExecCupsBox').innerHTML = execs.map(name => {
+        const cnt = state.bookings.filter(b => (b.salesExec || 'Anish') === name && (b.createdAt || b.startDate) >= cycle.start && (b.createdAt || b.startDate) <= cycle.end).length;
+        const cup = getSalesCupBadge(cnt);
+        return `
+          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border ${cup.cls} text-xs">
+            <span class="text-sm">${cup.icon}</span>
+            <div>
+              <span class="font-bold">${name}</span>
+              <span class="mx-1 opacity-50">•</span>
+              <span class="font-semibold">${cnt} sale${cnt === 1 ? '' : 's'}</span>
+              <span class="ml-1 text-[11px] font-medium">(${cup.label})</span>
+            </div>
+          </div>`;
+      }).join('');
+
+      document.getElementById('kpiDueTodayTitle').textContent = GLOBAL_RANGE.isRange ? 'Due in Range' : 'Due Today';
       document.getElementById('kpiOverdueAmt').textContent = formatINR(overdueAmt);
       document.getElementById('kpiOverdueSub').textContent = `${overdueCnt} item${overdueCnt === 1 ? '' : 's'} past due`;
       document.getElementById('kpiDueTodayAmt').textContent = formatINR(todayAmt);
@@ -540,9 +594,9 @@ function getLocalTodayStr() {
       const filtered = items
         .filter(({ kind, booking, vendor, due }) => {
           const isPayable = kind === 'petty' || vendor.status === 'advance_due' || vendor.status === 'balance_due';
-          if (filter === 'overdue' && !(isPayable && due && diffDays(TODAY, due.date) < 0)) return false;
-          if (filter === 'today' && !(isPayable && due && diffDays(TODAY, due.date) === 0)) return false;
-          if (filter === 'upcoming' && !(isPayable && due && diffDays(TODAY, due.date) > 0)) return false;
+          if (filter === 'overdue' && !(isPayable && due && due.date < GLOBAL_RANGE.from)) return false;
+          if (filter === 'today' && !(isPayable && due && isDateInGlobalFilter(due.date))) return false;
+          if (filter === 'upcoming' && !(isPayable && due && due.date > GLOBAL_RANGE.to)) return false;
           if (filter === 'verify' && vendor.status !== 'pending_verification') return false;
           if (filter === 'advance' && !(vendor.type === 'hotel' && vendor.status === 'advance_due')) return false;
           if (filter === 'balance' && !(vendor.type === 'hotel' && vendor.status === 'balance_due')) return false;
@@ -631,6 +685,9 @@ function getLocalTodayStr() {
         const clientDue = Math.max(0, b.sellingPrice - b.clientPaid);
         if (clientFilter === 'due' && clientDue <= 0) return { booking: b, vendors: [] };
         if (clientFilter === 'paid' && clientDue > 0) return { booking: b, vendors: [] };
+        if (GLOBAL_RANGE.isRange) {
+          if (b.startDate < GLOBAL_RANGE.from || b.startDate > GLOBAL_RANGE.to) return { booking: b, vendors: [] };
+        }
         const arrDays = diffDays(TODAY, b.startDate);
         if (windowFilter === '7d' && (arrDays < 0 || arrDays > 7)) return { booking: b, vendors: [] };
         if (windowFilter === '15d' && (arrDays < 0 || arrDays > 15)) return { booking: b, vendors: [] };
@@ -682,6 +739,7 @@ function getLocalTodayStr() {
                   <div class="flex flex-wrap items-center gap-2">
                     <span class="px-2 py-0.5 rounded-md bg-brand-900 text-white text-[11px] font-bold">${booking.id}</span>
                     <h3 class="text-sm sm:text-base font-bold text-slate-900">${booking.clientName}</h3>
+                    <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-semibold">Sales: ${booking.salesExec || 'Anish'}</span>
                   </div>
                   <p class="text-xs text-slate-600 mt-1">${booking.packageTitle}</p>
                   <p class="text-[11px] text-slate-500 mt-0.5">Arrival: <span class="font-semibold text-slate-700">${formatDateShort(booking.startDate)}</span> • ${booking.clientPhone}</p>
@@ -1254,6 +1312,7 @@ function getLocalTodayStr() {
       cancelBtn.classList.remove('hidden');
       submitLbl.textContent = `Save Changes (${b.id})`;
       document.getElementById('saleTripIdBadge').textContent = b.id;
+      document.getElementById('saleLoggedBy').value = b.salesExec || 'Anish';
       document.getElementById('saleClientName').value = b.clientName || '';
       document.getElementById('saleClientPhone').value = b.clientPhone || '';
       document.getElementById('salePackageTitle').value = b.packageTitle || '';
@@ -1297,8 +1356,9 @@ function getLocalTodayStr() {
 
     function renderAccounting() {
       const selDate = document.getElementById('acctDateInput').value || TODAY;
-      const inflow = state.ledger.filter(t => t.date === selDate && t.type === 'inflow').reduce((s, t) => s + t.amount, 0);
-      const outflow = state.ledger.filter(t => t.date === selDate && t.type === 'outflow').reduce((s, t) => s + t.amount, 0);
+      const inRange = dt => GLOBAL_RANGE.isRange ? (dt >= GLOBAL_RANGE.from && dt <= GLOBAL_RANGE.to) : (dt === selDate);
+      const inflow = state.ledger.filter(t => inRange(t.date) && t.type === 'inflow').reduce((s, t) => s + t.amount, 0);
+      const outflow = state.ledger.filter(t => inRange(t.date) && t.type === 'outflow').reduce((s, t) => s + t.amount, 0);
 
       let pendingPayables = 0;
       let clientReceivables = 0;
@@ -1323,7 +1383,7 @@ function getLocalTodayStr() {
       const typeFilter = document.getElementById('ledgerTypeFilter').value;
       const dateScope = document.getElementById('ledgerDateScope').value;
       const rows = state.ledger
-        .filter(t => (typeFilter === 'all' || t.type === typeFilter) && (dateScope === 'all' || t.date === selDate))
+        .filter(t => (typeFilter === 'all' || t.type === typeFilter) && (GLOBAL_RANGE.isRange ? inRange(t.date) : (dateScope === 'all' || t.date === selDate)))
         .sort((a, b) => b.date.localeCompare(a.date));
 
       renderAcctDrilldown();
@@ -1979,7 +2039,8 @@ ${url}`;
       const rows = state.cabSheets.filter(c => {
         const matchStatus = f === 'all' || c.status === f;
         const matchIsl = islFilter === 'all' || (c.island || 'Port Blair') === islFilter;
-        return matchStatus && matchIsl;
+        const matchRange = !GLOBAL_RANGE.isRange || (c.duties || []).some(d => d.date >= GLOBAL_RANGE.from && d.date <= GLOBAL_RANGE.to);
+        return matchStatus && matchIsl && matchRange;
       });
       const list = document.getElementById('cabSheetsList');
       if (!rows.length) {
@@ -2594,6 +2655,7 @@ TryTrabby Team`;
 
       const lines = [
         `*NEW PACKAGE SOLD — ${tripId}*`,
+        `*Sales Exec:* ${document.getElementById('saleLoggedBy').value || 'Anish'}`,
         `*Guest:* ${clientName} (${clientPhone})`,
         `*Pax:* ${adults} Adults, ${ch512} Child (5-12y), ${chU5} Child (<5y) | *Ext. Mattress:* ${extA} Adult, ${extC} Child`,
         `*Trip Dates:* ${formatDateShort(startDate)} to ${formatDateShort(endDate)} (${nights}N/${nights + 1}D) • ${packageTitle}`,
@@ -2700,8 +2762,10 @@ TryTrabby Team`;
       // Keep any linked cab logistics items when editing in Sales
       existingVendors.filter(ev => ev.cabSheetId).forEach(cv => vendors.push(cv));
 
+      const salesExec = document.getElementById('saleLoggedBy').value || 'Anish';
       const bookingPayload = {
         id: bId,
+        salesExec,
         clientName,
         clientPhone,
         packageTitle: `${paxLabel} • ${nights}N/${nights + 1}D • ${pkgLabel}`,
@@ -3278,25 +3342,58 @@ TryTrabby Team`;
     });
 
     // Sync active working date picker & default date inputs to today's date
-    function syncActiveDateInputs(dt) {
+    function syncActiveDateInputs(dt, toDt) {
       TODAY = dt || getLocalTodayStr();
+      GLOBAL_RANGE.from = TODAY;
+      GLOBAL_RANGE.to = GLOBAL_RANGE.isRange ? (toDt && toDt >= TODAY ? toDt : TODAY) : TODAY;
+
       const picker = document.getElementById('globalTodayPicker');
       if (picker) picker.value = TODAY;
+      const toPicker = document.getElementById('globalRangeToPicker');
+      if (toPicker) { toPicker.min = TODAY; toPicker.value = GLOBAL_RANGE.to; }
       const acctInp = document.getElementById('acctDateInput');
       if (acctInp) acctInp.value = TODAY;
       const crInp = document.getElementById('clientReceiptDate');
       if (crInp) crInp.value = TODAY;
       const otInp = document.getElementById('onTripDate');
       if (otInp) otInp.value = TODAY;
+      const rFrom = document.getElementById('reportDateFrom');
       const rTo = document.getElementById('reportDateTo');
-      if (rTo) rTo.value = TODAY;
+      if (GLOBAL_RANGE.isRange) {
+        if (rFrom) rFrom.value = GLOBAL_RANGE.from;
+        if (rTo) rTo.value = GLOBAL_RANGE.to;
+      } else {
+        if (rTo) rTo.value = TODAY;
+      }
     }
-    syncActiveDateInputs(TODAY);
+    syncActiveDateInputs(TODAY, TODAY);
     document.getElementById('globalTodayPicker').addEventListener('change', e => {
       if (!e.target.value) return;
-      syncActiveDateInputs(e.target.value);
+      syncActiveDateInputs(e.target.value, document.getElementById('globalRangeToPicker').value);
       renderAll();
-      showToast(`Working date set to ${formatDateShort(TODAY)}`);
+      showToast(GLOBAL_RANGE.isRange ? `Range: ${formatDateShort(GLOBAL_RANGE.from)} – ${formatDateShort(GLOBAL_RANGE.to)}` : `Date set to ${formatDateShort(TODAY)}`);
+    });
+    document.getElementById('globalRangeToPicker').addEventListener('change', e => {
+      if (!e.target.value) return;
+      syncActiveDateInputs(TODAY, e.target.value);
+      renderAll();
+      showToast(`Range: ${formatDateShort(GLOBAL_RANGE.from)} – ${formatDateShort(GLOBAL_RANGE.to)}`);
+    });
+    document.getElementById('btnToggleGlobalRange').addEventListener('click', () => {
+      GLOBAL_RANGE.isRange = !GLOBAL_RANGE.isRange;
+      document.getElementById('globalRangeToWrap').classList.toggle('hidden', !GLOBAL_RANGE.isRange);
+      const btn = document.getElementById('btnToggleGlobalRange');
+      if (GLOBAL_RANGE.isRange) {
+        btn.textContent = 'Single Date';
+        btn.classList.add('bg-brand-700', 'text-white', 'border-brand-700');
+        btn.classList.remove('bg-white', 'text-slate-700', 'border-slate-200');
+      } else {
+        btn.textContent = 'Range';
+        btn.classList.remove('bg-brand-700', 'text-white', 'border-brand-700');
+        btn.classList.add('bg-white', 'text-slate-700', 'border-slate-200');
+      }
+      syncActiveDateInputs(TODAY, document.getElementById('globalRangeToPicker').value);
+      renderAll();
     });
 
     // Init
