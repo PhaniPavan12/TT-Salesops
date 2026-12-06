@@ -43,6 +43,7 @@ function getLocalTodayStr() {
     const TEAM_DIRECTORY = {
       'Rishab Kumar Nandi': {
         name: 'Rishab Kumar Nandi',
+        pin: '9090',
         role: 'super_admin',
         roleLabel: 'Super Admin',
         allowedTabs: ['radar', 'pipeline', 'sales', 'cabs', 'accounting', 'reports'],
@@ -54,6 +55,7 @@ function getLocalTodayStr() {
       },
       'Rajiv': {
         name: 'Rajiv',
+        pin: '4545',
         role: 'ops',
         roleLabel: 'Ops',
         allowedTabs: ['radar', 'pipeline', 'cabs', 'accounting'],
@@ -65,6 +67,7 @@ function getLocalTodayStr() {
       },
       'Anish': {
         name: 'Anish',
+        pin: '1212',
         role: 'sales',
         roleLabel: 'Sales',
         allowedTabs: ['sales', 'pipeline', 'radar'],
@@ -76,6 +79,7 @@ function getLocalTodayStr() {
       },
       'Pavan': {
         name: 'Pavan',
+        pin: '2323',
         role: 'sales',
         roleLabel: 'Sales',
         allowedTabs: ['sales', 'pipeline', 'radar'],
@@ -93,8 +97,17 @@ function getLocalTodayStr() {
       if (savedUser && TEAM_DIRECTORY[savedUser]) currentUser = TEAM_DIRECTORY[savedUser];
     } catch (e) {}
 
+    // One-time deployment config (set supabaseKey once in repo; sync & login are automatic for all staff)
+    const APP_CLOUD_CONFIG = {
+      supabaseUrl: 'https://dfnjqifpvendfcwwtynz.supabase.co',
+      supabaseKey: 'sb_publishable_7lJnSaL3GotawmFm-843aw_M8o-mtcA'
+    };
+
     let sbClient = null;
     function getSbConfig() {
+      if (APP_CLOUD_CONFIG.supabaseUrl && APP_CLOUD_CONFIG.supabaseKey) {
+        return { url: APP_CLOUD_CONFIG.supabaseUrl, key: APP_CLOUD_CONFIG.supabaseKey, requireAuth: true };
+      }
       try {
         const raw = localStorage.getItem(SB_CONFIG_KEY);
         return raw ? JSON.parse(raw) : null;
@@ -104,7 +117,9 @@ function getLocalTodayStr() {
       const cfg = getSbConfig();
       if (cfg && cfg.url && cfg.key && window.supabase && window.supabase.createClient) {
         try {
-          sbClient = window.supabase.createClient(cfg.url, cfg.key);
+          sbClient = window.supabase.createClient(cfg.url, cfg.key, {
+            auth: { persistSession: true, autoRefreshToken: true }
+          });
           return true;
         } catch (e) {}
       }
@@ -583,13 +598,6 @@ function getLocalTodayStr() {
       document.getElementById('hdrUserRole').textContent = user.roleLabel;
       document.getElementById('mobUserName').textContent = user.name;
       document.getElementById('mobUserRole').textContent = user.roleLabel;
-      const cloudBadge = document.getElementById('hdrCloudBadge');
-      if (cloudBadge) {
-        cloudBadge.textContent = sbClient ? 'Cloud Live' : 'Local';
-        cloudBadge.className = sbClient
-          ? 'px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[10px] font-semibold'
-          : 'px-1.5 py-0.5 rounded-md bg-slate-200 text-slate-600 text-[10px] font-semibold';
-      }
 
       document.querySelectorAll('.nav-tab, .nav-tab-mob').forEach(btn => {
         const allowed = user.allowedTabs.includes(btn.dataset.tab);
@@ -597,8 +605,6 @@ function getLocalTodayStr() {
       });
       document.getElementById('btnOpenImportCsv')?.classList.toggle('hidden', !user.canImportCsv);
       document.getElementById('btnMobImportCsv')?.classList.toggle('hidden', !user.canImportCsv);
-      document.getElementById('btnOpenCloudSetup')?.classList.toggle('hidden', !user.canManageCloud);
-      document.getElementById('btnMobCloudSetup')?.classList.toggle('hidden', !user.canManageCloud);
 
       // Auto-set Sales Logged By if logged in as Anish or Pavan
       const salesSel = document.getElementById('saleLoggedBy');
@@ -709,7 +715,7 @@ function getLocalTodayStr() {
       document.getElementById('kpiDueTodayAmt').textContent = formatINR(todayAmt);
       document.getElementById('kpiDueTodaySub').textContent = `${todayCnt} payment${todayCnt === 1 ? '' : 's'} today`;
       document.getElementById('kpiDue48Amt').textContent = formatINR(upcomingAmt);
-      document.getElementById('kpiDue48Sub').textContent = `${upcomingCnt} future scheduled payout${upcomingCnt === 1 ? '' : 's'}`;
+      document.getElementById('kpiDue48Sub').textContent = `${upcomingCnt} scheduled`;
       document.getElementById('kpiEmailCount').textContent = String(verifyCnt);
       document.getElementById('badgeUrgentCount').textContent = String(overdueCnt + todayCnt);
       document.getElementById('mobBadgeUrgent').textContent = String(overdueCnt + todayCnt);
@@ -3312,7 +3318,7 @@ TryTrabby Team`;
         const resumeUrl = getCabShareUrl(updated);
         document.getElementById('vpResumeLinkInput').value = resumeUrl;
         document.getElementById('vpDraftSavedBox').classList.remove('hidden');
-        showToast('Draft saved! You can re-edit anytime using the saved link.');
+        showToast('Draft saved.');
       });
       document.getElementById('btnCopyVpResume').addEventListener('click', () => {
         const inp = document.getElementById('vpResumeLinkInput');
@@ -3548,15 +3554,20 @@ TryTrabby Team`;
     // Role Login & Cloud Sync Listeners
     function openStaffLoginModal() {
       const cfg = getSbConfig();
-      const useSbAuth = Boolean(sbClient && cfg && cfg.requireAuth);
+      const useSbAuth = Boolean(sbClient && cfg && cfg.requireAuth !== false);
       document.getElementById('formSupabaseLogin').classList.toggle('hidden', !useSbAuth);
-      document.getElementById('quickRoleLoginBox').classList.toggle('hidden', useSbAuth);
+      document.getElementById('formLocalLogin').classList.toggle('hidden', useSbAuth);
+      document.getElementById('loginErrMsg').classList.add('hidden');
+      document.getElementById('localLoginErrMsg').classList.add('hidden');
+      document.getElementById('localLoginPin').value = '';
+      document.getElementById('loginPassword').value = '';
       document.getElementById('loginBrandLogo').src = document.getElementById('appBrandLogo').src;
       document.getElementById('modalStaffLogin').classList.remove('hidden');
     }
 
     function completeUserLogin(name) {
-      currentUser = TEAM_DIRECTORY[name] || TEAM_DIRECTORY['Rishab Kumar Nandi'];
+      if (!TEAM_DIRECTORY[name]) return;
+      currentUser = TEAM_DIRECTORY[name];
       try { localStorage.setItem(ACTIVE_USER_KEY, currentUser.name); } catch (e) {}
       document.getElementById('modalStaffLogin').classList.add('hidden');
       applyRolePermissions();
@@ -3564,9 +3575,34 @@ TryTrabby Team`;
       showToast(`Signed in as ${currentUser.name} (${currentUser.roleLabel})`);
     }
 
-    document.querySelectorAll('[data-login-user]').forEach(btn => {
-      btn.addEventListener('click', () => completeUserLogin(btn.dataset.loginUser));
+    document.getElementById('formLocalLogin').addEventListener('submit', e => {
+      e.preventDefault();
+      const name = document.getElementById('localLoginUser').value;
+      const pin = document.getElementById('localLoginPin').value.trim();
+      const errEl = document.getElementById('localLoginErrMsg');
+      errEl.classList.add('hidden');
+      const member = TEAM_DIRECTORY[name];
+      if (!member || pin !== member.pin) {
+        errEl.textContent = 'Invalid passcode';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      completeUserLogin(name);
     });
+
+    function resolveStaffFromSupabaseUser(user, email) {
+      const metaName = (user?.user_metadata?.full_name || '').trim().toLowerCase();
+      const mail = (email || user?.email || '').trim().toLowerCase();
+      if (metaName) {
+        const byMeta = Object.keys(TEAM_DIRECTORY).find(k => k.toLowerCase() === metaName);
+        if (byMeta) return byMeta;
+      }
+      if (mail === 'info@trytrabby.com' || mail.includes('rishab')) return 'Rishab Kumar Nandi';
+      if (mail.includes('rajiv')) return 'Rajiv';
+      if (mail.includes('anish')) return 'Anish';
+      if (mail.includes('pavan')) return 'Pavan';
+      return null;
+    }
 
     document.getElementById('formSupabaseLogin').addEventListener('submit', async e => {
       e.preventDefault();
@@ -3581,10 +3617,13 @@ TryTrabby Team`;
         errEl.classList.remove('hidden');
         return;
       }
-      const metaName = data.user.user_metadata?.full_name || '';
-      const matched = Object.keys(TEAM_DIRECTORY).find(k =>
-        k.toLowerCase() === metaName.toLowerCase() || email.toLowerCase().includes(k.split(' ')[0].toLowerCase())
-      ) || 'Rishab Kumar Nandi';
+      const matched = resolveStaffFromSupabaseUser(data.user, email);
+      if (!matched) {
+        try { await sbClient.auth.signOut(); } catch (err) {}
+        errEl.textContent = 'Account not authorized for TryTrabby SalesOps';
+        errEl.classList.remove('hidden');
+        return;
+      }
       await pullStateFromCloud();
       completeUserLogin(matched);
     });
@@ -3598,48 +3637,51 @@ TryTrabby Team`;
       });
     });
 
-    ['btnOpenCloudSetup', 'btnMobCloudSetup'].forEach(id => {
-      document.getElementById(id)?.addEventListener('click', () => {
-        const cfg = getSbConfig() || {};
-        document.getElementById('sbUrlInput').value = cfg.url || 'https://dfnjqifpvendfcwwtynz.supabase.co';
-        document.getElementById('sbKeyInput').value = cfg.key || '';
-        document.getElementById('sbRequireAuthChk').checked = Boolean(cfg.requireAuth);
-        document.getElementById('modalCloudSetup').classList.remove('hidden');
+    // Automatic background sync across devices when connected
+    if (sbClient) {
+      window.addEventListener('focus', () => { pullStateFromCloud(); });
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) pullStateFromCloud();
       });
-    });
-
-    document.getElementById('formCloudSetup').addEventListener('submit', async e => {
-      e.preventDefault();
-      const cfg = {
-        url: document.getElementById('sbUrlInput').value.trim(),
-        key: document.getElementById('sbKeyInput').value.trim(),
-        requireAuth: document.getElementById('sbRequireAuthChk').checked
-      };
-      try { localStorage.setItem(SB_CONFIG_KEY, JSON.stringify(cfg)); } catch (err) {}
-      initSupabaseIfConfigured();
-      document.getElementById('modalCloudSetup').classList.add('hidden');
-      await pullStateFromCloud();
-      await syncStateToCloud();
-      applyRolePermissions();
-      showToast('Connected to Supabase Cloud Database!');
-    });
-
-    document.getElementById('btnDisconnectCloud').addEventListener('click', () => {
-      try { localStorage.removeItem(SB_CONFIG_KEY); } catch (err) {}
-      sbClient = null;
-      document.getElementById('modalCloudSetup').classList.add('hidden');
-      applyRolePermissions();
-      showToast('Switched to Local Browser mode.');
-    });
-
-    if (!document.getElementById('vendorStandalonePage').classList.contains('hidden')) {
-      // Vendor-only mode: keep staff login hidden
-    } else if (!currentUser) {
-      openStaffLoginModal();
-    } else {
-      applyRolePermissions();
+      setInterval(() => {
+        if (!document.hidden && currentUser) pullStateFromCloud();
+      }, 15000);
     }
-    if (sbClient) pullStateFromCloud();
+
+    (async function initAuthGate() {
+      if (!document.getElementById('vendorStandalonePage').classList.contains('hidden')) return;
+      const cfg = getSbConfig();
+      if (sbClient && cfg && cfg.requireAuth !== false) {
+        try {
+          const { data } = await sbClient.auth.getSession();
+          if (!data?.session?.user) {
+            currentUser = null;
+            try { localStorage.removeItem(ACTIVE_USER_KEY); } catch (e) {}
+            openStaffLoginModal();
+            return;
+          }
+          const matched = resolveStaffFromSupabaseUser(data.session.user, data.session.user.email);
+          if (!matched) {
+            await sbClient.auth.signOut();
+            currentUser = null;
+            openStaffLoginModal();
+            return;
+          }
+          currentUser = TEAM_DIRECTORY[matched];
+          try { localStorage.setItem(ACTIVE_USER_KEY, currentUser.name); } catch (e) {}
+        } catch (err) {
+          currentUser = null;
+          openStaffLoginModal();
+          return;
+        }
+      }
+      if (!currentUser) {
+        openStaffLoginModal();
+      } else {
+        applyRolePermissions();
+      }
+      if (sbClient) pullStateFromCloud();
+    })();
 
 
     // Init
