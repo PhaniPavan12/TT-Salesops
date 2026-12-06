@@ -36,6 +36,82 @@ function getLocalTodayStr() {
       return dt >= GLOBAL_RANGE.from && dt <= GLOBAL_RANGE.to;
     }
     const STORAGE_KEY = 'trytrabby_salesops_v1';
+    const SB_CONFIG_KEY = 'trytrabby_supabase_cfg_v1';
+    const ACTIVE_USER_KEY = 'trytrabby_active_user_v1';
+
+    // Team Hierarchy & Role Permissions
+    const TEAM_DIRECTORY = {
+      'Rishab Kumar Nandi': {
+        name: 'Rishab Kumar Nandi',
+        role: 'super_admin',
+        roleLabel: 'Super Admin',
+        allowedTabs: ['radar', 'pipeline', 'sales', 'cabs', 'accounting', 'reports'],
+        canVerify: true,
+        canPay: true,
+        canClearPetty: true,
+        canImportCsv: true,
+        canManageCloud: true
+      },
+      'Rajiv': {
+        name: 'Rajiv',
+        role: 'ops',
+        roleLabel: 'Ops',
+        allowedTabs: ['radar', 'pipeline', 'cabs', 'accounting'],
+        canVerify: true,
+        canPay: true,
+        canClearPetty: false,
+        canImportCsv: false,
+        canManageCloud: false
+      },
+      'Anish': {
+        name: 'Anish',
+        role: 'sales',
+        roleLabel: 'Sales',
+        allowedTabs: ['sales', 'pipeline', 'radar'],
+        canVerify: false,
+        canPay: false,
+        canClearPetty: false,
+        canImportCsv: false,
+        canManageCloud: false
+      },
+      'Pavan': {
+        name: 'Pavan',
+        role: 'sales',
+        roleLabel: 'Sales',
+        allowedTabs: ['sales', 'pipeline', 'radar'],
+        canVerify: false,
+        canPay: false,
+        canClearPetty: false,
+        canImportCsv: false,
+        canManageCloud: false
+      }
+    };
+
+    let currentUser = null;
+    try {
+      const savedUser = localStorage.getItem(ACTIVE_USER_KEY);
+      if (savedUser && TEAM_DIRECTORY[savedUser]) currentUser = TEAM_DIRECTORY[savedUser];
+    } catch (e) {}
+
+    let sbClient = null;
+    function getSbConfig() {
+      try {
+        const raw = localStorage.getItem(SB_CONFIG_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) { return null; }
+    }
+    function initSupabaseIfConfigured() {
+      const cfg = getSbConfig();
+      if (cfg && cfg.url && cfg.key && window.supabase && window.supabase.createClient) {
+        try {
+          sbClient = window.supabase.createClient(cfg.url, cfg.key);
+          return true;
+        } catch (e) {}
+      }
+      sbClient = null;
+      return false;
+    }
+    initSupabaseIfConfigured();
     const HOTEL_CATALOG = {"Port Blair": {"AR Pride": ["Deluxe", "Super Deluxe"], "Hotel Shreesh": ["Deluxe", "Super Deluxe"], "Island Tourister": ["Standard Room", "Deluxe", "Honey Moon", "Standard Luxuary"], "Hotel Seagull": ["Deluxe Room"], "The Pearl": ["Deluxe", "Super Deluxe", "Suite", "Family Deluxe"], "The Marina Manor": ["Deluxe", "Family Room"], "Sampat Regency": ["Standard Room", "Deluxe Room", "Triple Room", "Suite Room"], "Bell Elite": ["P.Deluxe without Balcony", "P.Deluxe with Balcony", "P.Suite with Bathtub"], "Beyond Blu": ["Harmony Hideout", "Elegance Retreat", "Zen Executive", "Zen Premium"], "Darwin City": ["Darwin Deluxe", "Darwin Suite"], "Hotel Atlanta": ["Deluxe Room (No View)", "Family Room (No View)", "Signature Sea View with Bathtub", "Premium Sea View with Balcony"], "Driftwood": ["Deluxe Room", "Royal Suite", "Honeymoon Suite"], "Hotel Silver Spring": ["Deluxe", "Luxuary"], "Sea Deck": ["Executive Room", "Superior Room (Bistro Balcony & Bathtub)", "Semi Deluxe Room (Sea facing & Bathtub)", "Deluxe Room (Sea Facing with Balcony & Bath Tub)"], "Olive Hotel & Suites": ["Studio Room", "Classic Seaview", "Privileged Seaview"], "Reef Atlantis": ["Deluxe Room", "Family Room", "Suite Room"], "Star Paradise": ["Basic Deluxe Room", "Deluxe Room", "Sea Facing Deluxe Room"], "Adhvasaha Beach Spa Resort": ["Premium Cottage with Bathtub & Balcony", "Executive Room with Bathtub", "Premium Luxuary Cottage with Balcony", "Premium Beach Cottage with Balcony", "Deluxe Suite Cottage with Balcony"], "Eastern Gate": ["Superior Room", "Premium Room", "Executive Room"], "Mansha Palace": ["Deluxe Room", "Executive Room", "Elegant Suite Room", "Palace Suite", "Royal Suite"], "Mansha Regency": ["Deluxe Room", "Suite Room"], "Sand Heaven": ["Super Deluxe Room"], "Sea Shell Marine Hill": ["Standard Room", "Executive Room", "Deluxe Room"], "Sea Shell Coral Cove": ["Standard Room", "Executive Room", "Deluxe Room", "Club Room"], "Hill Top International": ["Premium Room", "Superior Room"], "Coral Reef Port Blair": ["Coral Premium", "Coral Deluxe", "Coral Suite"], "Sandhya Residency": ["Standard", "Deluxe", "Deluxe Family", "Premium Room", "Premium Bathtub"], "Grand Paradise": ["Deluxe"], "GKM Grand Hotel": ["Deluxe", "Standard"], "Bay Leaf Inn": ["Standard", "Deluxe", "Premium"], "Coral Inn": ["Standard", "Deluxe", "Deluxe King", "Twin Family Room"], "Seven Sea's Dream Castle": ["Double Bed Room", "Triple Bed Room", "4 Bedded Room"], "Hotel Rain Bird": ["Deluxe", "Super Deluxe", "Family Deluxe"], "Haywizz": ["Premium", "Deluxe"], "TSG Emerald View": ["Cozy Room", "Standard Room", "Deluxe Room", "Suite"], "TSG Grand": ["Cozy Room", "Deluxe Room"], "LemonTree Hotels": ["Superior Room", "Studio Room", "Suite Room"], "Silver Sand Sentinal": ["Premiere Room", "Deluxe Room", "Luxuary Room", "Royal Suite"], "Silver Sand Sea Princess Beach Resort": ["Deluxe Room (Partial Sea Facing)", "Superior (Ocean View)", "Premiere Room (Beach-front)", "Luxuary Room (Beachfront with Jacuzzi)"], "Symphony Samudra": ["Casa Tropicana (Tropical Rainforest)", "Casa Tropicana (Lake with Resort View)", "Sky Villa(Sea View & Sunset View)", "Aqua Villa(Lake View with Direct Access)", "Hill Villa(Lake View)", "Garden Suit Villa"], "Peerless Beach Resort": ["Superior Room", "Deluxe Room", "Cottage"], "Sea Scape": ["Deluxe Room", "Deluxe King Room", "Deluxe Triple Bed Room", "Family Room"], "6IX Sea Shores": ["Deluxe Ocean View", "Superior Ocean View (Double Sized Jacuzzi)", "Suite Ocean View (Double Sized Jacuzzi)"], "Hotel Kings": ["Standard Room", "Deluxe Room", "Suite Room", "Family Room"], "Seahills Hotel": ["Standard Room", "Premium Deluxe Room", "Premium Suite Pool View Room", "Premium Suite Sea VIew Room", "VIP Lounge"]}, "Havelock": {"Havelock Gateway": ["Deluxe Room", "Super Deluxe"], "Havelock Exotic Beach Resort": ["Sea View Deluxe Cottage", "Sea View Cottage + Bathtub", "Sea View Luxuary Pool Cottage", "Sea Facing Cottage with Jacuzzi"], "Holiday N Holiday Beach Resort": ["Studio Room", "Modern Margin", "Royal Reins", "Suite Rooms with 2 Beds"], "White Coral Beach Resort": ["Deluxe Room", "Deluxe Room with Bath Tub", "Family Room"], "Arina Island Resort": ["Barren", "Red Skin Villa", "Ross Villa", "Smith Villa"], "Aquays Resort": ["Havelock Plaza", "Lagoon Plaza (Bath Tub)", "Family Plaza (2 King Beds + Bath Tub)"], "Havelock Island Beach Resort": ["Deluxe Cottage", "Super Deluxe Cottage", "Premium Cottage", "Suite Cottage Garden Facing", "Suite Cottage Partial Beach Facing", "Luxuary Suit Cottage", "Family Cottage"], "Shangrilas Beach Resort": ["Deluxe Room", "Family Room", "Cottage Room"], "Radha Krishna Resort": ["Deluxe Room", "Super Deluxe Room", "Cottage Room", "Family Cottage Room"], "Lemon Grass Beach Resort": ["Cottage Room", "Lagoon Room", "Lagoon Suite", "Honeymoon Suite", "Executive Suite"], "Barefoot Resort": ["Nicobari Cottage", "Andaman Villa", "Duplex Cottage", "Nicobari Villa", "Tented Cottage"], "Placid Garden": ["Cottage Room", "Cottage Plus Room", "Villa Room"], "De Havelock Queen": ["Coral Room", "Whistling Water Pool Access", "Havelock Queen Suite", "Coral Family Room", "Coral Family Room + Bathtub"], "Silver Sand Beach Resort": ["Andaman Villa", "Andaman Pearl", "Andaman Exotica (Sea Side)", "Andaman Lagoon (Beach Front)", "Pool Villa (Pool & Sea View)", "Indulgence Suite (Ocean View)"], "Coral Bently": ["Platinum Deluxe", "Signature Stay", "Family Nest"], "Golden Pebbles": ["Wooden Deluxe Room"], "Moonlit Sands": ["Standard Room", "Family Room"], "Symphony Palms Beach Resort": ["Havelock Casa Forest View", "Havelock Casa Pool View", "Havelock Cottage Pool Access Pool View", "Havelock Lagoon Beach View+Beach Access", "Havelock Garden Suite", "Havelock Water Villa", "Havelock Pool Villa", "Presidential Palm Suite"], "Sea Hills Resort Havelock": ["Bamboo Saa Room", "La Bougain Villa Room"], "Ocean Blue Resort": ["Deluxe Room", "Super Deluxe Room", "Family Room"], "Haywizz Havelock": ["Premium Pool View", "Deluxe with Private Pool"], "Honey Moon Beach Resort": ["Standard Room", "Premium Deluxe"], "Dolphin Beach Resort": ["Standard Cottage", "Executive Cottage", "Deluxe Cottage", "Deluxe Suite Cottage", "VIP Cottage"], "Satya Resort": ["Villa Koko", "Villa Pyima", "Villa Mahua", "Villa Cirrus", "Villa Saal"], "De Foret": ["De Tropical", "De Standing Duplex", "De Belle VIlla (Bathtub)", "De Belle Villa (Private Pool)"], "Wild Orchid Resort": ["Classic Room", "Style Room", "Suite Room"], "Sandy Waves": ["Premium Room", "Superior Room (Bathtub)", "Family Suite (Bathtub)"], "Ocean Pearl Beach Resort": ["Deluxe", "Executive", "Cottage"]}, "Neil": {"Deep Sea Resort": ["Standard Cottage", "Standard Triple Bed Cottage", "Deluxe Room", "Deluxe Family Room"], "Save Green Resort": ["AC Deluxe Room", "AC Super Deluxe Room"], "CS Empire": ["Premium Room", "Deluxe Room", "Super Deluxe Room", "Suite Room with B.Tub"], "Reef Valley Resort": ["AC Deluxe Cottage", "AC Deluxe Villa", "AC Family Executive Villa"], "Coco N Huts Resort": ["Deluxe Room", "Family Room", "Semi Deluxe Room", "Building / Garden VIew", "New Standard AC Cottage", "Standard AC Cottage"], "Symphony Summer Sands Beach Resort": ["Casa Earth", "Casa Air", "Casa Aqua", "Neil Ocean Suite", "The Beach Mansion"], "Lakshmi Continental": ["Double Bedroom", "Triple Bedroom"], "Seven Seas Dream Casstle": ["Double Bedroom", "Triple Bedroom", "Four Bedded Room"], "Hotel Shreesh": ["Deluxe Double Bed", "Deluxe Triple Bed"], "Purnima Resorts": ["Deluxe Double Bed", "Deluxe Triple Bed"], "Hotel Exotica Squares": ["Premium AC Room", "Deluxe AC Room"], "Neil Banjara": ["Deluxe Cottage"], "Coral Garden Resort": ["Garden Suite", "Grand Suite", "Royal Suite", "Fancy Suite"], "Silver Sand Beach Resort Neil": ["Neil Panaroma", "Luxuary Bliss", "Neil Exotica"], "Aquas Neil": ["Neil Plaza", "Family Suite", "Lagoon VIsta", "Crane Sea Villa (Bath Tub)", "Vinsons Sea Villa (Private Pool+Bathtub+Beachside)"], "Sandy Ridge Resort": ["Deluxe Cottage", "Family Villa Triple", "Suite with Bathtub"], "Neha Palace": ["Deluxe AC Room", "Cottage AC Room"], "Tango Beach Resort": ["Semi Deluxe Room", "Deluxe Room", "Lagoon Room", "Suite Villa"], "TSG Aura": ["Seaside Room with Balcony"]}};
 
     function addDays(dateStr, days) {
@@ -401,10 +477,44 @@ function getLocalTodayStr() {
       return getSeedState();
     }
 
+    async function syncStateToCloud() {
+      if (!sbClient) return;
+      try {
+        await sbClient.from('trytrabby_app_state').upsert({ id: 'main', data: state, updated_at: new Date().toISOString() });
+        if (Array.isArray(state.cabSheets) && state.cabSheets.length) {
+          const rows = state.cabSheets.map(c => ({ id: c.id, booking_id: c.bookingId, data: c, updated_at: new Date().toISOString() }));
+          await sbClient.from('trytrabby_cab_forms').upsert(rows);
+        }
+      } catch (e) {}
+    }
+
+    async function pullStateFromCloud() {
+      if (!sbClient) return false;
+      try {
+        const { data, error } = await sbClient.from('trytrabby_app_state').select('data').eq('id', 'main').single();
+        if (!error && data && data.data && Array.isArray(data.data.bookings)) {
+          state = data.data;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        }
+        const { data: cabRows } = await sbClient.from('trytrabby_cab_forms').select('id, data');
+        if (Array.isArray(cabRows) && cabRows.length) {
+          cabRows.forEach(r => {
+            if (!r.data) return;
+            const idx = state.cabSheets.findIndex(x => x.id === r.id);
+            if (idx >= 0) state.cabSheets[idx] = r.data;
+            else state.cabSheets.unshift(r.data);
+          });
+        }
+        renderAll();
+        return true;
+      } catch (e) { return false; }
+    }
+
     function saveState() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (e) {}
+      syncStateToCloud();
     }
 
     function showToast(msg) {
@@ -467,7 +577,43 @@ function getLocalTodayStr() {
       return map[status] || status;
     }
 
+    function applyRolePermissions() {
+      const user = currentUser || TEAM_DIRECTORY['Rishab Kumar Nandi'];
+      document.getElementById('hdrUserName').textContent = user.name;
+      document.getElementById('hdrUserRole').textContent = user.roleLabel;
+      document.getElementById('mobUserName').textContent = user.name;
+      document.getElementById('mobUserRole').textContent = user.roleLabel;
+      const cloudBadge = document.getElementById('hdrCloudBadge');
+      if (cloudBadge) {
+        cloudBadge.textContent = sbClient ? 'Cloud Live' : 'Local';
+        cloudBadge.className = sbClient
+          ? 'px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[10px] font-semibold'
+          : 'px-1.5 py-0.5 rounded-md bg-slate-200 text-slate-600 text-[10px] font-semibold';
+      }
+
+      document.querySelectorAll('.nav-tab, .nav-tab-mob').forEach(btn => {
+        const allowed = user.allowedTabs.includes(btn.dataset.tab);
+        btn.classList.toggle('hidden', !allowed);
+      });
+      document.getElementById('btnOpenImportCsv')?.classList.toggle('hidden', !user.canImportCsv);
+      document.getElementById('btnMobImportCsv')?.classList.toggle('hidden', !user.canImportCsv);
+      document.getElementById('btnOpenCloudSetup')?.classList.toggle('hidden', !user.canManageCloud);
+      document.getElementById('btnMobCloudSetup')?.classList.toggle('hidden', !user.canManageCloud);
+
+      // Auto-set Sales Logged By if logged in as Anish or Pavan
+      const salesSel = document.getElementById('saleLoggedBy');
+      if (salesSel && user.role === 'sales') {
+        salesSel.value = user.name;
+      }
+
+      if (!user.allowedTabs.includes(activeTab)) {
+        activeTab = user.allowedTabs[0];
+      }
+    }
+
     function switchTab(tabName) {
+      const user = currentUser || TEAM_DIRECTORY['Rishab Kumar Nandi'];
+      if (!user.allowedTabs.includes(tabName)) tabName = user.allowedTabs[0];
       activeTab = tabName;
       document.querySelectorAll('.nav-tab').forEach(btn => {
         if (btn.dataset.tab === tabName) {
@@ -1299,7 +1445,103 @@ function getLocalTodayStr() {
         document.getElementById('saleStartDate').value = TODAY;
         document.getElementById('saleDurationSelect').value = '5';
         document.getElementById('saleCustomNights').classList.add('hidden');
-        updateTripDatesAndBounds();
+        // Role Login & Cloud Sync Listeners
+    function openStaffLoginModal() {
+      const cfg = getSbConfig();
+      const useSbAuth = Boolean(sbClient && cfg && cfg.requireAuth);
+      document.getElementById('formSupabaseLogin').classList.toggle('hidden', !useSbAuth);
+      document.getElementById('quickRoleLoginBox').classList.toggle('hidden', useSbAuth);
+      document.getElementById('loginBrandLogo').src = document.getElementById('appBrandLogo').src;
+      document.getElementById('modalStaffLogin').classList.remove('hidden');
+    }
+
+    function completeUserLogin(name) {
+      currentUser = TEAM_DIRECTORY[name] || TEAM_DIRECTORY['Rishab Kumar Nandi'];
+      try { localStorage.setItem(ACTIVE_USER_KEY, currentUser.name); } catch (e) {}
+      document.getElementById('modalStaffLogin').classList.add('hidden');
+      applyRolePermissions();
+      switchTab(currentUser.allowedTabs[0]);
+      showToast(`Signed in as ${currentUser.name} (${currentUser.roleLabel})`);
+    }
+
+    document.querySelectorAll('[data-login-user]').forEach(btn => {
+      btn.addEventListener('click', () => completeUserLogin(btn.dataset.loginUser));
+    });
+
+    document.getElementById('formSupabaseLogin').addEventListener('submit', async e => {
+      e.preventDefault();
+      if (!sbClient) return;
+      const email = document.getElementById('loginEmail').value.trim();
+      const password = document.getElementById('loginPassword').value;
+      const errEl = document.getElementById('loginErrMsg');
+      errEl.classList.add('hidden');
+      const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
+      if (error || !data.user) {
+        errEl.textContent = error?.message || 'Invalid login credentials';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      const metaName = data.user.user_metadata?.full_name || '';
+      const matched = Object.keys(TEAM_DIRECTORY).find(k =>
+        k.toLowerCase() === metaName.toLowerCase() || email.toLowerCase().includes(k.split(' ')[0].toLowerCase())
+      ) || 'Rishab Kumar Nandi';
+      await pullStateFromCloud();
+      completeUserLogin(matched);
+    });
+
+    ['btnLogoutUser', 'btnMobLogout'].forEach(id => {
+      document.getElementById(id)?.addEventListener('click', async () => {
+        if (sbClient) { try { await sbClient.auth.signOut(); } catch (e) {} }
+        currentUser = null;
+        try { localStorage.removeItem(ACTIVE_USER_KEY); } catch (e) {}
+        openStaffLoginModal();
+      });
+    });
+
+    ['btnOpenCloudSetup', 'btnMobCloudSetup'].forEach(id => {
+      document.getElementById(id)?.addEventListener('click', () => {
+        const cfg = getSbConfig() || {};
+        document.getElementById('sbUrlInput').value = cfg.url || '';
+        document.getElementById('sbKeyInput').value = cfg.key || '';
+        document.getElementById('sbRequireAuthChk').checked = Boolean(cfg.requireAuth);
+        document.getElementById('modalCloudSetup').classList.remove('hidden');
+      });
+    });
+
+    document.getElementById('formCloudSetup').addEventListener('submit', async e => {
+      e.preventDefault();
+      const cfg = {
+        url: document.getElementById('sbUrlInput').value.trim(),
+        key: document.getElementById('sbKeyInput').value.trim(),
+        requireAuth: document.getElementById('sbRequireAuthChk').checked
+      };
+      try { localStorage.setItem(SB_CONFIG_KEY, JSON.stringify(cfg)); } catch (err) {}
+      initSupabaseIfConfigured();
+      document.getElementById('modalCloudSetup').classList.add('hidden');
+      await pullStateFromCloud();
+      await syncStateToCloud();
+      applyRolePermissions();
+      showToast('Connected to Supabase Cloud Database!');
+    });
+
+    document.getElementById('btnDisconnectCloud').addEventListener('click', () => {
+      try { localStorage.removeItem(SB_CONFIG_KEY); } catch (err) {}
+      sbClient = null;
+      document.getElementById('modalCloudSetup').classList.add('hidden');
+      applyRolePermissions();
+      showToast('Switched to Local Browser mode.');
+    });
+
+    if (!document.getElementById('vendorStandalonePage').classList.contains('hidden')) {
+      // Vendor-only mode: keep staff login hidden
+    } else if (!currentUser) {
+      openStaffLoginModal();
+    } else {
+      applyRolePermissions();
+    }
+    if (sbClient) pullStateFromCloud();
+
+    updateTripDatesAndBounds();
         updateSaleGstDisplay();
         addSalesVendorRow('hotel');
         addSalesVendorRow('ferry');
@@ -3175,6 +3417,9 @@ TryTrabby Team`;
       });
       document.getElementById('btnVpSubmitPay').addEventListener('click', () => {
         const updated = collectVpSheet(true);
+        if (sbClient) {
+          sbClient.from('trytrabby_cab_forms').upsert({ id: updated.id, booking_id: updated.bookingId, data: updated, updated_at: new Date().toISOString() }).catch(() => {});
+        }
         const base = window.location.href.split('?')[0].split('#')[0];
         const payload = btoa(unescape(encodeURIComponent(JSON.stringify(updated))));
         const syncLink = `${base}?cabSubmit=${encodeURIComponent(payload)}`;
