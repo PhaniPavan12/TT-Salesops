@@ -189,7 +189,7 @@ function getLocalTodayStr() {
             startDate: '2026-12-14',
             sellingPrice: 3203013,
             clientPaid: 1600000,
-            createdAt: '2026-11-28',
+            createdAt: '2026-12-05',
             vendors: [
               {
                 id: 'V-301',
@@ -232,7 +232,7 @@ function getLocalTodayStr() {
             startDate: '2026-12-08',
             sellingPrice: 64000,
             clientPaid: 32000,
-            createdAt: '2026-11-29',
+            createdAt: '2026-12-06',
             vendors: [
               {
                 id: 'V-401',
