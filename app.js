@@ -1445,103 +1445,7 @@ function getLocalTodayStr() {
         document.getElementById('saleStartDate').value = TODAY;
         document.getElementById('saleDurationSelect').value = '5';
         document.getElementById('saleCustomNights').classList.add('hidden');
-        // Role Login & Cloud Sync Listeners
-    function openStaffLoginModal() {
-      const cfg = getSbConfig();
-      const useSbAuth = Boolean(sbClient && cfg && cfg.requireAuth);
-      document.getElementById('formSupabaseLogin').classList.toggle('hidden', !useSbAuth);
-      document.getElementById('quickRoleLoginBox').classList.toggle('hidden', useSbAuth);
-      document.getElementById('loginBrandLogo').src = document.getElementById('appBrandLogo').src;
-      document.getElementById('modalStaffLogin').classList.remove('hidden');
-    }
-
-    function completeUserLogin(name) {
-      currentUser = TEAM_DIRECTORY[name] || TEAM_DIRECTORY['Rishab Kumar Nandi'];
-      try { localStorage.setItem(ACTIVE_USER_KEY, currentUser.name); } catch (e) {}
-      document.getElementById('modalStaffLogin').classList.add('hidden');
-      applyRolePermissions();
-      switchTab(currentUser.allowedTabs[0]);
-      showToast(`Signed in as ${currentUser.name} (${currentUser.roleLabel})`);
-    }
-
-    document.querySelectorAll('[data-login-user]').forEach(btn => {
-      btn.addEventListener('click', () => completeUserLogin(btn.dataset.loginUser));
-    });
-
-    document.getElementById('formSupabaseLogin').addEventListener('submit', async e => {
-      e.preventDefault();
-      if (!sbClient) return;
-      const email = document.getElementById('loginEmail').value.trim();
-      const password = document.getElementById('loginPassword').value;
-      const errEl = document.getElementById('loginErrMsg');
-      errEl.classList.add('hidden');
-      const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
-      if (error || !data.user) {
-        errEl.textContent = error?.message || 'Invalid login credentials';
-        errEl.classList.remove('hidden');
-        return;
-      }
-      const metaName = data.user.user_metadata?.full_name || '';
-      const matched = Object.keys(TEAM_DIRECTORY).find(k =>
-        k.toLowerCase() === metaName.toLowerCase() || email.toLowerCase().includes(k.split(' ')[0].toLowerCase())
-      ) || 'Rishab Kumar Nandi';
-      await pullStateFromCloud();
-      completeUserLogin(matched);
-    });
-
-    ['btnLogoutUser', 'btnMobLogout'].forEach(id => {
-      document.getElementById(id)?.addEventListener('click', async () => {
-        if (sbClient) { try { await sbClient.auth.signOut(); } catch (e) {} }
-        currentUser = null;
-        try { localStorage.removeItem(ACTIVE_USER_KEY); } catch (e) {}
-        openStaffLoginModal();
-      });
-    });
-
-    ['btnOpenCloudSetup', 'btnMobCloudSetup'].forEach(id => {
-      document.getElementById(id)?.addEventListener('click', () => {
-        const cfg = getSbConfig() || {};
-        document.getElementById('sbUrlInput').value = cfg.url || '';
-        document.getElementById('sbKeyInput').value = cfg.key || '';
-        document.getElementById('sbRequireAuthChk').checked = Boolean(cfg.requireAuth);
-        document.getElementById('modalCloudSetup').classList.remove('hidden');
-      });
-    });
-
-    document.getElementById('formCloudSetup').addEventListener('submit', async e => {
-      e.preventDefault();
-      const cfg = {
-        url: document.getElementById('sbUrlInput').value.trim(),
-        key: document.getElementById('sbKeyInput').value.trim(),
-        requireAuth: document.getElementById('sbRequireAuthChk').checked
-      };
-      try { localStorage.setItem(SB_CONFIG_KEY, JSON.stringify(cfg)); } catch (err) {}
-      initSupabaseIfConfigured();
-      document.getElementById('modalCloudSetup').classList.add('hidden');
-      await pullStateFromCloud();
-      await syncStateToCloud();
-      applyRolePermissions();
-      showToast('Connected to Supabase Cloud Database!');
-    });
-
-    document.getElementById('btnDisconnectCloud').addEventListener('click', () => {
-      try { localStorage.removeItem(SB_CONFIG_KEY); } catch (err) {}
-      sbClient = null;
-      document.getElementById('modalCloudSetup').classList.add('hidden');
-      applyRolePermissions();
-      showToast('Switched to Local Browser mode.');
-    });
-
-    if (!document.getElementById('vendorStandalonePage').classList.contains('hidden')) {
-      // Vendor-only mode: keep staff login hidden
-    } else if (!currentUser) {
-      openStaffLoginModal();
-    } else {
-      applyRolePermissions();
-    }
-    if (sbClient) pullStateFromCloud();
-
-    updateTripDatesAndBounds();
+            updateTripDatesAndBounds();
         updateSaleGstDisplay();
         addSalesVendorRow('hotel');
         addSalesVendorRow('ferry');
@@ -3640,6 +3544,103 @@ TryTrabby Team`;
       syncActiveDateInputs(TODAY, document.getElementById('globalRangeToPicker').value);
       renderAll();
     });
+
+    // Role Login & Cloud Sync Listeners
+    function openStaffLoginModal() {
+      const cfg = getSbConfig();
+      const useSbAuth = Boolean(sbClient && cfg && cfg.requireAuth);
+      document.getElementById('formSupabaseLogin').classList.toggle('hidden', !useSbAuth);
+      document.getElementById('quickRoleLoginBox').classList.toggle('hidden', useSbAuth);
+      document.getElementById('loginBrandLogo').src = document.getElementById('appBrandLogo').src;
+      document.getElementById('modalStaffLogin').classList.remove('hidden');
+    }
+
+    function completeUserLogin(name) {
+      currentUser = TEAM_DIRECTORY[name] || TEAM_DIRECTORY['Rishab Kumar Nandi'];
+      try { localStorage.setItem(ACTIVE_USER_KEY, currentUser.name); } catch (e) {}
+      document.getElementById('modalStaffLogin').classList.add('hidden');
+      applyRolePermissions();
+      switchTab(currentUser.allowedTabs[0]);
+      showToast(`Signed in as ${currentUser.name} (${currentUser.roleLabel})`);
+    }
+
+    document.querySelectorAll('[data-login-user]').forEach(btn => {
+      btn.addEventListener('click', () => completeUserLogin(btn.dataset.loginUser));
+    });
+
+    document.getElementById('formSupabaseLogin').addEventListener('submit', async e => {
+      e.preventDefault();
+      if (!sbClient) return;
+      const email = document.getElementById('loginEmail').value.trim();
+      const password = document.getElementById('loginPassword').value;
+      const errEl = document.getElementById('loginErrMsg');
+      errEl.classList.add('hidden');
+      const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
+      if (error || !data.user) {
+        errEl.textContent = error?.message || 'Invalid login credentials';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      const metaName = data.user.user_metadata?.full_name || '';
+      const matched = Object.keys(TEAM_DIRECTORY).find(k =>
+        k.toLowerCase() === metaName.toLowerCase() || email.toLowerCase().includes(k.split(' ')[0].toLowerCase())
+      ) || 'Rishab Kumar Nandi';
+      await pullStateFromCloud();
+      completeUserLogin(matched);
+    });
+
+    ['btnLogoutUser', 'btnMobLogout'].forEach(id => {
+      document.getElementById(id)?.addEventListener('click', async () => {
+        if (sbClient) { try { await sbClient.auth.signOut(); } catch (e) {} }
+        currentUser = null;
+        try { localStorage.removeItem(ACTIVE_USER_KEY); } catch (e) {}
+        openStaffLoginModal();
+      });
+    });
+
+    ['btnOpenCloudSetup', 'btnMobCloudSetup'].forEach(id => {
+      document.getElementById(id)?.addEventListener('click', () => {
+        const cfg = getSbConfig() || {};
+        document.getElementById('sbUrlInput').value = cfg.url || 'https://dfnjqifpvendfcwwtynz.supabase.co';
+        document.getElementById('sbKeyInput').value = cfg.key || '';
+        document.getElementById('sbRequireAuthChk').checked = Boolean(cfg.requireAuth);
+        document.getElementById('modalCloudSetup').classList.remove('hidden');
+      });
+    });
+
+    document.getElementById('formCloudSetup').addEventListener('submit', async e => {
+      e.preventDefault();
+      const cfg = {
+        url: document.getElementById('sbUrlInput').value.trim(),
+        key: document.getElementById('sbKeyInput').value.trim(),
+        requireAuth: document.getElementById('sbRequireAuthChk').checked
+      };
+      try { localStorage.setItem(SB_CONFIG_KEY, JSON.stringify(cfg)); } catch (err) {}
+      initSupabaseIfConfigured();
+      document.getElementById('modalCloudSetup').classList.add('hidden');
+      await pullStateFromCloud();
+      await syncStateToCloud();
+      applyRolePermissions();
+      showToast('Connected to Supabase Cloud Database!');
+    });
+
+    document.getElementById('btnDisconnectCloud').addEventListener('click', () => {
+      try { localStorage.removeItem(SB_CONFIG_KEY); } catch (err) {}
+      sbClient = null;
+      document.getElementById('modalCloudSetup').classList.add('hidden');
+      applyRolePermissions();
+      showToast('Switched to Local Browser mode.');
+    });
+
+    if (!document.getElementById('vendorStandalonePage').classList.contains('hidden')) {
+      // Vendor-only mode: keep staff login hidden
+    } else if (!currentUser) {
+      openStaffLoginModal();
+    } else {
+      applyRolePermissions();
+    }
+    if (sbClient) pullStateFromCloud();
+
 
     // Init
     updateTripDatesAndBounds();
