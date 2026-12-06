@@ -36,7 +36,7 @@ function getLocalTodayStr() {
       return {
         bookings: [
           {
-            id: 'TT-2611-01',
+            id: 'TT-0212-Rohan & Priya Deshmukh',
             clientName: 'Rohan & Priya Deshmukh',
             clientPhone: '+91 98201 44312',
             packageTitle: '2 Pax • 5N/6D Honeymoon Andaman Special',
@@ -93,7 +93,7 @@ function getLocalTodayStr() {
             ]
           },
           {
-            id: 'TT-2611-02',
+            id: 'TT-0312-Vikramjit Singh',
             clientName: 'Vikramjit Singh & Family',
             clientPhone: '+91 98112 77890',
             packageTitle: '4 Pax • 6N/7D Islands & Beyond Expedition',
@@ -150,7 +150,7 @@ function getLocalTodayStr() {
             ]
           },
           {
-            id: 'TT-2611-03',
+            id: 'TT-1412-IMFA Bhubaneswar',
             clientName: 'IMFA Bhubaneswar Corporate Offsite',
             clientPhone: '+91 94370 55421',
             packageTitle: '35 Pax • 3N/4D Corporate Retreat',
@@ -192,7 +192,7 @@ function getLocalTodayStr() {
             ]
           },
           {
-            id: 'TT-2611-04',
+            id: 'TT-0812-Ananya & Karthik Nair',
             clientName: 'Ananya & Karthik Nair',
             clientPhone: '+91 99001 33410',
             packageTitle: '2 Pax • 4N/5D Quick Andaman Escape',
@@ -237,7 +237,7 @@ function getLocalTodayStr() {
         cabSheets: [
           {
             id: 'CAB-2611-01',
-            bookingId: 'TT-2611-02',
+            bookingId: 'TT-0312-Vikramjit Singh',
             clientName: 'Vikramjit Singh & Family',
             island: 'Port Blair',
             vendorName: 'Andaman Island Cabs',
@@ -254,18 +254,61 @@ function getLocalTodayStr() {
             totalCost: 6800
           }
         ],
+        pettyExpenses: [
+          {
+            id: 'PET-101',
+            bookingId: 'TT-0212-Rohan & Priya Deshmukh',
+            clientName: 'Rohan & Priya Deshmukh',
+            opsName: 'Karthick',
+            category: 'Arrival Snacks',
+            notes: 'Airport welcome water + snacks x 2 pax',
+            date: '2026-12-02',
+            submittedAt: '2026-12-02',
+            dueBy: '2026-12-04',
+            amount: 450,
+            status: 'claimed',
+            refundRef: ''
+          },
+          {
+            id: 'PET-102',
+            bookingId: 'TT-0312-Vikramjit Singh',
+            clientName: 'Vikramjit Singh & Family',
+            opsName: 'Arjun',
+            category: 'Boat Tickets',
+            notes: 'Ross Island boat & Cellular Jail entry x 4 pax',
+            date: '2026-12-03',
+            submittedAt: '2026-12-03',
+            dueBy: '2026-12-05',
+            amount: 2200,
+            status: 'claimed',
+            refundRef: ''
+          }
+        ],
         ledger: [
-          { id: 'TXN-901', date: '2026-11-30', type: 'inflow', bookingId: 'TT-2611-04', party: 'Ananya & Karthik Nair', description: '50% Package Advance', mode: 'Razorpay', ref: 'RZP_882190', amount: 32000 },
-          { id: 'TXN-902', date: '2026-11-30', type: 'outflow', bookingId: 'TT-2611-01', party: 'Makruzz Ferry', description: 'Full Ticket Issuance (3 Sectors)', mode: 'Corporate Card', ref: 'MKZ_44019', amount: 9600 },
-          { id: 'TXN-903', date: '2026-11-28', type: 'inflow', bookingId: 'TT-2611-03', party: 'IMFA Bhubaneswar', description: '50% Corporate Retreat Advance', mode: 'NEFT/IMPS', ref: 'UTR55019283', amount: 1600000 },
-          { id: 'TXN-904', date: '2026-11-24', type: 'outflow', bookingId: 'TT-2611-02', party: 'Coral Reef Resort & Spa', description: '50% Hotel Advance', mode: 'NEFT/IMPS', ref: 'UTR44901221', amount: 27000 },
-          { id: 'TXN-905', date: '2026-11-21', type: 'outflow', bookingId: 'TT-2611-01', party: 'SeaShell Neil', description: '50% Hotel Advance', mode: 'UPI', ref: 'UPI6112109', amount: 5500 },
-          { id: 'TXN-906', date: '2026-11-20', type: 'outflow', bookingId: 'TT-2611-01', party: 'Silver Sand Beach Resort', description: '50% Hotel Advance', mode: 'NEFT/IMPS', ref: 'UTR4481029', amount: 13000 }
+          { id: 'TXN-901', date: '2026-11-30', type: 'inflow', bookingId: 'TT-0812-Ananya & Karthik Nair', party: 'Ananya & Karthik Nair', description: '50% Package Advance', mode: 'Razorpay', ref: 'RZP_882190', amount: 32000 },
+          { id: 'TXN-902', date: '2026-11-30', type: 'outflow', bookingId: 'TT-0212-Rohan & Priya Deshmukh', party: 'Makruzz Ferry', description: 'Full Ticket Issuance (3 Sectors)', mode: 'Corporate Card', ref: 'MKZ_44019', amount: 9600 },
+          { id: 'TXN-903', date: '2026-11-28', type: 'inflow', bookingId: 'TT-1412-IMFA Bhubaneswar', party: 'IMFA Bhubaneswar', description: '50% Corporate Retreat Advance', mode: 'NEFT/IMPS', ref: 'UTR55019283', amount: 1600000 },
+          { id: 'TXN-904', date: '2026-11-24', type: 'outflow', bookingId: 'TT-0312-Vikramjit Singh', party: 'Coral Reef Resort & Spa', description: '50% Hotel Advance', mode: 'NEFT/IMPS', ref: 'UTR44901221', amount: 27000 },
+          { id: 'TXN-905', date: '2026-11-21', type: 'outflow', bookingId: 'TT-0212-Rohan & Priya Deshmukh', party: 'SeaShell Neil', description: '50% Hotel Advance', mode: 'UPI', ref: 'UPI6112109', amount: 5500 },
+          { id: 'TXN-906', date: '2026-11-20', type: 'outflow', bookingId: 'TT-0212-Rohan & Priya Deshmukh', party: 'Silver Sand Beach Resort', description: '50% Hotel Advance', mode: 'NEFT/IMPS', ref: 'UTR4481029', amount: 13000 }
         ]
       };
     }
 
     const FERRY_CATALOG = {"Nautika": {"classes": ["Luxury", "Royal", "Business"], "routes": {"Port Blair → Havelock (PB-HL)": ["(Nautika) 06:15 AM", "(Nautika Pro) 07:30 AM", "(Nautika) 11:00 AM", "(Nautika Pro) 12:00 PM", "(Nautika Pro) 12:30 PM"], "Havelock → Neil (HL-NL)": ["(Nautika) 08:15 AM", "(Nautika Pro) 09:25 AM", "(Nautika Pro) 03:00 PM"], "Neil → Port Blair (NL-PB)": ["(Nautika) 09:30 AM", "(Nautika Pro) 10:25 AM", "(Nautika Pro) 10:35 AM", "(Nautika Pro) 04:15 PM"], "Havelock → Port Blair (HL-PB)": []}}, "Makruzz": {"classes": ["Premium", "Deluxe", "Royal"], "routes": {"Port Blair → Havelock (PB-HL)": ["Makruzz (06:00 AM)", "Makruzz (08:00 AM)", "Makruzz (08:45 AM)", "Makruzz (11:30 AM)", "Makruzz (01:00 PM)", "Makruzz (02:00 PM)"], "Havelock → Neil (HL-NL)": ["Makruzz (10:00 AM)", "Makruzz (10:45 AM)", "Makruzz (02:30 PM)"], "Neil → Port Blair (NL-PB)": ["Makruzz (11:30 AM)", "Makruzz (12:15 PM)", "Makruzz (04:00 PM)"], "Havelock → Port Blair (HL-PB)": []}}, "Green Ocean": {"classes": ["Economy", "Premium", "Royal"], "routes": {"Port Blair → Havelock (PB-HL)": ["Green Ocean-1 (06:30 AM)", "Green Ocean-2 (07:00 AM)", "Green Ocean-1 (01:15 PM)"], "Havelock → Neil (HL-NL)": ["Green Ocean-1 (09:15 AM)", "Green Ocean-2 (09:45 AM)"], "Neil → Port Blair (NL-PB)": ["Green Ocean-1 (11:00 AM)", "Green Ocean-2 (11:15 AM)"], "Havelock → Port Blair (HL-PB)": ["Green Ocean-1 (03:45 PM)"], "Havelock → Port Blair via Neil (HL-PB VIA NL)": ["Green Ocean-1 (Via NL)", "Green Ocean-2 (Via NL)"]}}};
+    const CAB_VENDOR_CATALOG = {
+      'Port Blair': ['Arasu'],
+      'Havelock': ['Susheel Kumar'],
+      'Neil': ['Tapas', 'Sujeet'],
+      'Multi-Island': ['Arasu', 'Susheel Kumar', 'Tapas', 'Sujeet']
+    };
+    const CAB_VEHICLES = [
+      'Cab 4 / Cab 7 Seater',
+      'Cab 7 Seater',
+      'Tata Winger',
+      'Tempo Traveller',
+      'Bus'
+    ];
     const CUSTOM_CATALOG_KEY = 'trytrabby_custom_hotels_v1';
     function mergeCustomCatalog() {
       try {
@@ -317,6 +360,7 @@ function getLocalTodayStr() {
           const parsed = JSON.parse(raw);
           if (parsed && Array.isArray(parsed.bookings) && Array.isArray(parsed.ledger)) {
             if (!Array.isArray(parsed.cabSheets)) parsed.cabSheets = getSeedState().cabSheets;
+            if (!Array.isArray(parsed.pettyExpenses)) parsed.pettyExpenses = getSeedState().pettyExpenses;
             return parsed;
           }
         }
@@ -341,15 +385,29 @@ function getLocalTodayStr() {
 
     function getVendorNextDue(v) {
       if (v.status === 'settled') return null;
+      const rem = Math.max(0, v.totalCost - v.paidAmount);
       if (v.status === 'pending_verification') {
-        return { date: v.advanceDueDate, amount: v.type === 'hotel' ? Math.round(v.totalCost * 0.5) : v.totalCost, label: 'Awaiting Ops Verification' };
+        return {
+          date: v.advanceDueDate,
+          amount: v.type === 'hotel' ? Math.round(v.totalCost * 0.5) : rem,
+          label: 'Awaiting Ops Verification'
+        };
+      }
+      if (v.type === 'ferry') {
+        return { date: v.advanceDueDate, amount: rem, label: 'One-Time Ferry Payment (100%)' };
+      }
+      if (v.type === 'cab') {
+        return { date: v.balanceDueDate, amount: rem, label: 'Cab Vendor Bill (3-Day SLA)' };
+      }
+      if (v.type === 'extra') {
+        return { date: v.balanceDueDate || v.advanceDueDate, amount: rem, label: 'Extra Service / Add-On' };
       }
       if (v.status === 'advance_due') {
         const adv = Math.max(0, Math.round(v.totalCost * 0.5) - v.paidAmount);
-        return { date: v.advanceDueDate, amount: v.type === 'ferry' ? Math.max(0, v.totalCost - v.paidAmount) : adv, label: v.type === 'ferry' ? 'Full Ferry Ticket' : '50% Advance' };
+        return { date: v.advanceDueDate, amount: adv, label: '50% Hotel Advance (24h)' };
       }
       if (v.status === 'balance_due') {
-        return { date: v.balanceDueDate, amount: Math.max(0, v.totalCost - v.paidAmount), label: 'Pre-Check-in Balance' };
+        return { date: v.balanceDueDate, amount: rem, label: '50% Balance (3D Pre-Check-in)' };
       }
       return null;
     }
@@ -366,11 +424,11 @@ function getLocalTodayStr() {
       return 3;
     }
 
-    function statusBadgeHTML(status) {
+    function statusBadgeHTML(status, vtype = 'hotel') {
       const map = {
         pending_verification: '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">Pending Ops Verification</span>',
         advance_due: '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">Approved • Advance Due</span>',
-        balance_due: '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-orange-50 text-orange-800 border border-orange-200">Balance Due Pre-Check-in</span>',
+        balance_due: `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-orange-50 text-orange-800 border border-orange-200">${vtype === 'cab' ? 'Cab Bill • 3-Day SLA' : 'Balance Due Pre-Check-in'}</span>`,
         settled: '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Fully Settled</span>'
       };
       return map[status] || status;
@@ -405,8 +463,8 @@ function getLocalTodayStr() {
     function renderRadar() {
       let overdueAmt = 0, overdueCnt = 0;
       let todayAmt = 0, todayCnt = 0;
-      let next48Amt = 0, next48Cnt = 0;
-      let emailCnt = 0;
+      let upcomingAmt = 0, upcomingCnt = 0;
+      let verifyCnt = 0;
 
       const items = [];
       state.bookings.forEach(b => {
@@ -414,24 +472,45 @@ function getLocalTodayStr() {
           if (v.status === 'settled') return;
           const due = getVendorNextDue(v);
           const urgency = getUrgencyLevel(v);
-          if (v.status === 'pending_verification') emailCnt++;
-          if ((v.status === 'advance_due' || v.status === 'balance_due') && due) {
+          if (v.status === 'pending_verification') {
+            verifyCnt++;
+          } else if (due && due.date) {
             const delta = diffDays(TODAY, due.date);
             if (delta < 0) { overdueAmt += due.amount; overdueCnt++; }
             else if (delta === 0) { todayAmt += due.amount; todayCnt++; }
-            else if (delta <= 2) { next48Amt += due.amount; next48Cnt++; }
+            else { upcomingAmt += due.amount; upcomingCnt++; }
           }
-          items.push({ booking: b, vendor: v, due, urgency });
+          items.push({ kind: 'vendor', booking: b, vendor: v, due, urgency });
+        });
+      });
+
+      // Include claimed Ops Petty Refunds (2-Day SLA) in Payment Radar
+      (state.pettyExpenses || []).forEach(p => {
+        if (p.status !== 'claimed') return;
+        const amt = Number(p.amount) || 0;
+        const dueDate = p.dueBy || addDays(p.date || TODAY, 2);
+        const delta = diffDays(TODAY, dueDate);
+        if (delta < 0) { overdueAmt += amt; overdueCnt++; }
+        else if (delta === 0) { todayAmt += amt; todayCnt++; }
+        else { upcomingAmt += amt; upcomingCnt++; }
+        const urgency = delta < 0 ? 0 : delta === 0 ? 1 : 3;
+        items.push({
+          kind: 'petty',
+          petty: p,
+          booking: { id: p.bookingId, clientName: p.clientName },
+          vendor: { id: p.id, type: 'petty', name: `${p.category} (Ops: ${p.opsName})`, location: 'On-Ground Petty', checkIn: p.date, nightsOrRoute: p.notes || 'Ops Petty Refund', totalCost: amt, status: 'petty_claimed' },
+          due: { date: dueDate, amount: amt, label: 'Ops Petty Refund (2D SLA)' },
+          urgency
         });
       });
 
       document.getElementById('kpiOverdueAmt').textContent = formatINR(overdueAmt);
-      document.getElementById('kpiOverdueSub').textContent = `${overdueCnt} vendor item${overdueCnt === 1 ? '' : 's'} past due`;
+      document.getElementById('kpiOverdueSub').textContent = `${overdueCnt} item${overdueCnt === 1 ? '' : 's'} past due`;
       document.getElementById('kpiDueTodayAmt').textContent = formatINR(todayAmt);
-      document.getElementById('kpiDueTodaySub').textContent = `${todayCnt} payment${todayCnt === 1 ? '' : 's'} due today`;
-      document.getElementById('kpiDue48Amt').textContent = formatINR(next48Amt);
-      document.getElementById('kpiDue48Sub').textContent = `${next48Cnt} upcoming in 48h`;
-      document.getElementById('kpiEmailCount').textContent = String(emailCnt);
+      document.getElementById('kpiDueTodaySub').textContent = `${todayCnt} payment${todayCnt === 1 ? '' : 's'} today`;
+      document.getElementById('kpiDue48Amt').textContent = formatINR(upcomingAmt);
+      document.getElementById('kpiDue48Sub').textContent = `${upcomingCnt} future scheduled payout${upcomingCnt === 1 ? '' : 's'}`;
+      document.getElementById('kpiEmailCount').textContent = String(verifyCnt);
       document.getElementById('badgeUrgentCount').textContent = String(overdueCnt + todayCnt);
       document.getElementById('mobBadgeUrgent').textContent = String(overdueCnt + todayCnt);
 
@@ -439,7 +518,7 @@ function getLocalTodayStr() {
       const ringMap = {
         overdue: 'ring-rose-500',
         today: 'ring-amber-500',
-        next48: 'ring-sky-500',
+        upcoming: 'ring-sky-500',
         verify: 'ring-indigo-500'
       };
       document.querySelectorAll('.kpi-card').forEach(card => {
@@ -459,13 +538,15 @@ function getLocalTodayStr() {
       document.getElementById('btnClearRadarFilters').classList.toggle('hidden', !hasAnyFilter);
 
       const filtered = items
-        .filter(({ booking, vendor, due }) => {
-          if (filter === 'overdue' && !((vendor.status === 'advance_due' || vendor.status === 'balance_due') && due && diffDays(TODAY, due.date) < 0)) return false;
-          if (filter === 'today' && !((vendor.status === 'advance_due' || vendor.status === 'balance_due') && due && diffDays(TODAY, due.date) === 0)) return false;
-          if (filter === 'next48' && !((vendor.status === 'advance_due' || vendor.status === 'balance_due') && due && diffDays(TODAY, due.date) > 0 && diffDays(TODAY, due.date) <= 2)) return false;
-          if (filter === 'advance' && vendor.status !== 'advance_due') return false;
-          if (filter === 'balance' && vendor.status !== 'balance_due') return false;
+        .filter(({ kind, booking, vendor, due }) => {
+          const isPayable = kind === 'petty' || vendor.status === 'advance_due' || vendor.status === 'balance_due';
+          if (filter === 'overdue' && !(isPayable && due && diffDays(TODAY, due.date) < 0)) return false;
+          if (filter === 'today' && !(isPayable && due && diffDays(TODAY, due.date) === 0)) return false;
+          if (filter === 'upcoming' && !(isPayable && due && diffDays(TODAY, due.date) > 0)) return false;
           if (filter === 'verify' && vendor.status !== 'pending_verification') return false;
+          if (filter === 'advance' && !(vendor.type === 'hotel' && vendor.status === 'advance_due')) return false;
+          if (filter === 'balance' && !(vendor.type === 'hotel' && vendor.status === 'balance_due')) return false;
+          if (filter === 'petty' && kind !== 'petty') return false;
 
           if (typeRadar !== 'all' && vendor.type !== typeRadar) return false;
           if (islandRadar !== 'all' && !vendor.location.toLowerCase().includes(islandRadar)) return false;
@@ -483,27 +564,33 @@ function getLocalTodayStr() {
 
       const container = document.getElementById('radarListContainer');
       if (!filtered.length) {
-        container.innerHTML = `<div class="p-8 text-center text-sm text-slate-500">All caught up for this filter! No pending actions.</div>`;
+        container.innerHTML = `<div class="p-8 text-center text-sm text-slate-500">All caught up for this filter! No trackable items pending.</div>`;
         return;
       }
 
-      container.innerHTML = filtered.map(({ booking, vendor, due }) => {
+      container.innerHTML = filtered.map(({ kind, petty, booking, vendor, due }) => {
         const delta = due ? diffDays(TODAY, due.date) : 99;
         let urgencyBadge = '';
-        if (vendor.status === 'advance_due' || vendor.status === 'balance_due') {
-          if (delta < 0) urgencyBadge = `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-rose-100 text-rose-700">OVERDUE BY ${Math.abs(delta)}D</span>`;
+        if (kind === 'petty' || vendor.status === 'advance_due' || vendor.status === 'balance_due') {
+          if (delta < 0) urgencyBadge = `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-rose-100 text-rose-700">OVERDUE ${Math.abs(delta)}D</span>`;
           else if (delta === 0) urgencyBadge = `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-100 text-amber-800">DUE TODAY</span>`;
-          else if (delta <= 2) urgencyBadge = `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-sky-100 text-sky-800">DUE IN ${delta}D</span>`;
           else urgencyBadge = `<span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-600">Due ${formatDateShort(due.date)}</span>`;
         }
 
         let actionBtn = '';
-        if (vendor.status === 'pending_verification') {
-          actionBtn = `<button data-action="confirm-quote" data-booking="${booking.id}" data-vendor="${vendor.id}" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">Verify &amp; Approve Payout</button>`;
-        } else if (vendor.status === 'advance_due') {
-          actionBtn = `<button data-action="pay-vendor" data-stage="advance" data-booking="${booking.id}" data-vendor="${vendor.id}" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition">Pay ${vendor.type === 'ferry' ? 'Ticket' : '50% Advance'}</button>`;
-        } else if (vendor.status === 'balance_due') {
-          actionBtn = `<button data-action="pay-vendor" data-stage="balance" data-booking="${booking.id}" data-vendor="${vendor.id}" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition">Pay Balance Now</button>`;
+        let badgeHtml = '';
+        if (kind === 'petty') {
+          badgeHtml = '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">Ops Petty Refund</span>';
+          actionBtn = `<button data-action="petty-clear" data-petty-id="${petty.id}" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap transition">Clear Refund</button>`;
+        } else {
+          badgeHtml = statusBadgeHTML(vendor.status, vendor.type);
+          if (vendor.status === 'pending_verification') {
+            actionBtn = `<button data-action="confirm-quote" data-booking="${booking.id}" data-vendor="${vendor.id}" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold whitespace-nowrap transition">Verify &amp; Approve</button>`;
+          } else if (vendor.status === 'advance_due') {
+            actionBtn = `<button data-action="pay-vendor" data-stage="advance" data-booking="${booking.id}" data-vendor="${vendor.id}" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold whitespace-nowrap transition">Pay ${vendor.type === 'ferry' ? 'Ferry (100%)' : '50% Advance'}</button>`;
+          } else if (vendor.status === 'balance_due') {
+            actionBtn = `<button data-action="pay-vendor" data-stage="balance" data-booking="${booking.id}" data-vendor="${vendor.id}" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold whitespace-nowrap transition">${vendor.type === 'cab' ? 'Clear Cab Bill' : 'Pay Balance Now'}</button>`;
+          }
         }
 
         return `
@@ -513,16 +600,16 @@ function getLocalTodayStr() {
                 ${urgencyBadge}
                 <span class="text-xs font-bold text-slate-500">${booking.id}</span>
                 <span class="text-sm font-bold text-slate-900">${vendor.name}</span>
-                ${statusBadgeHTML(vendor.status)}
+                ${badgeHtml}
               </div>
               <p class="text-xs text-slate-600">
-                Guest: <span class="font-semibold text-slate-800">${booking.clientName}</span> • Check-in: <span class="font-medium">${formatDateShort(vendor.checkIn)}</span> • ${vendor.nightsOrRoute}
+                Guest: <span class="font-semibold text-slate-800">${booking.clientName}</span> • Date: <span class="font-medium">${formatDateShort(vendor.checkIn)}</span> • ${vendor.nightsOrRoute}
               </p>
             </div>
             <div class="flex items-center justify-between sm:justify-end gap-4 shrink-0">
               <div class="text-left sm:text-right">
                 <p class="text-[11px] text-slate-500">${due ? due.label : 'Awaiting Quote'}</p>
-                <p class="text-sm font-bold text-slate-900">${due ? formatINR(due.amount) : formatINR(vendor.totalCost)}</p>
+                <p class="text-sm font-bold text-slate-900 tabular-nums">${due ? formatINR(due.amount) : formatINR(vendor.totalCost)}</p>
               </div>
               ${actionBtn}
             </div>
@@ -580,8 +667,11 @@ function getLocalTodayStr() {
         const unlinkedCabs = (state.cabSheets || []).filter(c => c.bookingId === booking.id && !linkedCabIds.has(c.id));
         const unlinkedCabCost = unlinkedCabs.reduce((s, c) => s + (Number(c.totalCost) || 0), 0);
         const unlinkedCabPaid = unlinkedCabs.filter(c => c.status === 'cleared').reduce((s, c) => s + (Number(c.totalCost) || 0), 0);
-        const totalVendorCost = booking.vendors.reduce((s, v) => s + (Number(v.totalCost) || 0), 0) + unlinkedCabCost;
-        const totalVendorPaid = booking.vendors.reduce((s, v) => s + (Number(v.paidAmount) || 0), 0) + unlinkedCabPaid;
+        const bookingPetties = (state.pettyExpenses || []).filter(p => p.bookingId === booking.id);
+        const pettyCost = bookingPetties.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+        const pettyPaid = bookingPetties.filter(p => p.status === 'refunded').reduce((s, p) => s + (Number(p.amount) || 0), 0);
+        const totalVendorCost = booking.vendors.reduce((s, v) => s + (Number(v.totalCost) || 0), 0) + unlinkedCabCost + pettyCost;
+        const totalVendorPaid = booking.vendors.reduce((s, v) => s + (Number(v.paidAmount) || 0), 0) + unlinkedCabPaid + pettyPaid;
         const clientDue = Math.max(0, booking.sellingPrice - booking.clientPaid);
 
         return `
@@ -616,6 +706,9 @@ function getLocalTodayStr() {
 
               <div class="flex flex-wrap items-center gap-2">
                 ${clientDue > 0 ? `<button data-action="wa-remind" data-booking="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-semibold whitespace-nowrap transition">Remind (${formatINR(clientDue)})</button>` : '<span class="px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-200">Client Paid</span>'}
+                <button data-action="edit-in-sales" data-booking="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold whitespace-nowrap transition">
+                  <i data-lucide="edit-3" class="w-3.5 h-3.5"></i> Edit Trip
+                </button>
                 <button data-action="add-ontrip" data-booking="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white hover:bg-amber-50 text-amber-800 border border-amber-300 text-xs font-semibold whitespace-nowrap transition">
                   <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> On-Trip Add-On
                 </button>
@@ -631,9 +724,9 @@ function getLocalTodayStr() {
                 if (v.status === 'pending_verification') {
                   btn = `<button data-action="confirm-quote" data-booking="${booking.id}" data-vendor="${v.id}" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold whitespace-nowrap">Verify &amp; Approve</button>`;
                 } else if (v.status === 'advance_due') {
-                  btn = `<button data-action="pay-vendor" data-stage="advance" data-booking="${booking.id}" data-vendor="${v.id}" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold whitespace-nowrap">Pay ${v.type === 'ferry' ? 'Ticket' : '50% Adv'}</button>`;
+                  btn = `<button data-action="pay-vendor" data-stage="advance" data-booking="${booking.id}" data-vendor="${v.id}" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold whitespace-nowrap">Pay ${v.type === 'ferry' ? 'Ferry (100%)' : '50% Adv'}</button>`;
                 } else if (v.status === 'balance_due') {
-                  btn = `<button data-action="pay-vendor" data-stage="balance" data-booking="${booking.id}" data-vendor="${v.id}" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold whitespace-nowrap">Pay Balance</button>`;
+                  btn = `<button data-action="pay-vendor" data-stage="balance" data-booking="${booking.id}" data-vendor="${v.id}" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold whitespace-nowrap">${v.type === 'cab' ? 'Clear Cab Bill' : 'Pay Balance'}</button>`;
                 }
 
                 return `
@@ -644,7 +737,7 @@ function getLocalTodayStr() {
                         <span class="text-sm font-bold text-slate-900">${v.name}</span>
                       </div>
                       <div class="flex flex-wrap items-center gap-2">
-                        ${statusBadgeHTML(v.status)}
+                        ${statusBadgeHTML(v.status, v.type)}
                         ${v.confRef ? `<span class="text-[11px] text-slate-500 font-mono">Ref: ${v.confRef}</span>` : ''}
                       </div>
                       <p class="text-xs text-slate-600">${v.location} • ${v.nightsOrRoute}</p>
@@ -665,25 +758,173 @@ function getLocalTodayStr() {
                   </div>
                 `;
               }).join('')}
+              ${(typeFilter === 'all' || typeFilter === 'extra') ? bookingPetties.map(p => {
+                const pBadge = p.status === 'refunded'
+                  ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Refunded</span>'
+                  : p.status === 'claimed'
+                    ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">Ops Refund • 2D SLA</span>'
+                    : '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700">Draft • Bill Pending</span>';
+                const pBtn = p.status === 'claimed'
+                  ? `<button type="button" data-action="petty-clear" data-petty-id="${p.id}" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap">Clear Refund</button>`
+                  : p.status === 'pending_bill'
+                    ? `<button type="button" data-action="petty-submit" data-petty-id="${p.id}" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold whitespace-nowrap">Submit Bill</button>`
+                    : `<span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-semibold whitespace-nowrap">${p.refundRef || 'Paid'}</span>`;
+                return `
+                  <div class="p-4 sm:px-5 bg-rose-50/20 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <div class="space-y-1">
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-rose-50 text-rose-700 border border-rose-200">PETTY</span>
+                        <span class="text-sm font-bold text-slate-900">${p.category} (${p.opsName})</span>
+                        ${pBadge}
+                      </div>
+                      <p class="text-xs text-slate-600">${p.notes || 'On-ground expense'} • Date: ${formatDateShort(p.date)} ${p.status === 'claimed' && p.dueBy ? `• Refund Due: ${formatDateShort(p.dueBy)}` : ''}</p>
+                    </div>
+                    <div class="flex items-center justify-between md:justify-end gap-3 pt-2 md:pt-0 border-t md:border-t-0 border-slate-100 shrink-0">
+                      <div class="text-xs md:text-right">
+                        <span class="text-slate-500">Cost:</span> <span class="font-bold text-slate-900">${formatINR(p.amount)}</span>
+                        <span class="text-slate-300">•</span>
+                        <span class="text-slate-500">Status:</span> <span class="font-semibold ${p.status === 'refunded' ? 'text-emerald-700' : 'text-rose-600'}">${p.status === 'refunded' ? 'Cleared' : 'Unpaid'}</span>
+                      </div>
+                      ${pBtn}
+                    </div>
+                  </div>`;
+              }).join('') : ''}
             </div>
           </div>
         `;
       }).join('');
     }
 
-    function addSalesVendorRow(type) {
-      const container = document.getElementById('saleVendorRows');
+    let editingBookingId = null;
+
+    function getSaleNights() {
+      const sel = document.getElementById('saleDurationSelect');
+      if (!sel) return 5;
+      return sel.value === 'custom' ? (Number(document.getElementById('saleCustomNights').value) || 1) : Number(sel.value);
+    }
+
+    function generateTripId(startDateStr, clientName) {
+      const dt = startDateStr || TODAY;
+      const parts = dt.split('-');
+      const ddmm = parts.length === 3 ? `${parts[2]}${parts[1]}` : '0000';
+      const cleanName = (clientName || 'Client').trim().replace(/\s+/g, ' ').slice(0, 28);
+      return `TT-${ddmm}-${cleanName}`;
+    }
+
+    function computeGstBreakdown(grossAmt, receivedIn) {
+      const gross = Math.max(0, Number(grossAmt) || 0);
+      const isCurrent = receivedIn === 'Current Account';
+      const net = isCurrent ? Math.round(gross / 1.05) : gross;
+      const gst = isCurrent ? (gross - net) : 0;
+      return { net, gst, gross, isGst: isCurrent };
+    }
+
+    function updateSaleGstDisplay() {
+      const recIn = document.getElementById('saleReceivedIn').value;
+      const grossInput = document.getElementById('saleClientAdvance').value;
+      const selling = Number(document.getElementById('saleSellingPrice').value) || 0;
+      const startDt = document.getElementById('saleStartDate').value || TODAY;
+      const { gst, gross, isGst } = computeGstBreakdown(grossInput, recIn);
+      document.getElementById('saleGstAmount').value = formatINR(gst);
+      const bal = Math.max(0, selling - gross);
+      const arrPill = document.getElementById('saleArrivalBalancePill');
+      if (arrPill) arrPill.textContent = `Balance on Arrival (${formatDateShort(startDt)}): ${formatINR(bal)}`;
+      const pill = document.getElementById('saleGstStatusPill');
+      if (isGst) {
+        pill.textContent = 'Current Account • 5% GST Applicable';
+        pill.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800';
+      } else {
+        pill.textContent = `${recIn} • Non-GST (0%)`;
+        pill.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-200 text-slate-700';
+      }
+    }
+
+    function updateTripDatesAndBounds() {
+      const startInp = document.getElementById('saleStartDate');
+      const endInp = document.getElementById('saleEndDate');
+      if (!startInp.value) startInp.value = TODAY;
+      const nights = getSaleNights();
+      const endDate = addDays(startInp.value, nights);
+      endInp.value = endDate;
+
+      const clientName = document.getElementById('saleClientName').value;
+      document.getElementById('saleTripIdBadge').textContent = editingBookingId ? editingBookingId : generateTripId(startInp.value, clientName);
+
+      document.querySelectorAll('.sale-vendor-row .sv-date').forEach(inp => {
+        inp.min = startInp.value;
+        inp.max = endDate;
+        if (!inp.value || inp.value < startInp.value) inp.value = startInp.value;
+        if (inp.value > endDate) inp.value = endDate;
+      });
+      document.querySelectorAll('.sale-vendor-row[data-type="hotel"]').forEach(syncHotelCheckout);
+    }
+
+    function syncHotelCheckout(row, fromCheckout = false) {
+      const start = document.getElementById('saleStartDate').value || TODAY;
+      const tripEnd = document.getElementById('saleEndDate').value || addDays(start, 5);
+      const maxCheckIn = addDays(tripEnd, -1) >= start ? addDays(tripEnd, -1) : start;
+      const ciInp = row.querySelector('.sv-date');
+      const nInp = row.querySelector('.sv-nights');
+      const coInp = row.querySelector('.sv-checkout');
+      if (!ciInp || !nInp || !coInp) return;
+
+      ciInp.min = start;
+      ciInp.max = maxCheckIn;
+      let ci = ciInp.value || start;
+      if (ci < start) ci = start;
+      if (ci > maxCheckIn) ci = maxCheckIn;
+      ciInp.value = ci;
+
+      const minCo = addDays(ci, 1);
+      const maxCo = tripEnd >= minCo ? tripEnd : minCo;
+      coInp.min = minCo;
+      coInp.max = maxCo;
+      const maxNights = Math.max(1, diffDays(ci, maxCo));
+      nInp.max = maxNights;
+
+      if (fromCheckout && coInp.value) {
+        let co = coInp.value;
+        if (co < minCo) {
+          co = minCo;
+          showToast('Check-out must be at least 1 day after Check-in.');
+        }
+        if (co > maxCo) co = maxCo;
+        coInp.value = co;
+        nInp.value = Math.max(1, diffDays(ci, co));
+      } else {
+        let nights = Math.max(1, Number(nInp.value) || 1);
+        if (nights > maxNights) {
+          nights = maxNights;
+          nInp.value = nights;
+        }
+        coInp.value = addDays(ci, nights);
+      }
+    }
+
+    function addSalesVendorRow(type, prefill = null) {
+      const containerId = type === 'hotel' ? 'saleHotelRows' : type === 'ferry' ? 'saleFerryRows' : 'saleExtraRows';
+      const container = document.getElementById(containerId);
       const row = document.createElement('div');
       row.className = 'sale-vendor-row p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5';
       row.dataset.type = type;
+
+      const tripStart = document.getElementById('saleStartDate')?.value || TODAY;
+      const tripEnd = document.getElementById('saleEndDate')?.value || addDays(tripStart, 5);
+
+      let defaultDate = prefill?.checkIn || tripStart;
+      if (type === 'hotel' && !prefill) {
+        const existingHotels = container.querySelectorAll('.sale-vendor-row');
+        if (existingHotels.length > 0) {
+          const lastRow = existingHotels[existingHotels.length - 1];
+          const lastCo = lastRow.querySelector('.sv-checkout')?.value;
+          if (lastCo && lastCo < tripEnd) defaultDate = lastCo;
+        }
+      }
 
       if (type === 'hotel') {
         const islands = Object.keys(HOTEL_CATALOG);
         row.innerHTML = `
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
-            <div class="sm:col-span-1 flex items-center justify-between sm:justify-start">
-              <span class="inline-block px-2 py-1 rounded text-[11px] font-bold uppercase bg-purple-100 text-purple-800">HOTEL</span>
-            </div>
             <div class="sm:col-span-2">
               <label class="block text-[11px] font-medium text-slate-600 mb-0.5">Island *</label>
               <select class="sv-island w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
@@ -693,25 +934,29 @@ function getLocalTodayStr() {
             <div class="sm:col-span-3 space-y-1">
               <label class="block text-[11px] font-medium text-slate-600 mb-0.5">Hotel Name *</label>
               <select class="sv-hotel w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"></select>
-              <input type="text" class="sv-hotel-custom hidden w-full px-2.5 py-1.5 text-xs border border-brand-400 rounded-lg bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none" placeholder="Enter new hotel name..." />
+              <input type="text" class="sv-hotel-custom hidden w-full px-2.5 py-1.5 text-xs border border-brand-400 rounded-lg bg-white" placeholder="Enter new hotel name..." />
             </div>
-            <div class="sm:col-span-3 space-y-1">
+            <div class="sm:col-span-2 space-y-1">
               <label class="block text-[11px] font-medium text-slate-600 mb-0.5">Room Category *</label>
               <select class="sv-roomcat w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"></select>
-              <input type="text" class="sv-roomcat-custom hidden w-full px-2.5 py-1.5 text-xs border border-brand-400 rounded-lg bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none" placeholder="Enter new room category..." />
+              <input type="text" class="sv-roomcat-custom hidden w-full px-2.5 py-1.5 text-xs border border-brand-400 rounded-lg bg-white" placeholder="Enter new room category..." />
             </div>
             <div class="sm:col-span-2">
-              <label class="block text-[11px] font-medium text-slate-600 mb-0.5">Check-in Date *</label>
-              <input type="date" class="sv-date w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" value="2026-12-10" required />
+              <label class="block text-[11px] font-medium text-slate-600 mb-0.5">Check-in *</label>
+              <input type="date" min="${tripStart}" max="${tripEnd}" class="sv-date w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" value="${defaultDate}" required />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-[11px] font-medium text-slate-600 mb-0.5">Check-out *</label>
+              <input type="date" min="${addDays(defaultDate, 1)}" max="${tripEnd}" class="sv-checkout w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
             </div>
             <div class="sm:col-span-1 flex justify-end">
-              <button type="button" class="sv-remove p-1.5 text-slate-400 hover:text-rose-600 rounded-lg" title="Remove row">
+              <button type="button" class="sv-remove p-1.5 text-slate-400 hover:text-rose-600 rounded-lg" title="Remove hotel">
                 <i data-lucide="trash-2" class="w-4 h-4"></i>
               </button>
             </div>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-12 gap-2.5 items-end pt-1 border-t border-slate-200/70">
-            <div class="sm:col-span-2">
+            <div class="sm:col-span-3">
               <label class="block text-[11px] font-medium text-slate-600 mb-0.5">Meal Plan</label>
               <select class="sv-meal w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
                 <option value="CP (Breakfast)">CP (Breakfast)</option>
@@ -722,23 +967,23 @@ function getLocalTodayStr() {
             </div>
             <div class="sm:col-span-2">
               <label class="block text-[11px] font-medium text-slate-600 mb-0.5">Nights</label>
-              <input type="number" min="1" value="2" class="sv-nights w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
+              <input type="number" min="1" value="${prefill?.nights || 2}" class="sv-nights w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
             </div>
-            <div class="sm:col-span-2">
+            <div class="sm:col-span-1">
               <label class="block text-[11px] font-medium text-slate-600 mb-0.5">Rooms</label>
-              <input type="number" min="1" value="1" class="sv-rooms w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
+              <input type="number" min="1" value="${prefill?.rooms || 1}" class="sv-rooms w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
             </div>
             <div class="sm:col-span-2">
               <label class="block text-[11px] font-medium text-slate-600 mb-0.5">Ext. Mattress (Adult)</label>
-              <input type="number" min="0" value="0" class="sv-ext-adult w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" />
+              <input type="number" min="0" value="${prefill?.extAdult || 0}" class="sv-ext-adult w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" />
             </div>
             <div class="sm:col-span-2">
               <label class="block text-[11px] font-medium text-slate-600 mb-0.5">Ext. Mattress (Child)</label>
-              <input type="number" min="0" value="0" class="sv-ext-child w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" />
+              <input type="number" min="0" value="${prefill?.extChild || 0}" class="sv-ext-child w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" />
             </div>
             <div class="sm:col-span-2">
               <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Est. Cost (₹ Manual) *</label>
-              <input type="number" min="0" placeholder="Enter ₹" class="sv-cost w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
+              <input type="number" min="0" placeholder="Enter ₹" value="${prefill?.cost ?? ''}" class="sv-cost w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
             </div>
           </div>
         `;
@@ -762,14 +1007,11 @@ function getLocalTodayStr() {
           const isCustomHotel = hotelSel.value === '__custom__';
           hotelCustom.classList.toggle('hidden', !isCustomHotel);
           hotelCustom.required = isCustomHotel;
-
           const hotelsObj = HOTEL_CATALOG[islandSel.value] || {};
           const cats = isCustomHotel ? [] : (hotelsObj[hotelSel.value] || []);
           roomSel.innerHTML = cats.map(c => `<option value="${c.replace(/"/g, '&quot;')}">${c}</option>`).join('') +
             '<option value="__custom__">+ Add New Room Category...</option>';
-          if (isCustomHotel) {
-            roomSel.value = '__custom__';
-          }
+          if (isCustomHotel) roomSel.value = '__custom__';
           toggleCustomRoom();
         }
         function toggleCustomRoom() {
@@ -780,14 +1022,43 @@ function getLocalTodayStr() {
         islandSel.addEventListener('change', populateHotels);
         hotelSel.addEventListener('change', populateRooms);
         roomSel.addEventListener('change', toggleCustomRoom);
+        row.querySelector('.sv-date').addEventListener('change', () => syncHotelCheckout(row, false));
+        row.querySelector('.sv-nights').addEventListener('input', () => syncHotelCheckout(row, false));
+        row.querySelector('.sv-checkout').addEventListener('change', () => syncHotelCheckout(row, true));
         populateHotels();
+
+        if (prefill) {
+          if (prefill.island && HOTEL_CATALOG[prefill.island]) {
+            islandSel.value = prefill.island;
+            populateHotels();
+          }
+          if (prefill.hotel) {
+            if (Array.from(hotelSel.options).some(o => o.value === prefill.hotel)) {
+              hotelSel.value = prefill.hotel;
+              populateRooms();
+            } else {
+              hotelSel.value = '__custom__';
+              populateRooms();
+              hotelCustom.value = prefill.hotel;
+            }
+          }
+          if (prefill.roomCat) {
+            if (Array.from(roomSel.options).some(o => o.value === prefill.roomCat)) {
+              roomSel.value = prefill.roomCat;
+              toggleCustomRoom();
+            } else {
+              roomSel.value = '__custom__';
+              toggleCustomRoom();
+              roomCustom.value = prefill.roomCat;
+            }
+          }
+          if (prefill.meal) row.querySelector('.sv-meal').value = prefill.meal;
+        }
+        syncHotelCheckout(row);
       } else if (type === 'ferry') {
         const operators = Object.keys(FERRY_CATALOG);
         row.innerHTML = `
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
-            <div class="sm:col-span-1">
-              <span class="inline-block px-2 py-1 rounded text-[11px] font-bold uppercase bg-cyan-100 text-cyan-800">FERRY</span>
-            </div>
             <div class="sm:col-span-2">
               <label class="block text-[11px] font-medium text-slate-600 mb-0.5">Ferry Operator *</label>
               <select class="sv-name sv-ferry-op w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
@@ -801,28 +1072,27 @@ function getLocalTodayStr() {
             <div class="sm:col-span-2 space-y-1">
               <label class="block text-[11px] font-medium text-slate-600 mb-0.5">Timing *</label>
               <select class="sv-ferry-time w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"></select>
-              <input type="text" class="sv-ferry-time-custom hidden w-full px-2.5 py-1.5 text-xs border border-brand-400 rounded-lg bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none" placeholder="e.g., 03:45 PM" />
+              <input type="text" class="sv-ferry-time-custom hidden w-full px-2.5 py-1.5 text-xs border border-brand-400 rounded-lg bg-white" placeholder="e.g., 03:45 PM" />
             </div>
-            <div class="sm:col-span-1">
+            <div class="sm:col-span-2">
               <label class="block text-[11px] font-medium text-slate-600 mb-0.5">Class *</label>
-              <select class="sv-spec sv-ferry-class w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"></select>
+              <select class="sv-spec sv-ferry-class w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"></select>
             </div>
             <div class="sm:col-span-1">
               <label class="block text-[11px] font-medium text-slate-600 mb-0.5">Date *</label>
-              <input type="date" class="sv-date w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" value="2026-12-10" required />
+              <input type="date" min="${tripStart}" max="${tripEnd}" class="sv-date w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" value="${defaultDate}" required />
             </div>
             <div class="sm:col-span-1">
               <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Cost (₹)</label>
-              <input type="number" min="0" placeholder="₹" class="sv-cost w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
+              <input type="number" min="0" placeholder="₹" value="${prefill?.cost ?? ''}" class="sv-cost w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
             </div>
             <div class="sm:col-span-1 flex justify-end">
-              <button type="button" class="sv-remove p-1.5 text-slate-400 hover:text-rose-600 rounded-lg" title="Remove row">
+              <button type="button" class="sv-remove p-1.5 text-slate-400 hover:text-rose-600 rounded-lg" title="Remove ferry">
                 <i data-lucide="trash-2" class="w-4 h-4"></i>
               </button>
             </div>
           </div>
         `;
-
         const opSel = row.querySelector('.sv-ferry-op');
         const routeSel = row.querySelector('.sv-ferry-route');
         const timeSel = row.querySelector('.sv-ferry-time');
@@ -831,8 +1101,7 @@ function getLocalTodayStr() {
 
         function populateFerryRoutesAndClasses() {
           const opData = FERRY_CATALOG[opSel.value] || FERRY_CATALOG['Nautika'];
-          const routes = Object.keys(opData.routes);
-          routeSel.innerHTML = routes.map(r => `<option value="${r}">${r}</option>`).join('');
+          routeSel.innerHTML = Object.keys(opData.routes).map(r => `<option value="${r}">${r}</option>`).join('');
           classSel.innerHTML = opData.classes.map(c => `<option value="${c}">${c}</option>`).join('');
           populateFerryTimings();
         }
@@ -852,15 +1121,35 @@ function getLocalTodayStr() {
         routeSel.addEventListener('change', populateFerryTimings);
         timeSel.addEventListener('change', toggleCustomFerryTime);
         populateFerryRoutesAndClasses();
+        if (prefill) {
+          if (prefill.name && FERRY_CATALOG[prefill.name]) {
+            opSel.value = prefill.name;
+            populateFerryRoutesAndClasses();
+          }
+          if (prefill.loc && Array.from(routeSel.options).some(o => o.value === prefill.loc)) {
+            routeSel.value = prefill.loc;
+            populateFerryTimings();
+          }
+          if (prefill.cls && Array.from(classSel.options).some(o => o.value === prefill.cls)) {
+            classSel.value = prefill.cls;
+          }
+          if (prefill.timing) {
+            if (Array.from(timeSel.options).some(o => o.value === prefill.timing)) {
+              timeSel.value = prefill.timing;
+              toggleCustomFerryTime();
+            } else {
+              timeSel.value = '__custom__';
+              toggleCustomFerryTime();
+              timeCustom.value = prefill.timing;
+            }
+          }
+        }
       } else {
         row.innerHTML = `
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
-            <div class="sm:col-span-1">
-              <span class="inline-block px-2 py-1 rounded text-[11px] font-bold uppercase bg-amber-100 text-amber-800">EXTRA</span>
-            </div>
-            <div class="sm:col-span-3">
+            <div class="sm:col-span-3 space-y-1">
               <label class="block text-[11px] font-medium text-slate-600 mb-0.5">Extra Service</label>
-              <select class="sv-name w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+              <select class="sv-name sv-extra-sel w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
                 <option value="Candle Light Dinner">Candle Light Dinner</option>
                 <option value="Flower Bed Decoration">Flower Bed Decoration</option>
                 <option value="Scuba Diving (Water Activity)">Scuba Diving (Water Activity)</option>
@@ -869,7 +1158,9 @@ function getLocalTodayStr() {
                 <option value="Snorkeling & Boat Ride">Snorkeling &amp; Boat Ride</option>
                 <option value="DSLR Beach Photoshoot">DSLR Beach Photoshoot</option>
                 <option value="Private Cab / Sightseeing">Private Cab / Sightseeing</option>
+                <option value="__custom__">+ Custom Extra Service...</option>
               </select>
+              <input type="text" class="sv-extra-custom hidden w-full px-2.5 py-1.5 text-xs border border-brand-400 rounded-lg bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none" placeholder="Enter custom service name..." />
             </div>
             <div class="sm:col-span-2">
               <label class="block text-[11px] font-medium text-slate-600 mb-0.5">Island / Spot</label>
@@ -883,18 +1174,18 @@ function getLocalTodayStr() {
             </div>
             <div class="sm:col-span-2">
               <label class="block text-[11px] font-medium text-slate-600 mb-0.5">Service Date</label>
-              <input type="date" class="sv-date w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" value="2026-12-10" required />
+              <input type="date" min="${tripStart}" max="${tripEnd}" class="sv-date w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" value="${defaultDate}" required />
             </div>
-            <div class="sm:col-span-2">
+            <div class="sm:col-span-3">
               <label class="block text-[11px] font-medium text-slate-600 mb-0.5">Details / Pax</label>
-              <input type="text" placeholder="e.g., 2 Pax • Beachside" value="2 Pax" class="sv-spec w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
+              <input type="text" placeholder="e.g., 2 Pax • Beachside" value="${prefill?.spec || '2 Pax'}" class="sv-spec w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
             </div>
             <div class="sm:col-span-1">
               <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Cost (₹)</label>
-              <input type="number" min="0" placeholder="₹" class="sv-cost w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
+              <input type="number" min="0" placeholder="₹" value="${prefill?.cost ?? ''}" class="sv-cost w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
             </div>
             <div class="sm:col-span-1 flex justify-end">
-              <button type="button" class="sv-remove p-1.5 text-slate-400 hover:text-rose-600 rounded-lg" title="Remove row">
+              <button type="button" class="sv-remove p-1.5 text-slate-400 hover:text-rose-600 rounded-lg" title="Remove service">
                 <i data-lucide="trash-2" class="w-4 h-4"></i>
               </button>
             </div>
@@ -902,9 +1193,106 @@ function getLocalTodayStr() {
         `;
       }
 
+      if (type === 'extra') {
+        const nameSel = row.querySelector('.sv-extra-sel');
+        const nameCust = row.querySelector('.sv-extra-custom');
+        const locSel = row.querySelector('.sv-loc');
+        function toggleCustomExtra() {
+          const isCust = nameSel.value === '__custom__';
+          nameCust.classList.toggle('hidden', !isCust);
+          nameCust.required = isCust;
+        }
+        nameSel.addEventListener('change', toggleCustomExtra);
+        if (prefill) {
+          if (prefill.name) {
+            if (Array.from(nameSel.options).some(o => o.value === prefill.name)) {
+              nameSel.value = prefill.name;
+            } else {
+              nameSel.value = '__custom__';
+              nameCust.value = prefill.name;
+            }
+          }
+          if (prefill.loc && Array.from(locSel.options).some(o => o.value === prefill.loc)) locSel.value = prefill.loc;
+        }
+        toggleCustomExtra();
+      }
+
       row.querySelector('.sv-remove').addEventListener('click', () => row.remove());
       container.appendChild(row);
       lucide.createIcons();
+    }
+
+
+
+    function loadBookingIntoSalesForm(bookingId) {
+      const cancelBtn = document.getElementById('btnSaleCancelEdit');
+      const submitLbl = document.getElementById('btnSaleSubmitLabel');
+      document.getElementById('saleHotelRows').innerHTML = '';
+      document.getElementById('saleFerryRows').innerHTML = '';
+      document.getElementById('saleExtraRows').innerHTML = '';
+      document.getElementById('saleSearchResults').classList.add('hidden');
+      document.getElementById('saleQuickSearch').value = '';
+
+      if (!bookingId || bookingId === '__new__') {
+        editingBookingId = null;
+        cancelBtn.classList.add('hidden');
+        submitLbl.textContent = 'Handover to Operations';
+        document.getElementById('salesHandoverForm').reset();
+        document.getElementById('saleStartDate').value = TODAY;
+        document.getElementById('saleDurationSelect').value = '5';
+        document.getElementById('saleCustomNights').classList.add('hidden');
+        updateTripDatesAndBounds();
+        updateSaleGstDisplay();
+        addSalesVendorRow('hotel');
+        addSalesVendorRow('ferry');
+        return;
+      }
+
+      const b = state.bookings.find(x => x.id === bookingId);
+      if (!b) return;
+      editingBookingId = b.id;
+      cancelBtn.classList.remove('hidden');
+      submitLbl.textContent = `Save Changes (${b.id})`;
+      document.getElementById('saleTripIdBadge').textContent = b.id;
+      document.getElementById('saleClientName').value = b.clientName || '';
+      document.getElementById('saleClientPhone').value = b.clientPhone || '';
+      document.getElementById('salePackageTitle').value = b.packageTitle || '';
+      document.getElementById('saleStartDate').value = b.startDate || TODAY;
+      const nights = b.nights || 5;
+      const durSel = document.getElementById('saleDurationSelect');
+      if (['2','3','4','5','6','7','8'].includes(String(nights))) {
+        durSel.value = String(nights);
+        document.getElementById('saleCustomNights').classList.add('hidden');
+      } else {
+        durSel.value = 'custom';
+        document.getElementById('saleCustomNights').classList.remove('hidden');
+        document.getElementById('saleCustomNights').value = nights;
+      }
+      document.getElementById('saleSellingPrice').value = b.sellingPrice || '';
+      document.getElementById('saleReceivedIn').value = b.receivedIn || 'Savings Account';
+      document.getElementById('saleClientAdvance').value = b.clientPaid || 0;
+      document.getElementById('saleAdults').value = b.adults || 2;
+      document.getElementById('saleChildren512').value = b.children512 || 0;
+      document.getElementById('saleChildrenUnder5').value = b.childrenUnder5 || 0;
+      document.getElementById('saleExtraAdult').value = b.extraAdult || 0;
+      document.getElementById('saleExtraChild').value = b.extraChild || 0;
+      updateTripDatesAndBounds();
+      updateSaleGstDisplay();
+
+      b.vendors.forEach(v => {
+        if (v.type === 'hotel') {
+          addSalesVendorRow('hotel', {
+            island: v.location && HOTEL_CATALOG[v.location] ? v.location : (v.location.includes('Havelock') ? 'Havelock' : v.location.includes('Neil') ? 'Neil' : 'Port Blair'),
+            hotel: v.name,
+            checkIn: v.checkIn,
+            cost: v.totalCost
+          });
+        } else if (v.type === 'ferry') {
+          addSalesVendorRow('ferry', { checkIn: v.checkIn, cost: v.totalCost });
+        } else if (v.type === 'extra') {
+          addSalesVendorRow('extra', { checkIn: v.checkIn, cost: v.totalCost, spec: v.nightsOrRoute });
+        }
+      });
     }
 
     function renderAccounting() {
@@ -919,6 +1307,9 @@ function getLocalTodayStr() {
         b.vendors.forEach(v => {
           pendingPayables += Math.max(0, v.totalCost - v.paidAmount);
         });
+      });
+      (state.pettyExpenses || []).forEach(p => {
+        if (p.status !== 'refunded') pendingPayables += (Number(p.amount) || 0);
       });
 
       document.getElementById('acctInflow').textContent = formatINR(inflow);
@@ -935,12 +1326,8 @@ function getLocalTodayStr() {
         .filter(t => (typeFilter === 'all' || t.type === typeFilter) && (dateScope === 'all' || t.date === selDate))
         .sort((a, b) => b.date.localeCompare(a.date));
 
-      const tbody = document.getElementById('ledgerTableBody');
-      if (!rows.length) {
-        tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-500">No transactions recorded for this filter.</td></tr>`;
-        return;
-      }
       renderAcctDrilldown();
+      renderPettyAccounting();
       renderVendorReport();
 
       const acctRingMap = {
@@ -957,22 +1344,30 @@ function getLocalTodayStr() {
         }
       });
 
-      tbody.innerHTML = rows.map(t => `
-        <tr class="hover:bg-slate-50">
-          <td class="px-4 py-3 whitespace-nowrap text-slate-600">${formatDateShort(t.date)}</td>
-          <td class="px-4 py-3 whitespace-nowrap">
-            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${t.type === 'inflow' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}">
-              ${t.type === 'inflow' ? 'Collection' : 'Vendor Payout'}
-            </span>
-          </td>
-          <td class="px-4 py-3 font-medium text-slate-900">${t.bookingId}</td>
-          <td class="px-4 py-3 text-slate-700">${t.party} — <span class="text-slate-500">${t.description}</span></td>
-          <td class="px-4 py-3 text-xs text-slate-600 font-mono">${t.mode} (${t.ref})</td>
-          <td class="px-4 py-3 text-right font-bold whitespace-nowrap ${t.type === 'inflow' ? 'text-emerald-600' : 'text-rose-600'}">
-            ${t.type === 'inflow' ? '+' : '-'}${formatINR(t.amount)}
-          </td>
-        </tr>
-      `).join('');
+      const tbody = document.getElementById('ledgerTableBody');
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-500">No transactions recorded for this filter.</td></tr>`;
+      } else {
+        tbody.innerHTML = rows.map(t => `
+          <tr class="hover:bg-slate-50">
+            <td class="px-4 py-3 whitespace-nowrap text-slate-600">${formatDateShort(t.date)}</td>
+            <td class="px-4 py-3 whitespace-nowrap">
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${t.type === 'inflow' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}">
+                ${t.type === 'inflow' ? 'Collection' : 'Vendor Payout'}
+              </span>
+            </td>
+            <td class="px-4 py-3">
+              <div class="font-semibold text-slate-900 text-xs">${t.bookingId}</div>
+              <div class="text-[11px] text-slate-500">${(state.bookings.find(b => b.id === t.bookingId)?.clientName) || t.party}</div>
+            </td>
+            <td class="px-4 py-3 text-slate-700">${t.party} — <span class="text-slate-500">${t.description}</span></td>
+            <td class="px-4 py-3 text-xs text-slate-600 font-mono">${t.mode} (${t.ref})</td>
+            <td class="px-4 py-3 text-right font-bold whitespace-nowrap ${t.type === 'inflow' ? 'text-emerald-600' : 'text-rose-600'}">
+              ${t.type === 'inflow' ? '+' : '-'}${formatINR(t.amount)}
+            </td>
+          </tr>
+        `).join('');
+      }
     }
 
     function renderAcctDrilldown() {
@@ -997,7 +1392,8 @@ function getLocalTodayStr() {
             if (rem > 0) items.push({ booking: b, vendor: v, rem });
           });
         });
-        if (!items.length) {
+        const unpaidPetties = (state.pettyExpenses || []).filter(p => p.status !== 'refunded');
+        if (!items.length && !unpaidPetties.length) {
           body.innerHTML = '<div class="p-6 text-center text-sm text-slate-500">Zero pending vendor payables!</div>';
           return;
         }
@@ -1009,7 +1405,7 @@ function getLocalTodayStr() {
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="text-xs font-bold text-slate-500">${booking.id}</span>
                   <span class="text-sm font-semibold text-slate-900">${vendor.name}</span>
-                  ${statusBadgeHTML(vendor.status)}
+                  ${statusBadgeHTML(vendor.status, vendor.type)}
                 </div>
                 <p class="text-xs text-slate-500">Guest: ${booking.clientName} • Check-in: ${formatDateShort(vendor.checkIn)} • Paid ${formatINR(vendor.paidAmount)} of ${formatINR(vendor.totalCost)}</p>
               </div>
@@ -1019,7 +1415,22 @@ function getLocalTodayStr() {
               </div>
             </div>
           `;
-        }).join('');
+        }).join('') + unpaidPetties.map(p => `
+          <div class="px-5 py-3 bg-rose-50/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-slate-50">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-bold text-slate-500">${p.bookingId}</span>
+                <span class="text-sm font-semibold text-slate-900">${p.category} (${p.opsName})</span>
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">Ops Petty Refund</span>
+              </div>
+              <p class="text-xs text-slate-500">Guest: ${p.clientName} • ${p.notes || 'On-ground expense'}</p>
+            </div>
+            <div class="flex items-center justify-between sm:justify-end gap-3">
+              <span class="text-sm font-bold text-amber-700">${formatINR(p.amount)} due</span>
+              <button data-action="${p.status === 'claimed' ? 'petty-clear' : 'petty-submit'}" data-petty-id="${p.id}" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">${p.status === 'claimed' ? 'Clear Refund' : 'Submit Bill'}</button>
+            </div>
+          </div>
+        `).join('');
       } else if (activeAcctCard === 'receivables') {
         title.textContent = 'Pending Client Receivables';
         sub.textContent = 'Clients with remaining package balances — record a receipt or send a WhatsApp reminder';
@@ -1053,6 +1464,7 @@ function getLocalTodayStr() {
     function inferVendorType(txn) {
       if (txn.vendorType) return txn.vendorType;
       const p = (txn.party || '').toLowerCase();
+      if (p.includes('petty refund')) return 'petty';
       if (p.includes('cab') || p.includes('ertiga') || p.includes('innova') || p.includes('fleet')) return 'cab';
       if (p.includes('makruzz') || p.includes('nautika') || p.includes('green ocean') || p.includes('ferry') || p.includes('itt')) return 'ferry';
       const b = state.bookings.find(x => x.id === txn.bookingId);
@@ -1119,7 +1531,7 @@ function getLocalTodayStr() {
       }
 
       const sortedVendors = Array.from(vendorSet).sort((a, b) => a.localeCompare(b));
-      const catLabelMap = { hotel: 'Hotels', ferry: 'Ferries', cab: 'Cab Vendors', extra: 'Extra Services', all: 'Vendors' };
+      const catLabelMap = { hotel: 'Hotels', ferry: 'Ferries', cab: 'Cab Vendors', extra: 'Extra Services', petty: 'Ops Petty Refunds', all: 'Vendors' };
       vendorSel.innerHTML = `<option value="all">All ${catLabelMap[cat] || 'Vendors'}</option>` +
         sortedVendors.map(v => `<option value="${v.replace(/"/g, '&quot;')}">${v}</option>`).join('');
       if (sortedVendors.includes(prevVendor)) vendorSel.value = prevVendor;
@@ -1200,6 +1612,60 @@ function getLocalTodayStr() {
       showToast('Vendor payment report CSV downloaded!');
     }
 
+    let activePettyClearId = null;
+
+    function renderPettyAccounting() {
+      const list = state.pettyExpenses || [];
+      const pendingClaims = list.filter(p => p.status === 'claimed');
+      const pendingSum = pendingClaims.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+      document.getElementById('pettyPendingPill').textContent = `${pendingClaims.length} Pending • ${formatINR(pendingSum)}`;
+
+      const f = document.getElementById('pettyStatusFilter').value;
+      const rows = list.filter(p => f === 'all' || p.status === f);
+      const box = document.getElementById('pettyListContainer');
+      if (!rows.length) {
+        box.innerHTML = '<div class="p-6 text-center text-xs sm:text-sm text-slate-500">No petty expense claims for this filter.</div>';
+        return;
+      }
+
+      const badgeMap = {
+        pending_bill: '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700">Draft • Bill Pending</span>',
+        claimed: '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">Claimed • Clear in 2 Days</span>',
+        refunded: '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Refunded</span>'
+      };
+
+      box.innerHTML = rows.map(p => {
+        const isOverdue = p.status === 'claimed' && p.dueBy && p.dueBy < TODAY;
+        let btn = '';
+        if (p.status === 'pending_bill') {
+          btn = `<button type="button" data-action="petty-submit" data-petty-id="${p.id}" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold whitespace-nowrap">Submit Bill (2D SLA)</button>`;
+        } else if (p.status === 'claimed') {
+          btn = `<button type="button" data-action="petty-clear" data-petty-id="${p.id}" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap">Clear Refund</button>`;
+        } else {
+          btn = `<span class="text-xs font-mono text-slate-400">${p.refundRef || 'Paid'}</span>`;
+        }
+
+        return `
+          <div class="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-bold text-slate-500">${p.id}</span>
+                <span class="text-sm font-bold text-slate-900">${p.category}</span>
+                ${badgeMap[p.status] || p.status}
+                ${isOverdue ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-700">OVERDUE</span>' : ''}
+              </div>
+              <p class="text-xs text-slate-600">${p.bookingId} • Guest: <b>${p.clientName}</b> • Ops: <b>${p.opsName}</b></p>
+              <p class="text-[11px] text-slate-500">${p.notes || 'On-ground expense'} • Date: ${formatDateShort(p.date)} ${p.status === 'claimed' && p.dueBy ? `• <span class="font-semibold ${isOverdue ? 'text-rose-600' : 'text-amber-700'}">Refund Due By: ${formatDateShort(p.dueBy)}</span>` : ''}</p>
+            </div>
+            <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+              <span class="text-base font-bold text-slate-900 tabular-nums">${formatINR(p.amount)}</span>
+              ${btn}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
     function openEmailModal(bookingId, vendorId) {
       const b = state.bookings.find(x => x.id === bookingId);
       const v = b?.vendors.find(x => x.id === vendorId);
@@ -1236,7 +1702,7 @@ M/S Winking Brain LLP, Sri Vijaya Puram`;
       document.getElementById('verifyOrigQuoteChk').checked = false;
       document.getElementById('verifyHotelEmailChk').checked = false;
       document.getElementById('quoteTotalCost').value = v.totalCost || '';
-      document.getElementById('quoteAdvanceDueDate').value = v.advanceDueDate || addDays(TODAY, 1);
+      document.getElementById('quoteAdvanceDueDate').value = v.advanceDueDate || addDays(b.createdAt || TODAY, 1);
       document.getElementById('quoteRefInput').value = v.confRef || '';
       document.getElementById('verifyOpsName').value = v.verifiedBy || '';
       document.getElementById('modalQuote').classList.remove('hidden');
@@ -1250,7 +1716,11 @@ M/S Winking Brain LLP, Sri Vijaya Puram`;
       const rem = Math.max(0, v.totalCost - v.paidAmount);
       const suggestedAmt = stage === 'advance' && v.type === 'hotel' ? Math.round(v.totalCost * 0.5) : rem;
 
-      document.getElementById('payModalTitle').textContent = stage === 'advance' ? (v.type === 'ferry' ? 'Pay Ferry Ticket Amount' : 'Pay 50% Hotel Advance') : 'Pay Final Pre-Check-in Balance';
+      document.getElementById('payModalTitle').textContent =
+        v.type === 'ferry' ? 'One-Time Ferry Payment (100%)' :
+        v.type === 'cab' ? 'Clear Cab Vendor Bill (3-Day SLA)' :
+        v.type === 'extra' ? 'Pay Extra Service / Add-On' :
+        (stage === 'advance' ? 'Pay 50% Hotel Advance (24h Rule)' : 'Pay 50% Pre-Check-in Balance (T-3 Rule)');
       document.getElementById('payVendorSummary').innerHTML = `
         <div class="font-bold text-slate-900">${v.name} (${b.id})</div>
         <div>Guest: ${b.clientName} • Check-in: ${formatDateShort(v.checkIn)}</div>
@@ -1258,19 +1728,36 @@ M/S Winking Brain LLP, Sri Vijaya Puram`;
       `;
       document.getElementById('payAmountInput').value = suggestedAmt;
       document.getElementById('payDateInput').value = TODAY;
+      const modeSel = document.getElementById('payModeSelect');
+      const ruleBadge = document.getElementById('payModeRuleBadge');
+      const clientRecIn = b.receivedIn || 'Savings Account';
+      const restrictNonGst = v.type !== 'cab' && clientRecIn !== 'Current Account';
+      if (restrictNonGst) {
+        modeSel.innerHTML = '<option value="Savings Account">Savings Account</option><option value="Cash">Cash</option>';
+        ruleBadge.textContent = `(Non-GST Client • Savings/Cash only)`;
+      } else {
+        modeSel.innerHTML = '<option value="Savings Account">Savings Account</option><option value="Current Account">Current Account</option><option value="Cash">Cash</option>';
+        ruleBadge.textContent = v.type === 'cab' ? '(Bulk Cab • Any Account)' : '';
+      }
       document.getElementById('payUtrInput').value = '';
       document.getElementById('modalPayVendor').classList.remove('hidden');
     }
 
+    function updateClientReceiptGst() {
+      const mode = document.getElementById('clientReceiptMode').value;
+      const net = document.getElementById('clientReceiptAmt').value;
+      const { gst, gross } = computeGstBreakdown(net, mode);
+      document.getElementById('clientReceiptGst').value = formatINR(gst);
+    }
+
     function openClientReceiptModal() {
-      const sel = document.getElementById('clientReceiptBooking');
-      sel.innerHTML = state.bookings.map(b => {
-        const due = Math.max(0, b.sellingPrice - b.clientPaid);
-        return `<option value="${b.id}">${b.id} — ${b.clientName} (Due: ${formatINR(due)})</option>`;
-      }).join('');
       const first = state.bookings[0];
+      document.getElementById('clientReceiptBooking').value = first ? first.id : '';
+      document.getElementById('clientReceiptBookingSearch').value = first ? `${first.id} — ${first.clientName}` : '';
+      document.getElementById('clientReceiptBookingResults').classList.add('hidden');
       document.getElementById('clientReceiptAmt').value = first ? Math.max(0, first.sellingPrice - first.clientPaid) : 10000;
       document.getElementById('clientReceiptRef').value = '';
+      updateClientReceiptGst();
       document.getElementById('modalClientReceipt').classList.remove('hidden');
     }
 
@@ -1305,14 +1792,16 @@ M/S Winking Brain LLP, Sri Vijaya Puram`;
 
     let activeCabPortalId = null;
 
-    function addCabDutyRow(dateVal = TODAY, routeVal = '', vehVal = 'AC Ertiga') {
+    function addCabDutyRow(dateVal = TODAY, routeVal = '', vehVal = 'Cab 4 / Cab 7 Seater') {
       const box = document.getElementById('cabDutyRows');
       const div = document.createElement('div');
       div.className = 'cab-duty-row grid grid-cols-12 gap-1.5 items-center bg-slate-50 p-2 rounded-lg border border-slate-200';
       div.innerHTML = `
-        <input type="date" class="cd-date col-span-4 px-2 py-1 text-xs border border-slate-300 rounded bg-white" value="${dateVal}" required />
-        <input type="text" class="cd-route col-span-5 px-2 py-1 text-xs border border-slate-300 rounded bg-white" placeholder="Pickup / Sightseeing route" value="${routeVal}" required />
-        <input type="text" class="cd-veh col-span-2 px-2 py-1 text-xs border border-slate-300 rounded bg-white" value="${vehVal}" required />
+        <input type="date" class="cd-date col-span-3 px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" value="${dateVal}" required />
+        <input type="text" class="cd-route col-span-5 px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" placeholder="Pickup / Sightseeing route" value="${routeVal}" required />
+        <select class="cd-veh col-span-3 px-1.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+          ${CAB_VEHICLES.map(v => `<option value="${v}" ${v === vehVal ? 'selected' : ''}>${v}</option>`).join('')}
+        </select>
         <button type="button" class="cd-del col-span-1 text-slate-400 hover:text-rose-600 flex justify-center"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
       `;
       div.querySelector('.cd-del').addEventListener('click', () => div.remove());
@@ -1378,7 +1867,7 @@ ${url}`;
           </div>
           <div class="sm:col-span-3">
             <label class="block text-[10px] font-semibold text-slate-600 uppercase">Vehicle</label>
-            <input type="text" value="${(d.vehicle || 'AC Ertiga').replace(/"/g, '&quot;')}" placeholder="AC Ertiga" class="cp-veh w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
+            <select class="cp-veh w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">${CAB_VEHICLES.map(v => `<option value="${v}" ${v === d.vehicle ? 'selected' : ''}>${v}</option>`).join('')}</select>
           </div>
           <div class="sm:col-span-4">
             <label class="block text-[10px] font-semibold text-slate-600 uppercase">Extra Trip / Route</label>
@@ -1474,10 +1963,12 @@ ${url}`;
     }
 
     function renderCabs() {
-      const sel = document.getElementById('cabBookingSelect');
-      const prev = sel.value;
-      sel.innerHTML = state.bookings.map(b => `<option value="${b.id}">${b.id} — ${b.clientName} (${formatDateShort(b.startDate)})</option>`).join('');
-      if (prev) sel.value = prev;
+      const hid = document.getElementById('cabBookingSelect');
+      const inp = document.getElementById('cabBookingSearch');
+      if (hid && !hid.value && state.bookings[0]) {
+        hid.value = state.bookings[0].id;
+        if (inp) inp.value = `${state.bookings[0].id} — ${state.bookings[0].clientName}`;
+      }
 
       const pendingCnt = state.cabSheets.filter(c => c.status === 'sent_for_payment').length;
       document.getElementById('badgeCabPending').textContent = String(pendingCnt);
@@ -1562,7 +2053,6 @@ ${url}`;
       document.getElementById('radarFiltersPanel').classList.toggle('hidden');
     });
 
-    document.getElementById('btnOpenNewSale').addEventListener('click', () => switchTab('sales'));
 
 
 
@@ -1683,6 +2173,9 @@ ${url}`;
           if (key === 'inflow' || key === 'outflow') {
             document.getElementById('ledgerTypeFilter').value = key;
             document.getElementById('ledgerDateScope').value = 'selected';
+          } else {
+            document.getElementById('ledgerTypeFilter').value = 'all';
+            document.getElementById('ledgerDateScope').value = 'all';
           }
         }
         renderAccounting();
@@ -1738,6 +2231,9 @@ ${url}`;
         showToast(`Group WhatsApp message ready for ${b.id}!`);
       } else if (action === 'dl-vendor-csv') {
         downloadVendorReportCsv(btn.dataset.vendorName);
+      } else if (action === 'edit-in-sales') {
+        switchTab('sales');
+        loadBookingIntoSalesForm(bId);
       } else if (action === 'add-ontrip') {
         const b = state.bookings.find(x => x.id === bId);
         if (!b) return;
@@ -1746,6 +2242,13 @@ ${url}`;
         document.getElementById('formOnTrip').reset();
         document.getElementById('onTripDate').value = TODAY;
         document.getElementById('onTripPayFields').classList.add('hidden');
+        const otMode = document.getElementById('onTripPayMode');
+        const clientRecIn = b.receivedIn || 'Savings Account';
+        if (clientRecIn !== 'Current Account') {
+          otMode.innerHTML = '<option value="Savings Account">Savings Account</option><option value="Cash">Cash</option>';
+        } else {
+          otMode.innerHTML = '<option value="Savings Account">Savings Account</option><option value="Current Account">Current Account</option><option value="Cash">Cash</option>';
+        }
         document.getElementById('modalOnTrip').classList.remove('hidden');
       } else if (action === 'edit-vendor') {
         const b = state.bookings.find(x => x.id === bId);
@@ -1757,7 +2260,10 @@ ${url}`;
         document.getElementById('editVendorDate').value = v.checkIn;
         document.getElementById('editVendorSpec').value = v.nightsOrRoute;
         document.getElementById('editVendorCost').value = v.totalCost;
-        document.getElementById('editVendorBalDate').value = v.balanceDueDate || addDays(v.checkIn, -3);
+        document.getElementById('editVendorBalDate').value = v.type === 'ferry' ? v.advanceDueDate : addDays(v.checkIn, -3);
+        document.getElementById('editVendorDate').onchange = ev => {
+          document.getElementById('editVendorBalDate').value = v.type === 'ferry' ? v.advanceDueDate : addDays(ev.target.value, -3);
+        };
         document.getElementById('modalEditVendor').classList.remove('hidden');
       } else if (action === 'cab-open-portal') {
         openCabPortalModal(btn.dataset.cabId);
@@ -1791,12 +2297,36 @@ ${url}`;
           }
           openPayVendorModal(b.id, v.id, 'balance');
         }
+      } else if (action === 'petty-submit') {
+        const p = (state.pettyExpenses || []).find(x => x.id === btn.dataset.pettyId);
+        if (p) {
+          p.status = 'claimed';
+          p.submittedAt = TODAY;
+          p.dueBy = addDays(TODAY, 2);
+          saveState();
+          renderAll();
+          showToast(`Submitted ${p.id} for refund! Due by ${formatDateShort(p.dueBy)} (2-Day SLA).`);
+        }
+      } else if (action === 'petty-clear') {
+        const p = (state.pettyExpenses || []).find(x => x.id === btn.dataset.pettyId);
+        if (!p) return;
+        activePettyClearId = p.id;
+        document.getElementById('clearPettySummary').innerHTML = `
+          <div class="font-bold text-slate-900">${p.category} — ${formatINR(p.amount)}</div>
+          <div>Ops Executive: <b>${p.opsName}</b> • Guest: ${p.clientName} (${p.bookingId})</div>
+          <div>${p.notes || ''}</div>`;
+        document.getElementById('clearPettyDate').value = TODAY;
+        document.getElementById('clearPettyRef').value = '';
+        document.getElementById('modalClearPetty').classList.remove('hidden');
       } else if (action === 'acct-collect') {
         openClientReceiptModal();
-        const sel = document.getElementById('clientReceiptBooking');
-        sel.value = bId;
         const b = state.bookings.find(x => x.id === bId);
-        if (b) document.getElementById('clientReceiptAmt').value = Math.max(0, b.sellingPrice - b.clientPaid);
+        if (b) {
+          document.getElementById('clientReceiptBooking').value = b.id;
+          document.getElementById('clientReceiptBookingSearch').value = `${b.id} — ${b.clientName}`;
+          document.getElementById('clientReceiptAmt').value = Math.max(0, b.sellingPrice - b.clientPaid);
+          updateClientReceiptGst();
+        }
       } else if (action === 'wa-remind') {
         const b = state.bookings.find(x => x.id === bId);
         if (!b) return;
@@ -1917,27 +2447,30 @@ TryTrabby Team`;
     });
 
     // Client Receipt Form
+    document.getElementById('clientReceiptMode').addEventListener('change', updateClientReceiptGst);
+    document.getElementById('clientReceiptAmt').addEventListener('input', updateClientReceiptGst);
     document.getElementById('formClientReceipt').addEventListener('submit', e => {
       e.preventDefault();
       const bId = document.getElementById('clientReceiptBooking').value;
       const b = state.bookings.find(x => x.id === bId);
       if (!b) return;
-      const amt = Number(document.getElementById('clientReceiptAmt').value);
+      const net = Number(document.getElementById('clientReceiptAmt').value);
       const dt = document.getElementById('clientReceiptDate').value;
       const mode = document.getElementById('clientReceiptMode').value;
       const ref = document.getElementById('clientReceiptRef').value.trim();
+      const { gst, gross, isGst } = computeGstBreakdown(net, mode);
 
-      b.clientPaid += amt;
+      b.clientPaid += gross;
       state.ledger.unshift({
         id: 'TXN-' + Math.floor(1000 + Math.random() * 9000),
         date: dt,
         type: 'inflow',
         bookingId: b.id,
         party: b.clientName,
-        description: 'Client Package Receipt',
+        description: isGst ? `Client Receipt (Net ${formatINR(net)} + 5% GST ${formatINR(gst)})` : 'Client Receipt (Non-GST)',
         mode,
         ref,
-        amount: amt
+        amount: gross
       });
       saveState();
       document.getElementById('modalClientReceipt').classList.add('hidden');
@@ -1984,9 +2517,11 @@ TryTrabby Team`;
           spec: `${cls} • ${timing}`
         };
       }
+      const rawExtraName = row.querySelector('.sv-name').value;
+      const extraName = rawExtraName === '__custom__' ? (row.querySelector('.sv-extra-custom')?.value.trim() || 'Custom Extra Service') : rawExtraName;
       return {
         type,
-        name: row.querySelector('.sv-name').value,
+        name: extraName,
         loc: row.querySelector('.sv-loc').value,
         checkIn,
         cost,
@@ -1994,13 +2529,62 @@ TryTrabby Team`;
       };
     }
 
+    ['saleClientName', 'saleStartDate'].forEach(id => {
+      document.getElementById(id).addEventListener('input', updateTripDatesAndBounds);
+      document.getElementById(id).addEventListener('change', updateTripDatesAndBounds);
+    });
+    document.getElementById('saleDurationSelect').addEventListener('change', e => {
+      document.getElementById('saleCustomNights').classList.toggle('hidden', e.target.value !== 'custom');
+      updateTripDatesAndBounds();
+    });
+    document.getElementById('saleCustomNights').addEventListener('input', updateTripDatesAndBounds);
+    document.getElementById('saleReceivedIn').addEventListener('change', updateSaleGstDisplay);
+    document.getElementById('saleClientAdvance').addEventListener('input', updateSaleGstDisplay);
+    document.getElementById('saleSellingPrice').addEventListener('input', updateSaleGstDisplay);
+    document.getElementById('btnFill50Client').addEventListener('click', () => {
+      const selling = Number(document.getElementById('saleSellingPrice').value) || 0;
+      document.getElementById('saleClientAdvance').value = Math.round(selling * 0.5);
+      updateSaleGstDisplay();
+    });
+    document.getElementById('saleQuickSearch').addEventListener('input', e => {
+      const q = e.target.value.trim().toLowerCase();
+      const box = document.getElementById('saleSearchResults');
+      if (!q) { box.classList.add('hidden'); return; }
+      const matches = state.bookings.filter(b =>
+        `${b.id} ${b.clientName} ${b.clientPhone}`.toLowerCase().includes(q)
+      ).slice(0, 6);
+      if (!matches.length) {
+        box.innerHTML = '<div class="px-3.5 py-2.5 text-xs text-slate-500">No matching trips found</div>';
+      } else {
+        box.innerHTML = matches.map(b => `
+          <button type="button" data-pick-trip="${b.id}" class="w-full px-3.5 py-2.5 text-left hover:bg-slate-50 flex items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-bold text-slate-900">${b.clientName}</div>
+              <div class="text-[11px] text-slate-500">${b.id} • ${formatDateShort(b.startDate)}</div>
+            </div>
+            <span class="text-[11px] font-semibold text-brand-700">Edit</span>
+          </button>
+        `).join('');
+      }
+      box.classList.remove('hidden');
+    });
+    document.getElementById('saleSearchResults').addEventListener('click', e => {
+      const btn = e.target.closest('[data-pick-trip]');
+      if (btn) loadBookingIntoSalesForm(btn.dataset.pickTrip);
+    });
+    document.getElementById('btnSaleCancelEdit').addEventListener('click', () => loadBookingIntoSalesForm('__new__'));
+
     document.getElementById('btnSaleGroupWa').addEventListener('click', () => {
       const clientName = document.getElementById('saleClientName').value.trim() || 'New Guest';
       const clientPhone = document.getElementById('saleClientPhone').value.trim() || 'Phone TBD';
-      const packageTitle = document.getElementById('salePackageTitle').value.trim() || 'Andaman Tour Package';
       const startDate = document.getElementById('saleStartDate').value;
+      const endDate = document.getElementById('saleEndDate').value;
+      const nights = getSaleNights();
+      const tripId = document.getElementById('saleTripIdBadge').textContent;
+      const packageTitle = document.getElementById('salePackageTitle').value.trim() || `${nights}N/${nights + 1}D Andaman Package`;
       const sellingPrice = Number(document.getElementById('saleSellingPrice').value) || 0;
-      const clientPaid = Number(document.getElementById('saleClientAdvance').value) || 0;
+      const recIn = document.getElementById('saleReceivedIn').value;
+      const { net, gst, gross } = computeGstBreakdown(document.getElementById('saleClientAdvance').value, recIn);
       const adults = document.getElementById('saleAdults').value || 2;
       const ch512 = document.getElementById('saleChildren512').value || 0;
       const chU5 = document.getElementById('saleChildrenUnder5').value || 0;
@@ -2009,12 +2593,11 @@ TryTrabby Team`;
       const rowEls = document.querySelectorAll('.sale-vendor-row');
 
       const lines = [
-        '*NEW PACKAGE SOLD — HANDOVER TO OPS*',
+        `*NEW PACKAGE SOLD — ${tripId}*`,
         `*Guest:* ${clientName} (${clientPhone})`,
         `*Pax:* ${adults} Adults, ${ch512} Child (5-12y), ${chU5} Child (<5y) | *Ext. Mattress:* ${extA} Adult, ${extC} Child`,
-        `*Package:* ${packageTitle}`,
-        `*Arrival:* ${formatDateShort(startDate)}`,
-        `*Package Total:* ${formatINR(sellingPrice)} | *Advance Recd:* ${formatINR(clientPaid)} | *Client Bal:* ${formatINR(Math.max(0, sellingPrice - clientPaid))}`,
+        `*Trip Dates:* ${formatDateShort(startDate)} to ${formatDateShort(endDate)} (${nights}N/${nights + 1}D) • ${packageTitle}`,
+        `*Selling:* ${formatINR(sellingPrice)} | *Collected (${recIn}):* ${formatINR(gross)} (Net ${formatINR(net)} + GST ${formatINR(gst)}) | *Client Bal:* ${formatINR(Math.max(0, sellingPrice - gross))}`,
         '',
         '*Hotels, Ferries & Extra Services:*'
       ];
@@ -2022,8 +2605,6 @@ TryTrabby Team`;
         const d = extractSaleRowData(row);
         lines.push(`${idx + 1}. [${d.type.toUpperCase()}] ${d.name} (${d.loc}) — ${formatDateShort(d.checkIn)} | ${d.spec} | Est: ${formatINR(d.cost)}`);
       });
-      lines.push('', '*Next Step:* Ops to email hotel(s) for availability & rate, then schedule 50% advance + T-3 pre-check-in balance.');
-
       const text = lines.join('\n');
       const ta = document.getElementById('digestTextarea');
       ta.value = text;
@@ -2040,293 +2621,139 @@ TryTrabby Team`;
 
     document.getElementById('salesHandoverForm').addEventListener('submit', e => {
       e.preventDefault();
+      const errBox = document.getElementById('saleValidationMsg');
+      errBox.classList.add('hidden');
+
+      const startDate = document.getElementById('saleStartDate').value;
+      const endDate = document.getElementById('saleEndDate').value;
+      const nights = getSaleNights();
       const rowEls = document.querySelectorAll('.sale-vendor-row');
       if (!rowEls.length) {
-        showToast('Please add at least one hotel or ferry item.');
+        errBox.textContent = 'Please add at least one hotel, ferry, or service.';
+        errBox.classList.remove('hidden');
         return;
       }
 
-      const bId = 'TT-' + TODAY.slice(2, 4) + TODAY.slice(5, 7) + '-' + String(state.bookings.length + 1).padStart(2, '0');
+      for (const row of rowEls) {
+        const dt = row.querySelector('.sv-date').value;
+        if (dt < startDate || dt > endDate) {
+          errBox.textContent = `Service date (${formatDateShort(dt)}) must be between Trip Start (${formatDateShort(startDate)}) and Trip End (${formatDateShort(endDate)}).`;
+          errBox.classList.remove('hidden');
+          return;
+        }
+        if (row.dataset.type === 'hotel') {
+          const co = row.querySelector('.sv-checkout').value;
+          if (co <= dt) {
+            errBox.textContent = 'Hotel Check-out date must be after Check-in date (minimum 1 night).';
+            errBox.classList.remove('hidden');
+            return;
+          }
+          if (co > endDate) {
+            errBox.textContent = `Hotel check-out (${formatDateShort(co)}) cannot exceed Trip End Date (${formatDateShort(endDate)}).`;
+            errBox.classList.remove('hidden');
+            return;
+          }
+        }
+      }
+
+      const editingId = editingBookingId;
       const clientName = document.getElementById('saleClientName').value.trim();
       const clientPhone = document.getElementById('saleClientPhone').value.trim();
-      const packageTitle = document.getElementById('salePackageTitle').value.trim();
-      const startDate = document.getElementById('saleStartDate').value;
+      const bId = editingId ? editingId : generateTripId(startDate, clientName);
+      const pkgLabel = document.getElementById('salePackageTitle').value.trim() || `${nights}N/${nights + 1}D Andaman Package`;
       const sellingPrice = Number(document.getElementById('saleSellingPrice').value);
-      const clientPaid = Number(document.getElementById('saleClientAdvance').value) || 0;
+      const recIn = document.getElementById('saleReceivedIn').value;
+      const { net, gst, gross, isGst } = computeGstBreakdown(document.getElementById('saleClientAdvance').value, recIn);
 
       const adults = document.getElementById('saleAdults').value || 2;
       const ch512 = document.getElementById('saleChildren512').value || 0;
       const chU5 = document.getElementById('saleChildrenUnder5').value || 0;
+      const extA = document.getElementById('saleExtraAdult').value || 0;
+      const extC = document.getElementById('saleExtraChild').value || 0;
       const paxLabel = `${adults}A${Number(ch512) ? '+' + ch512 + 'C(5-12)' : ''}${Number(chU5) ? '+' + chU5 + 'C(<5)' : ''}`;
 
+      const existingBooking = editingId ? state.bookings.find(x => x.id === editingId) : null;
+      const existingVendors = existingBooking ? existingBooking.vendors : [];
       const vendors = Array.from(rowEls).map((row, idx) => {
         const d = extractSaleRowData(row);
+        const prev = existingVendors.find(ev => ev.type === d.type && ev.name === d.name && ev.checkIn === d.checkIn);
+        const paid = prev ? (Number(prev.paidAmount) || 0) : 0;
+        let st = prev ? prev.status : 'pending_verification';
+        if (d.cost > 0 && paid >= d.cost) st = 'settled';
         return {
-          id: 'V-' + Date.now() + '-' + idx,
+          id: prev ? prev.id : ('V-' + Date.now() + '-' + idx),
           type: d.type,
           name: d.name,
-          email: d.type === 'hotel' ? 'reservations@hotel.com' : d.type === 'ferry' ? 'bookings@ferry.com' : 'ops@trytrabby.com',
+          email: prev?.email || (d.type === 'hotel' ? 'reservations@hotel.com' : d.type === 'ferry' ? 'bookings@ferry.com' : 'ops@trytrabby.com'),
           location: d.loc,
           checkIn: d.checkIn,
           nightsOrRoute: `${d.spec} • ${paxLabel}`,
           totalCost: d.cost,
-          paidAmount: 0,
-          status: 'pending_verification',
-          advanceDueDate: addDays(TODAY, 1),
-          balanceDueDate: addDays(d.checkIn, -3),
-          confRef: ''
+          paidAmount: paid,
+          status: st,
+          advanceDueDate: prev?.advanceDueDate || addDays(TODAY, 1),
+          balanceDueDate: d.type === 'ferry' ? (prev?.advanceDueDate || addDays(TODAY, 1)) : addDays(d.checkIn, -3),
+          confRef: prev?.confRef || '',
+          verifiedBy: prev?.verifiedBy || ''
         };
       });
+      // Keep any linked cab logistics items when editing in Sales
+      existingVendors.filter(ev => ev.cabSheetId).forEach(cv => vendors.push(cv));
 
-      state.bookings.unshift({
+      const bookingPayload = {
         id: bId,
         clientName,
         clientPhone,
-        packageTitle,
+        packageTitle: `${paxLabel} • ${nights}N/${nights + 1}D • ${pkgLabel}`,
         startDate,
+        endDate,
+        nights,
         sellingPrice,
-        clientPaid,
+        clientPaid: gross,
+        receivedIn: recIn,
+        adults: Number(adults),
+        children512: Number(ch512),
+        childrenUnder5: Number(chU5),
+        extraAdult: Number(extA),
+        extraChild: Number(extC),
         createdAt: TODAY,
         vendors
-      });
-
-      if (clientPaid > 0) {
-        state.ledger.unshift({
-          id: 'TXN-' + Math.floor(1000 + Math.random() * 9000),
-          date: TODAY,
-          type: 'inflow',
-          bookingId: bId,
-          party: clientName,
-          description: 'Initial Package Advance on Sale',
-          mode: 'UPI/Razorpay',
-          ref: 'SALE_' + bId,
-          amount: clientPaid
-        });
-      }
-
-      saveState();
-      e.target.reset();
-      document.getElementById('saleStartDate').value = '2026-12-10';
-      document.getElementById('saleVendorRows').innerHTML = '';
-      addSalesVendorRow('hotel');
-      addSalesVendorRow('ferry');
-      switchTab('pipeline');
-      showToast(`Package ${bId} handed over to Operations!`);
-    });
-
-    // Bulk CSV Migration
-    let parsedCsvBookings = [];
-    let parsedCsvLedger = [];
-
-    function normalizeCsvDate(str) {
-      const s = (str || '').trim();
-      if (!s) return TODAY;
-      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-      const m = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
-      if (m) {
-        return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
-      }
-      return TODAY;
-    }
-
-    function parseCsvRows(text) {
-      const rows = [];
-      let row = [];
-      let field = '';
-      let inQuotes = false;
-      for (let i = 0; i < text.length; i++) {
-        const ch = text[i];
-        const next = text[i + 1];
-        if (inQuotes) {
-          if (ch === '"' && next === '"') { field += '"'; i++; }
-          else if (ch === '"') { inQuotes = false; }
-          else { field += ch; }
-        } else {
-          if (ch === '"') { inQuotes = true; }
-          else if (ch === ',') { row.push(field.trim()); field = ''; }
-          else if (ch === '\n' || (ch === '\r' && next === '\n')) {
-            if (ch === '\r') i++;
-            row.push(field.trim());
-            if (row.some(c => c !== '')) rows.push(row);
-            row = []; field = '';
-          } else if (ch !== '\r') { field += ch; }
-        }
-      }
-      if (field.length > 0 || row.length > 0) {
-        row.push(field.trim());
-        if (row.some(c => c !== '')) rows.push(row);
-      }
-      return rows;
-    }
-
-    document.getElementById('btnOpenImportCsv').addEventListener('click', () => {
-      parsedCsvBookings = [];
-      parsedCsvLedger = [];
-      document.getElementById('csvFileInput').value = '';
-      document.getElementById('csvPreviewBox').classList.add('hidden');
-      document.getElementById('btnConfirmImportCsv').disabled = true;
-      document.getElementById('modalImportCsv').classList.remove('hidden');
-      lucide.createIcons();
-    });
-
-    document.getElementById('btnDownloadCsvTemplate').addEventListener('click', () => {
-      const headers = [
-        'Booking_ID', 'Client_Name', 'Client_Phone', 'Package_Title', 'Arrival_Date',
-        'Selling_Price', 'Client_Paid', 'Item_Type', 'Vendor_Name', 'Location_Or_Route',
-        'CheckIn_Or_Travel_Date', 'Details_Room_Class', 'Vendor_Cost', 'Vendor_Paid', 'Status', 'Confirmation_Ref'
-      ];
-      const sample1 = [
-        'TT-OLD-001', 'Suresh & Kavita Rao', '+91 98450 22334', '2 Pax • 4N/5D Andaman Classic', '2026-12-12',
-        '82000', '41000', 'hotel', 'Silver Sand Beach Resort, Havelock', 'Havelock',
-        '2026-12-12', '2N • 1 Rm (Lagoon) • CP', '24000', '12000', 'balance_due', 'SS-HL-7712'
-      ];
-      const sample2 = [
-        'TT-OLD-001', 'Suresh & Kavita Rao', '+91 98450 22334', '2 Pax • 4N/5D Andaman Classic', '2026-12-12',
-        '82000', '41000', 'ferry', 'Makruzz', 'Port Blair → Havelock (PB-HL)',
-        '2026-12-12', 'Premium Class • Makruzz (08:00 AM)', '3870', '3870', 'settled', 'MKZ-55019'
-      ];
-      const csv = [headers, sample1, sample2].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'TryTrabby_Migration_Template.csv';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      showToast('CSV migration template downloaded!');
-    });
-
-    document.getElementById('csvFileInput').addEventListener('change', e => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = ev => {
-        const rows = parseCsvRows(ev.target.result);
-        if (rows.length < 2) {
-          showToast('CSV file has no data rows.');
-          return;
-        }
-        const hdr = rows[0].map(h => h.toLowerCase().replace(/\s+/g, '_'));
-        const idx = name => hdr.indexOf(name);
-
-        const bookingsMap = {};
-        const ledgerEntries = [];
-
-        rows.slice(1).forEach((r, rowIdx) => {
-          const bId = r[idx('booking_id')] || `TT-MIG-${rowIdx + 1}`;
-          const clientName = r[idx('client_name')] || 'Migrated Guest';
-          const clientPhone = r[idx('client_phone')] || '';
-          const pkgTitle = r[idx('package_title')] || 'Andaman Tour Package';
-          const arrDate = normalizeCsvDate(r[idx('arrival_date')]);
-          const sellingPrice = Number(r[idx('selling_price')]) || 0;
-          const clientPaid = Number(r[idx('client_paid')]) || 0;
-
-          if (!bookingsMap[bId]) {
-            bookingsMap[bId] = {
-              id: bId,
-              clientName,
-              clientPhone,
-              packageTitle: pkgTitle,
-              startDate: arrDate,
-              sellingPrice,
-              clientPaid,
-              createdAt: TODAY,
-              vendors: []
-            };
-            if (clientPaid > 0) {
-              ledgerEntries.push({
-                id: 'MIG-IN-' + bId,
-                date: TODAY,
-                type: 'inflow',
-                bookingId: bId,
-                party: clientName,
-                description: 'Migrated Client Collection',
-                mode: 'Migrated',
-                ref: 'CSV_' + bId,
-                amount: clientPaid
-              });
-            }
-          }
-
-          const vTypeRaw = (r[idx('item_type')] || 'hotel').toLowerCase();
-          const vType = ['hotel', 'ferry', 'extra'].includes(vTypeRaw) ? vTypeRaw : 'hotel';
-          const vName = r[idx('vendor_name')] || 'Vendor';
-          const vLoc = r[idx('location_or_route')] || 'Port Blair';
-          const vDate = normalizeCsvDate(r[idx('checkin_or_travel_date')] || arrDate);
-          const vSpec = r[idx('details_room_class')] || '';
-          const vCost = Number(r[idx('vendor_cost')]) || 0;
-          const vPaid = Number(r[idx('vendor_paid')]) || 0;
-          const vRef = r[idx('confirmation_ref')] || '';
-
-          let vStatus = (r[idx('status')] || '').toLowerCase().trim();
-          if (!['pending_verification', 'advance_due', 'balance_due', 'settled'].includes(vStatus)) {
-            if (vCost > 0 && vPaid >= vCost) vStatus = 'settled';
-            else if (vPaid > 0) vStatus = 'balance_due';
-            else vStatus = 'pending_verification';
-          }
-
-          bookingsMap[bId].vendors.push({
-            id: `V-MIG-${Date.now()}-${rowIdx}`,
-            type: vType,
-            name: vName,
-            email: vType === 'hotel' ? 'reservations@hotel.com' : 'bookings@ferry.com',
-            location: vLoc,
-            checkIn: vDate,
-            nightsOrRoute: vSpec,
-            totalCost: vCost,
-            paidAmount: vPaid,
-            status: vStatus,
-            advanceDueDate: addDays(TODAY, 1),
-            balanceDueDate: addDays(vDate, -3),
-            confRef: vRef
-          });
-
-          if (vPaid > 0) {
-            ledgerEntries.push({
-              id: `MIG-OUT-${bId}-${rowIdx}`,
-              date: TODAY,
-              type: 'outflow',
-              vendorType: vType,
-              bookingId: bId,
-              party: vName,
-              description: 'Migrated Vendor Payment',
-              mode: 'Migrated',
-              ref: vRef || ('CSV_' + bId),
-              amount: vPaid
-            });
-          }
-        });
-
-        parsedCsvBookings = Object.values(bookingsMap);
-        parsedCsvLedger = ledgerEntries;
-        const totalItems = parsedCsvBookings.reduce((s, b) => s + b.vendors.length, 0);
-        const box = document.getElementById('csvPreviewBox');
-        box.textContent = `Ready to import ${parsedCsvBookings.length} booking(s) with ${totalItems} hotel/ferry/extra item(s).`;
-        box.classList.remove('hidden');
-        document.getElementById('btnConfirmImportCsv').disabled = parsedCsvBookings.length === 0;
       };
-      reader.readAsText(file);
-    });
 
-    document.getElementById('btnConfirmImportCsv').addEventListener('click', () => {
-      if (!parsedCsvBookings.length) return;
-      const replace = document.getElementById('csvReplaceExisting').checked;
-      const postLedger = document.getElementById('csvPostLedger').checked;
-
-      if (replace) {
-        state.bookings = parsedCsvBookings;
-        state.ledger = postLedger ? parsedCsvLedger : [];
+      if (editingId) {
+        const idx = state.bookings.findIndex(x => x.id === editingId);
+        if (idx >= 0) state.bookings[idx] = bookingPayload;
+        const saleTxn = state.ledger.find(t => t.bookingId === bId && t.ref === 'SALE_' + bId);
+        if (saleTxn && gross > 0) {
+          saleTxn.party = clientName;
+          saleTxn.mode = recIn;
+          saleTxn.amount = gross;
+          saleTxn.description = isGst ? `Initial Advance (Net ${formatINR(net)} + 5% GST ${formatINR(gst)})` : 'Initial Advance (Non-GST)';
+        }
+        (state.cabSheets || []).forEach(c => { if (c.bookingId === bId) c.clientName = clientName; });
+        (state.pettyExpenses || []).forEach(p => { if (p.bookingId === bId) p.clientName = clientName; });
+        showToast(`Updated ${bId} across Pipeline, Radar & Accounting!`);
       } else {
-        state.bookings = [...parsedCsvBookings, ...state.bookings];
-        if (postLedger) state.ledger = [...parsedCsvLedger, ...state.ledger];
+        state.bookings.unshift(bookingPayload);
+        if (gross > 0) {
+          state.ledger.unshift({
+            id: 'TXN-' + Math.floor(1000 + Math.random() * 9000),
+            date: TODAY,
+            type: 'inflow',
+            bookingId: bId,
+            party: clientName,
+            description: isGst ? `Initial Advance (Net ${formatINR(net)} + 5% GST ${formatINR(gst)})` : 'Initial Advance (Non-GST)',
+            mode: recIn,
+            ref: 'SALE_' + bId,
+            amount: gross
+          });
+        }
+        showToast(`Created ${bId} & handed over to Operations!`);
       }
+
       saveState();
-      document.getElementById('modalImportCsv').classList.add('hidden');
-      renderAll();
+      loadBookingIntoSalesForm('__new__');
       switchTab('pipeline');
-      showToast(`Imported ${parsedCsvBookings.length} booking(s) successfully!`);
     });
 
     document.getElementById('onTripPaidNow').addEventListener('change', e => {
@@ -2393,7 +2820,7 @@ TryTrabby Team`;
       v.checkIn = document.getElementById('editVendorDate').value;
       v.nightsOrRoute = document.getElementById('editVendorSpec').value.trim();
       v.totalCost = Number(document.getElementById('editVendorCost').value) || 0;
-      v.balanceDueDate = document.getElementById('editVendorBalDate').value;
+      v.balanceDueDate = v.type === 'ferry' ? v.advanceDueDate : addDays(v.checkIn, -3);
       if (v.paidAmount >= v.totalCost && v.totalCost > 0) v.status = 'settled';
       saveState();
       document.getElementById('modalEditVendor').classList.add('hidden');
@@ -2401,7 +2828,23 @@ TryTrabby Team`;
       showToast(`Updated ${v.name}!`);
     });
 
-    document.getElementById('btnAddCabDutyRow').addEventListener('click', () => addCabDutyRow(TODAY, '', 'AC Ertiga'));
+    function populateCabVendors() {
+      const isl = document.getElementById('cabIslandSelect').value;
+      const vSel = document.getElementById('cabVendorName');
+      const vCust = document.getElementById('cabVendorCustom');
+      const list = CAB_VENDOR_CATALOG[isl] || ['Arasu'];
+      vSel.innerHTML = list.map(v => `<option value="${v}">${v}</option>`).join('') + '<option value="__custom__">+ Other Vendor...</option>';
+      vCust.classList.add('hidden');
+      vCust.required = false;
+    }
+    document.getElementById('cabIslandSelect').addEventListener('change', populateCabVendors);
+    document.getElementById('cabVendorName').addEventListener('change', e => {
+      const isCust = e.target.value === '__custom__';
+      const vCust = document.getElementById('cabVendorCustom');
+      vCust.classList.toggle('hidden', !isCust);
+      vCust.required = isCust;
+    });
+    document.getElementById('btnAddCabDutyRow').addEventListener('click', () => addCabDutyRow(TODAY, '', 'Cab 4 / Cab 7 Seater'));
     document.getElementById('cabStatusFilter').addEventListener('change', () => { renderCabs(); lucide.createIcons(); });
     document.getElementById('cabIslandFilter').addEventListener('change', () => { renderCabs(); lucide.createIcons(); });
 
@@ -2423,8 +2866,8 @@ TryTrabby Team`;
         bookingId: b.id,
         clientName: b.clientName,
         island: document.getElementById('cabIslandSelect').value,
-        vendorName: document.getElementById('cabVendorName').value.trim(),
-        vendorPhone: document.getElementById('cabVendorPhone').value.trim(),
+        vendorName: document.getElementById('cabVendorName').value === '__custom__' ? (document.getElementById('cabVendorCustom').value.trim() || 'Custom Cab Vendor') : document.getElementById('cabVendorName').value,
+        vendorPhone: '', 
         status: 'pending_vendor',
         submittedAt: '',
         dueBy: '',
@@ -2436,7 +2879,8 @@ TryTrabby Team`;
       saveState();
       e.target.reset();
       document.getElementById('cabDutyRows').innerHTML = '';
-      addCabDutyRow(TODAY, 'Airport Pickup → Hotel', 'AC Ertiga');
+      populateCabVendors();
+      addCabDutyRow(TODAY, 'Airport Pickup → Hotel', 'Cab 4 / Cab 7 Seater');
       renderAll();
       openShareCabModal(sheet);
       showToast(`Created ${sheet.id} & ready to share!`);
@@ -2545,7 +2989,8 @@ TryTrabby Team`;
       }
     });
 
-    addCabDutyRow(TODAY, 'Port Blair Airport Pickup → Hotel', 'AC Ertiga');
+    populateCabVendors();
+    addCabDutyRow(TODAY, 'Port Blair Airport Pickup → Hotel', 'Cab 4 / Cab 7 Seater');
 
     // Standalone Vendor-Only Mode (?cabForm=...) & Ops Auto-Import (?cabSubmit=...)
     function launchVendorOnlyPage(sheet, isPreview = false) {
@@ -2594,7 +3039,7 @@ TryTrabby Team`;
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
             <input type="date" value="${d.date || TODAY}" class="vp-date sm:col-span-3 w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
-            <input type="text" value="${(d.vehicle || 'AC Ertiga').replace(/"/g, '&quot;')}" placeholder="Vehicle" class="vp-veh sm:col-span-3 w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
+            <select class="vp-veh sm:col-span-3 w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">${CAB_VEHICLES.map(v => `<option value="${v}" ${v === d.vehicle ? 'selected' : ''}>${v}</option>`).join('')}</select>
             <input type="text" value="${(d.route || '').replace(/"/g, '&quot;')}" placeholder="Extra Trip / Route" class="vp-route sm:col-span-4 w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
             <input type="number" min="0" value="${d.cost || 0}" placeholder="₹" class="vp-cost sm:col-span-2 w-full px-2 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg bg-white" />
           </div>`;
@@ -2703,6 +3148,135 @@ TryTrabby Team`;
       }
     } catch (e) {}
 
+    document.getElementById('pettyStatusFilter').addEventListener('change', () => { renderPettyAccounting(); lucide.createIcons(); });
+    document.getElementById('pettyCategory').addEventListener('change', e => {
+      const cust = document.getElementById('pettyCategoryCustom');
+      const isCust = e.target.value === '__custom__';
+      cust.classList.toggle('hidden', !isCust);
+      cust.required = isCust;
+    });
+    function setupBookingSearchPicker(searchId, hiddenId, resultsId, onSelect) {
+      const inp = document.getElementById(searchId);
+      const hid = document.getElementById(hiddenId);
+      const box = document.getElementById(resultsId);
+      function renderMatches(q) {
+        const query = (q || '').trim().toLowerCase();
+        const matches = state.bookings.filter(b =>
+          !query || `${b.id} ${b.clientName} ${b.clientPhone}`.toLowerCase().includes(query)
+        ).slice(0, 6);
+        if (!matches.length) {
+          box.innerHTML = '<div class="px-3 py-2 text-xs text-slate-500">No matching bookings</div>';
+        } else {
+          box.innerHTML = matches.map(b => {
+            const due = Math.max(0, b.sellingPrice - b.clientPaid);
+            return `
+              <button type="button" data-pick-booking="${b.id}" class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-slate-900 truncate">${b.clientName}</div>
+                  <div class="text-[11px] text-slate-500 truncate">${b.id} • ${formatDateShort(b.startDate)}</div>
+                </div>
+                <span class="text-[11px] font-semibold text-brand-700 shrink-0">${due > 0 ? 'Due ' + formatINR(due) : 'Paid'}</span>
+              </button>`;
+          }).join('');
+        }
+        box.classList.remove('hidden');
+      }
+      inp.addEventListener('focus', () => renderMatches(inp.value));
+      inp.addEventListener('input', () => { hid.value = ''; renderMatches(inp.value); });
+      box.addEventListener('click', e => {
+        const btn = e.target.closest('[data-pick-booking]');
+        if (!btn) return;
+        const b = state.bookings.find(x => x.id === btn.dataset.pickBooking);
+        if (!b) return;
+        hid.value = b.id;
+        inp.value = `${b.id} — ${b.clientName}`;
+        box.classList.add('hidden');
+        if (onSelect) onSelect(b);
+      });
+      document.addEventListener('click', e => {
+        if (!inp.contains(e.target) && !box.contains(e.target)) box.classList.add('hidden');
+      });
+    }
+
+    setupBookingSearchPicker('pettyBookingSearch', 'pettyBookingSelect', 'pettyBookingResults');
+    setupBookingSearchPicker('cabBookingSearch', 'cabBookingSelect', 'cabBookingResults');
+    setupBookingSearchPicker('clientReceiptBookingSearch', 'clientReceiptBooking', 'clientReceiptBookingResults', b => {
+      document.getElementById('clientReceiptAmt').value = Math.max(0, b.sellingPrice - b.clientPaid);
+      updateClientReceiptGst();
+    });
+
+    document.getElementById('btnOpenPettyModal').addEventListener('click', () => {
+      document.getElementById('formPettyExpense').reset();
+      document.getElementById('pettyBookingSelect').value = '';
+      document.getElementById('pettyBookingSearch').value = '';
+      document.getElementById('pettyBookingResults').classList.add('hidden');
+      document.getElementById('pettyCategoryCustom').classList.add('hidden');
+      document.getElementById('pettyDate').value = TODAY;
+      document.getElementById('pettySubmitNow').checked = true;
+      document.getElementById('modalPettyExpense').classList.remove('hidden');
+      lucide.createIcons();
+    });
+
+    document.getElementById('formPettyExpense').addEventListener('submit', e => {
+      e.preventDefault();
+      const bId = document.getElementById('pettyBookingSelect').value;
+      const b = state.bookings.find(x => x.id === bId);
+      if (!b) return;
+      const catSel = document.getElementById('pettyCategory').value;
+      const category = catSel === '__custom__' ? (document.getElementById('pettyCategoryCustom').value.trim() || 'Other Petty Expense') : catSel;
+      const dt = document.getElementById('pettyDate').value || TODAY;
+      const submitNow = document.getElementById('pettySubmitNow').checked;
+
+      const entry = {
+        id: 'PET-' + Math.floor(100 + Math.random() * 900),
+        bookingId: b.id,
+        clientName: b.clientName,
+        opsName: document.getElementById('pettyOpsName').value.trim(),
+        category,
+        notes: document.getElementById('pettyNotes').value.trim(),
+        date: dt,
+        submittedAt: submitNow ? TODAY : '',
+        dueBy: submitNow ? addDays(TODAY, 2) : '',
+        amount: Number(document.getElementById('pettyAmount').value) || 0,
+        status: submitNow ? 'claimed' : 'pending_bill',
+        refundRef: ''
+      };
+      if (!state.pettyExpenses) state.pettyExpenses = [];
+      state.pettyExpenses.unshift(entry);
+      saveState();
+      document.getElementById('modalPettyExpense').classList.add('hidden');
+      renderAll();
+      showToast(submitNow ? `Logged ${entry.category} & queued for 2-day refund!` : `Saved ${entry.category} as draft.`);
+    });
+
+    document.getElementById('formClearPetty').addEventListener('submit', e => {
+      e.preventDefault();
+      const p = (state.pettyExpenses || []).find(x => x.id === activePettyClearId);
+      if (!p) return;
+      const dt = document.getElementById('clearPettyDate').value || TODAY;
+      const mode = document.getElementById('clearPettyMode').value;
+      const ref = document.getElementById('clearPettyRef').value.trim();
+
+      p.status = 'refunded';
+      p.refundRef = ref;
+      state.ledger.unshift({
+        id: 'TXN-' + Math.floor(1000 + Math.random() * 9000),
+        date: dt,
+        type: 'outflow',
+        vendorType: 'petty',
+        bookingId: p.bookingId,
+        party: `${p.opsName} (Ops Petty Refund)`,
+        description: `${p.category}: ${p.notes || p.clientName}`,
+        mode,
+        ref,
+        amount: p.amount
+      });
+      saveState();
+      document.getElementById('modalClearPetty').classList.add('hidden');
+      renderAll();
+      showToast(`Refunded ${formatINR(p.amount)} to ${p.opsName} & posted to Ledger!`);
+    });
+
     // Sync active working date picker & default date inputs to today's date
     function syncActiveDateInputs(dt) {
       TODAY = dt || getLocalTodayStr();
@@ -2726,6 +3300,8 @@ TryTrabby Team`;
     });
 
     // Init
+    updateTripDatesAndBounds();
+    updateSaleGstDisplay();
     addSalesVendorRow('hotel');
     addSalesVendorRow('ferry');
     renderAll();

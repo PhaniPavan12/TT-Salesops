@@ -68,11 +68,7 @@
             <span>Import CSV</span>
           </button>
 
-          <button id="btnOpenNewSale" type="button" class="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl bg-brand-700 hover:bg-brand-900 text-white text-xs sm:text-sm font-semibold shadow-sm whitespace-nowrap transition">
-            <i data-lucide="plus" class="w-4 h-4"></i>
-            <span class="hidden sm:inline">Log Sold Package</span>
-            <span class="sm:hidden">New Sale</span>
-          </button>
+
         </div>
       </div>
 
@@ -131,13 +127,13 @@
           <p id="kpiDueTodaySub" class="mt-1 text-xs text-slate-500">0 payments today</p>
         </button>
 
-        <button type="button" data-kpi-filter="next48" class="kpi-card text-left bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 hover:border-slate-300 hover:shadow-sm transition cursor-pointer focus:outline-none">
+        <button type="button" data-kpi-filter="upcoming" class="kpi-card text-left bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 hover:border-slate-300 hover:shadow-sm transition cursor-pointer focus:outline-none">
           <div class="flex items-center gap-2">
             <span class="w-2 h-2 rounded-full bg-sky-500"></span>
-            <span class="text-xs font-medium text-slate-500">Next 48 Hours</span>
+            <span class="text-xs font-medium text-slate-500">Upcoming Scheduled</span>
           </div>
           <p id="kpiDue48Amt" class="mt-2.5 text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">₹0</p>
-          <p id="kpiDue48Sub" class="mt-1 text-xs text-slate-500">Upcoming payouts</p>
+          <p id="kpiDue48Sub" class="mt-1 text-xs text-slate-500">0 future scheduled payouts</p>
         </button>
 
         <button type="button" data-kpi-filter="verify" class="kpi-card text-left bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 hover:border-slate-300 hover:shadow-sm transition cursor-pointer focus:outline-none">
@@ -172,13 +168,14 @@
           </div>
           <div id="radarFiltersPanel" class="hidden md:grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
             <select id="radarFilterSelect" class="w-full text-xs border border-slate-300 rounded-xl px-2.5 py-2 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
-              <option value="all">All Actionable Items</option>
+              <option value="all">All Trackable Payments</option>
               <option value="overdue">Overdue Only</option>
               <option value="today">Due Today</option>
-              <option value="next48">Due Next 48 Hours</option>
-              <option value="advance">50% Advance Due</option>
-              <option value="balance">Pre-Check-in Balance Due</option>
+              <option value="upcoming">Upcoming Scheduled</option>
               <option value="verify">Pending Ops Verification</option>
+              <option value="advance">Hotel 50% Advance</option>
+              <option value="balance">Hotel T-3 Balance</option>
+              <option value="petty">Ops Petty Refunds (2D SLA)</option>
             </select>
             <select id="radarTypeFilter" class="w-full text-xs border border-slate-300 rounded-xl px-2.5 py-2 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
               <option value="all">All Services</option>
@@ -186,6 +183,7 @@
               <option value="ferry">Ferries Only</option>
               <option value="cab">Cab Logistics Only</option>
               <option value="extra">Extra Services Only</option>
+              <option value="petty">Ops Petty Refunds Only</option>
             </select>
             <select id="radarIslandFilter" class="w-full text-xs border border-slate-300 rounded-xl px-2.5 py-2 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
               <option value="all">All Islands</option>
@@ -264,41 +262,60 @@
     </section>
 
     <!-- TAB 3: SALES HANDOVER -->
-    <section id="view-sales" class="hidden space-y-6">
-      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 sm:p-6">
-        <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-200">
-          <h2 class="text-base sm:text-lg font-bold text-slate-900">Sales Handover</h2>
+    <section id="view-sales" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-4 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">Sales Handover</h2>
+            <span id="saleTripIdBadge" class="px-2.5 py-1 rounded-lg bg-brand-900 text-white text-xs font-mono font-bold">TT-DDMM-Client</span>
+          </div>
+          <div class="relative w-full sm:w-72">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="saleQuickSearch" type="text" placeholder="Search client / Trip ID to edit..." autocomplete="off" class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            <div id="saleSearchResults" class="hidden absolute right-0 left-0 mt-1 bg-white rounded-xl shadow-lg border border-slate-200 max-h-60 overflow-y-auto z-40 divide-y divide-slate-100"></div>
+          </div>
         </div>
 
         <form id="salesHandoverForm" class="mt-5 space-y-6">
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Client / Group Name *</label>
-              <input id="saleClientName" type="text" required placeholder="e.g., Arjun Mehta (Family)" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+              <input id="saleClientName" type="text" required placeholder="e.g., Arjun Mehta" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-brand-500 focus:outline-none" />
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Client WhatsApp / Phone *</label>
-              <input id="saleClientPhone" type="text" required placeholder="e.g., +91 98450 11223" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+              <input id="saleClientPhone" type="text" required placeholder="e.g., +91 98450 11223" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-brand-500 focus:outline-none" />
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Pax &amp; Package Title *</label>
-              <input id="salePackageTitle" type="text" required placeholder="e.g., 4 Pax • 5N/6D Port Blair-Havelock-Neil" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Package Duration *</label>
+              <div class="flex gap-2">
+                <select id="saleDurationSelect" class="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                  <option value="2">2N / 3D</option>
+                  <option value="3">3N / 4D</option>
+                  <option value="4">4N / 5D</option>
+                  <option value="5" selected>5N / 6D</option>
+                  <option value="6">6N / 7D</option>
+                  <option value="7">7N / 8D</option>
+                  <option value="8">8N / 9D</option>
+                  <option value="custom">Custom Nights</option>
+                </select>
+                <input id="saleCustomNights" type="number" min="1" max="30" value="5" class="hidden w-20 px-2.5 py-2 text-sm border border-brand-400 rounded-xl focus:outline-none" title="Number of nights" />
+              </div>
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Arrival / Trip Start Date *</label>
-              <input id="saleStartDate" type="date" required value="2026-12-10" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Trip Start Date *</label>
+              <input id="saleStartDate" type="date" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-brand-500 focus:outline-none" />
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Client Selling Price (₹) *</label>
-              <input id="saleSellingPrice" type="number" min="1000" required placeholder="e.g., 145000" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Trip End Date (Auto)</label>
+              <input id="saleEndDate" type="date" readonly class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50 text-slate-700 font-semibold cursor-not-allowed" />
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Client Advance Received Now (₹)</label>
-              <input id="saleClientAdvance" type="number" min="0" value="0" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Route / Package Label</label>
+              <input id="salePackageTitle" type="text" placeholder="e.g., Port Blair - Havelock - Neil" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-brand-500 focus:outline-none" />
             </div>
           </div>
 
-          <!-- Guest Composition -->
           <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
             <div>
               <label class="block text-[11px] font-semibold text-slate-700 mb-1">No. of Adults *</label>
@@ -322,33 +339,95 @@
             </div>
           </div>
 
-          <!-- Dynamic Vendor Line Items -->
-          <div class="border-t border-slate-200 pt-5">
-            <div class="flex items-center justify-between mb-3">
-              <h3 class="text-sm font-bold text-slate-900">Package Services</h3>
-              <div class="flex flex-wrap gap-2">
-                <button id="btnAddHotelRow" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 transition">
-                  <i data-lucide="building-2" class="w-3.5 h-3.5"></i> + Add Hotel
-                </button>
-                <button id="btnAddFerryRow" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-200 transition">
-                  <i data-lucide="ship" class="w-3.5 h-3.5"></i> + Add Ferry
-                </button>
-                <button id="btnAddExtraRow" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition">
-                  <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> + Add Extra Service
-                </button>
+          <div class="bg-slate-50/80 border border-slate-200 rounded-2xl p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600">Payment Collected &amp; GST</h3>
+              <div class="flex flex-wrap items-center gap-2">
+                <span id="saleArrivalBalancePill" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-cyan-50 text-brand-800 border border-cyan-200">Balance on Arrival: ₹0</span>
+                <span id="saleGstStatusPill" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-200 text-slate-700">Non-GST (0%)</span>
               </div>
             </div>
-            <div id="saleVendorRows" class="space-y-3"></div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Package Selling Price (₹) *</label>
+                <input id="saleSellingPrice" type="number" min="1000" required placeholder="e.g., 145000" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Received In *</label>
+                <select id="saleReceivedIn" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                  <option value="Savings Account">Savings Account (Non-GST)</option>
+                  <option value="Cash">Cash (Non-GST)</option>
+                  <option value="Current Account">Current Account (5% GST)</option>
+                </select>
+              </div>
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="block text-xs font-semibold text-slate-700">Amount Collected (Gross ₹)</label>
+                  <button id="btnFill50Client" type="button" class="text-[11px] font-semibold text-brand-700 hover:underline">50% Adv</button>
+                </div>
+                <input id="saleClientAdvance" type="number" min="0" value="0" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-amber-800 mb-1">GST Included (5%)</label>
+                <input id="saleGstAmount" type="text" readonly value="₹0" class="w-full px-3 py-2 text-sm font-bold border border-amber-200 rounded-xl bg-amber-50 text-amber-900 tabular-nums" />
+              </div>
+            </div>
           </div>
 
+          <div class="space-y-4">
+            <div class="border border-slate-200 rounded-2xl p-3.5 sm:p-4 space-y-3 bg-white">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-purple-500"></span>
+                  <h3 class="text-sm font-bold text-slate-900">1. Hotel Stays</h3>
+                </div>
+                <button id="btnAddHotelRow" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 transition">
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Hotel
+                </button>
+              </div>
+              <div id="saleHotelRows" class="space-y-2.5"></div>
+            </div>
+
+            <div class="border border-slate-200 rounded-2xl p-3.5 sm:p-4 space-y-3 bg-white">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-cyan-500"></span>
+                  <h3 class="text-sm font-bold text-slate-900">2. Ferries (Nautika / Makruzz / Green Ocean)</h3>
+                </div>
+                <button id="btnAddFerryRow" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-xl bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-200 transition">
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Ferry
+                </button>
+              </div>
+              <div id="saleFerryRows" class="space-y-2.5"></div>
+            </div>
+
+            <div class="border border-slate-200 rounded-2xl p-3.5 sm:p-4 space-y-3 bg-white">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                  <h3 class="text-sm font-bold text-slate-900">3. Extra Services (Candle Light, Decor, Water Sports)</h3>
+                </div>
+                <button id="btnAddExtraRow" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition">
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Extra Service
+                </button>
+              </div>
+              <div id="saleExtraRows" class="space-y-2.5"></div>
+            </div>
+          </div>
+
+          <div id="saleValidationMsg" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700"></div>
+
           <div class="flex flex-wrap justify-end gap-3 pt-3 border-t border-slate-200">
-            <button id="btnSaleGroupWa" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-sm font-semibold transition">
+            <button id="btnSaleCancelEdit" type="button" class="hidden px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50">
+              Cancel Edit
+            </button>
+            <button id="btnSaleGroupWa" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-sm font-semibold transition">
               <i data-lucide="message-square-plus" class="w-4 h-4"></i>
               <span>Create Group WhatsApp Message</span>
             </button>
-            <button type="submit" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition">
+            <button id="btnSaleSubmit" type="submit" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand-700 hover:bg-brand-900 text-white text-sm font-semibold shadow-sm transition">
               <i data-lucide="send" class="w-4 h-4"></i>
-              <span>Handover to Operations</span>
+              <span id="btnSaleSubmitLabel">Handover to Operations</span>
             </button>
           </div>
         </form>
@@ -362,11 +441,13 @@
         <div class="lg:col-span-5 bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
           <h2 class="text-base font-bold text-slate-900">New Cab Duty Sheet</h2>
           <form id="formCabSheet" class="space-y-3.5">
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Select Booking *</label>
-              <select id="cabBookingSelect" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"></select>
+            <div class="relative">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Guest / Booking *</label>
+              <input id="cabBookingSearch" type="text" required autocomplete="off" placeholder="Search guest name, phone, or Trip ID..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+              <input id="cabBookingSelect" type="hidden" required />
+              <div id="cabBookingResults" class="hidden absolute left-0 right-0 mt-1 bg-white rounded-xl shadow-lg border border-slate-200 max-h-48 overflow-y-auto z-40 divide-y divide-slate-100"></div>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Island *</label>
                 <select id="cabIslandSelect" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
@@ -376,13 +457,10 @@
                   <option value="Multi-Island">Multi-Island</option>
                 </select>
               </div>
-              <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Cab Vendor Name *</label>
-                <input id="cabVendorName" type="text" required placeholder="e.g., Andaman Fleet" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Vendor Phone</label>
-                <input id="cabVendorPhone" type="text" placeholder="+91 94742 11220" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+              <div class="space-y-1.5">
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Cab Vendor *</label>
+                <select id="cabVendorName" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"></select>
+                <input id="cabVendorCustom" type="text" placeholder="Enter vendor name..." class="hidden w-full px-3 py-2 text-sm border border-brand-400 rounded-lg bg-white" />
               </div>
             </div>
             <div class="space-y-2">
@@ -495,6 +573,28 @@
 
 
 
+      <!-- Petty Accounting (Ops On-Ground Expenses & 2-Day Refund SLA) -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
+        <div class="px-4 sm:px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <h3 class="text-sm sm:text-base font-bold text-slate-900">Petty Accounting (Ops Refunds)</h3>
+            <span id="pettyPendingPill" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">0 Pending • ₹0</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="pettyStatusFilter" class="text-xs border border-slate-300 rounded-xl px-2.5 py-1.5 bg-white text-slate-700">
+              <option value="all">All Petty Claims</option>
+              <option value="claimed">Submitted • Clear in 2 Days</option>
+              <option value="pending_bill">Draft (Bill Pending)</option>
+              <option value="refunded">Refunded</option>
+            </select>
+            <button id="btnOpenPettyModal" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl bg-brand-700 hover:bg-brand-900 text-white transition">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Log Petty Expense
+            </button>
+          </div>
+        </div>
+        <div id="pettyListContainer" class="divide-y divide-slate-100"></div>
+      </div>
+
       <!-- Daily Transaction Ledger -->
       <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
         <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
@@ -548,6 +648,7 @@
                 <option value="ferry">Ferries</option>
                 <option value="cab">Cab Logistics</option>
                 <option value="extra">Extra Services / Add-Ons</option>
+                <option value="petty">Ops Petty Refunds</option>
               </select>
             </div>
             <div>
@@ -677,8 +778,8 @@
             <input id="quoteTotalCost" type="number" min="1" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Payout / 50% Adv Due *</label>
-            <input id="quoteAdvanceDueDate" type="date" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Auto Due Date (24h Rule)</label>
+            <input id="quoteAdvanceDueDate" type="date" readonly class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-slate-50 text-slate-700 font-semibold cursor-not-allowed" />
           </div>
         </div>
         <div class="grid grid-cols-2 gap-3">
@@ -722,11 +823,10 @@
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Payment Mode *</label>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Paid From * <span id="payModeRuleBadge" class="text-[10px] font-normal text-amber-700"></span></label>
             <select id="payModeSelect" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
-              <option value="NEFT/IMPS">NEFT / IMPS</option>
-              <option value="UPI">UPI</option>
-              <option value="Corporate Card">Corporate Card</option>
+              <option value="Savings Account">Savings Account</option>
+              <option value="Current Account">Current Account</option>
               <option value="Cash">Cash</option>
             </select>
           </div>
@@ -751,33 +851,39 @@
         <button data-close-modal="modalClientReceipt" type="button" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <form id="formClientReceipt" class="p-5 space-y-4">
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Select Booking *</label>
-          <select id="clientReceiptBooking" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"></select>
+        <div class="relative">
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Guest / Booking *</label>
+          <input id="clientReceiptBookingSearch" type="text" required autocomplete="off" placeholder="Search guest name, phone, or Trip ID..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+          <input id="clientReceiptBooking" type="hidden" required />
+          <div id="clientReceiptBookingResults" class="hidden absolute left-0 right-0 mt-1 bg-white rounded-xl shadow-lg border border-slate-200 max-h-48 overflow-y-auto z-50 divide-y divide-slate-100"></div>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Amount Received (₹) *</label>
-            <input id="clientReceiptAmt" type="number" min="1" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Date *</label>
-            <input id="clientReceiptDate" type="date" required value="2026-11-30" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
-          </div>
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Mode</label>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Received In *</label>
             <select id="clientReceiptMode" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
-              <option value="Razorpay">Razorpay</option>
-              <option value="UPI">UPI</option>
-              <option value="NEFT/IMPS">NEFT / IMPS</option>
+              <option value="Savings Account">Savings Account (Non-GST)</option>
+              <option value="Cash">Cash (Non-GST)</option>
+              <option value="Current Account">Current Account (5% GST)</option>
             </select>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Ref / Txn ID *</label>
-            <input id="clientReceiptRef" type="text" required placeholder="e.g., RZP_99210" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Date *</label>
+            <input id="clientReceiptDate" type="date" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
           </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Amount Collected (₹) *</label>
+            <input id="clientReceiptAmt" type="number" min="1" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-amber-800 mb-1">GST Included (5%)</label>
+            <input id="clientReceiptGst" type="text" readonly value="₹0" class="w-full px-3 py-2 text-sm font-bold border border-amber-200 rounded-lg bg-amber-50 text-amber-900" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Ref / Note *</label>
+          <input id="clientReceiptRef" type="text" required placeholder="e.g., IMPS_99210 or Cash Receipt" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button data-close-modal="modalClientReceipt" type="button" class="px-3.5 py-2 text-xs font-semibold rounded-lg border border-slate-300 text-slate-700">Cancel</button>
@@ -924,10 +1030,9 @@
           </label>
           <div id="onTripPayFields" class="hidden grid grid-cols-2 gap-2.5">
             <select id="onTripPayMode" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
-              <option value="UPI">UPI</option>
+              <option value="Savings Account">Savings Account</option>
+              <option value="Current Account">Current Account</option>
               <option value="Cash">Cash</option>
-              <option value="NEFT/IMPS">NEFT / IMPS</option>
-              <option value="Corporate Card">Corporate Card</option>
             </select>
             <input id="onTripPayRef" type="text" placeholder="UTR / Receipt Ref" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" />
           </div>
@@ -972,8 +1077,8 @@
             <input id="editVendorCost" type="number" min="0" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Balance Due Date</label>
-            <input id="editVendorBalDate" type="date" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Auto Balance Due (T-3 / 24h)</label>
+            <input id="editVendorBalDate" type="date" readonly class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-slate-50 text-slate-700 cursor-not-allowed" />
           </div>
         </div>
         <div class="flex justify-end gap-2 pt-2">
@@ -1125,6 +1230,98 @@
           <i data-lucide="message-square-share" class="w-4 h-4"></i> Send Confirmation to TryTrabby Ops (WhatsApp)
         </a>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL: LOG PETTY EXPENSE (OPS ON-GROUND) -->
+  <div id="modalPettyExpense" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Log Petty Expense (Ops Pocket)</h3>
+        <button data-close-modal="modalPettyExpense" type="button" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="formPettyExpense" class="p-5 space-y-3.5">
+        <div class="relative">
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Guest / Booking *</label>
+          <input id="pettyBookingSearch" type="text" required autocomplete="off" placeholder="Search guest name, phone, or Trip ID..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+          <input id="pettyBookingSelect" type="hidden" required />
+          <div id="pettyBookingResults" class="hidden absolute left-0 right-0 mt-1 bg-white rounded-xl shadow-lg border border-slate-200 max-h-48 overflow-y-auto z-50 divide-y divide-slate-100"></div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Ops Executive *</label>
+            <input id="pettyOpsName" type="text" required placeholder="e.g., Karthick" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Expense Date *</label>
+            <input id="pettyDate" type="date" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="space-y-1">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Expense Item *</label>
+            <select id="pettyCategory" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white">
+              <option value="Boat Tickets">Boat Tickets</option>
+              <option value="Entry Tickets">Entry Tickets</option>
+              <option value="Arrival Snacks">Arrival Snacks</option>
+              <option value="See-off Gift">See-off Gift</option>
+              <option value="__custom__">+ Custom Item...</option>
+            </select>
+            <input id="pettyCategoryCustom" type="text" placeholder="Enter item..." class="hidden w-full px-2.5 py-1.5 text-xs border border-brand-400 rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Amount Paid (₹) *</label>
+            <input id="pettyAmount" type="number" min="1" required placeholder="e.g., 1200" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Notes / Bill Details</label>
+          <input id="pettyNotes" type="text" placeholder="e.g., Cellular Jail entry + water bottles x 4" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+        </div>
+        <label class="flex items-center gap-2 text-xs font-medium text-slate-700 bg-slate-50 p-2.5 rounded-xl border border-slate-200 cursor-pointer">
+          <input id="pettySubmitNow" type="checkbox" checked class="rounded border-slate-300 text-brand-700" />
+          <span>Bill submitted — claim refund now (2-day payout SLA)</span>
+        </label>
+        <div class="flex justify-end gap-2 pt-2">
+          <button data-close-modal="modalPettyExpense" type="button" class="px-3.5 py-2 text-xs font-semibold rounded-xl border border-slate-300 text-slate-700">Cancel</button>
+          <button type="submit" class="px-4 py-2 text-xs font-semibold rounded-xl bg-brand-700 hover:bg-brand-900 text-white">Save Petty Expense</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CLEAR OPS PETTY REFUND -->
+  <div id="modalClearPetty" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Clear Ops Petty Refund</h3>
+        <button data-close-modal="modalClearPetty" type="button" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="formClearPetty" class="p-5 space-y-3.5">
+        <div id="clearPettySummary" class="text-xs text-slate-700 bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1"></div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Paid From *</label>
+            <select id="clearPettyMode" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white">
+              <option value="Savings Account">Savings Account</option>
+              <option value="Cash">Cash</option>
+              <option value="Current Account">Current Account</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Refund Date *</label>
+            <input id="clearPettyDate" type="date" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">UTR / Cash Voucher Ref *</label>
+          <input id="clearPettyRef" type="text" required placeholder="e.g., UTR_PETTY_091" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button data-close-modal="modalClearPetty" type="button" class="px-3.5 py-2 text-xs font-semibold rounded-xl border border-slate-300 text-slate-700">Cancel</button>
+          <button type="submit" class="px-4 py-2 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white">Refund &amp; Post to Ledger</button>
+        </div>
+      </form>
     </div>
   </div>
 
