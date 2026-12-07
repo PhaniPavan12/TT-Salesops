@@ -234,24 +234,55 @@ function getLocalTodayStr() {
       return getSeedState();
     }
 
+    let _cloudPullInFlight = false;
+    function mergeById(localArr, cloudArr) {
+      const map = new Map();
+      (cloudArr || []).forEach(item => { if (item && item.id) map.set(item.id, item); });
+      (localArr || []).forEach(item => { if (item && item.id) map.set(item.id, item); });
+      return Array.from(map.values());
+    }
+
     async function syncStateToCloud() {
       if (!sbClient) return;
       try {
-        await sbClient.from('trytrabby_app_state').upsert({ id: 'main', data: state, updated_at: new Date().toISOString() });
+        const { data: existing } = await sbClient.from('trytrabby_app_state').select('data').eq('id', 'main').maybeSingle();
+        let payload = state;
+        if (existing && existing.data && Array.isArray(existing.data.bookings)) {
+          payload = {
+            bookings: mergeById(state.bookings, existing.data.bookings),
+            cabSheets: mergeById(state.cabSheets, existing.data.cabSheets),
+            pettyExpenses: mergeById(state.pettyExpenses, existing.data.pettyExpenses),
+            ledger: mergeById(state.ledger, existing.data.ledger)
+          };
+          state = payload;
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+        }
+        const { error } = await sbClient.from('trytrabby_app_state').upsert({ id: 'main', data: payload, updated_at: new Date().toISOString() });
+        if (error) {
+          showToast('Cloud sync error: ' + error.message);
+          return;
+        }
         if (Array.isArray(state.cabSheets) && state.cabSheets.length) {
           const rows = state.cabSheets.map(c => ({ id: c.id, booking_id: c.bookingId, data: c, updated_at: new Date().toISOString() }));
           await sbClient.from('trytrabby_cab_forms').upsert(rows);
         }
-      } catch (e) {}
+      } catch (e) {
+        showToast('Cloud sync failed');
+      }
     }
 
     async function pullStateFromCloud() {
-      if (!sbClient) return false;
+      if (!sbClient || _cloudPullInFlight) return false;
+      _cloudPullInFlight = true;
       try {
-        const { data, error } = await sbClient.from('trytrabby_app_state').select('data').eq('id', 'main').single();
-        if (!error && data && data.data && Array.isArray(data.data.bookings)) {
+        const { data, error } = await sbClient.from('trytrabby_app_state').select('data').eq('id', 'main').maybeSingle();
+        if (error) {
+          _cloudPullInFlight = false;
+          return false;
+        }
+        if (data && data.data && Array.isArray(data.data.bookings)) {
           state = data.data;
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
         }
         const { data: cabRows } = await sbClient.from('trytrabby_cab_forms').select('id, data');
         if (Array.isArray(cabRows) && cabRows.length) {
@@ -263,8 +294,12 @@ function getLocalTodayStr() {
           });
         }
         renderAll();
+        _cloudPullInFlight = false;
         return true;
-      } catch (e) { return false; }
+      } catch (e) {
+        _cloudPullInFlight = false;
+        return false;
+      }
     }
 
     function saveState() {
@@ -3379,15 +3414,21 @@ TryTrabby Team`;
       });
     });
 
-    // Automatic background sync across devices when connected
+    // Automatic real-time + background sync across devices when connected
     if (sbClient) {
+      try {
+        sbClient.channel('trytrabby-live')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'trytrabby_app_state' }, () => { pullStateFromCloud(); })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'trytrabby_cab_forms' }, () => { pullStateFromCloud(); })
+          .subscribe();
+      } catch (e) {}
       window.addEventListener('focus', () => { pullStateFromCloud(); });
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden) pullStateFromCloud();
       });
       setInterval(() => {
         if (!document.hidden && currentUser) pullStateFromCloud();
-      }, 15000);
+      }, 10000);
     }
 
     (async function initAuthGate() {
