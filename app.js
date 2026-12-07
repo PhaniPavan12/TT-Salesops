@@ -280,9 +280,21 @@ function getLocalTodayStr() {
           _cloudPullInFlight = false;
           return false;
         }
+        const localBookingsCount = (state.bookings || []).length;
         if (data && data.data && Array.isArray(data.data.bookings)) {
-          state = data.data;
+          const cloudCount = data.data.bookings.length;
+          state = {
+            bookings: mergeById(state.bookings, data.data.bookings),
+            cabSheets: mergeById(state.cabSheets, data.data.cabSheets),
+            pettyExpenses: mergeById(state.pettyExpenses, data.data.pettyExpenses),
+            ledger: mergeById(state.ledger, data.data.ledger)
+          };
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+          if (state.bookings.length > cloudCount) {
+            setTimeout(() => { syncStateToCloud(); }, 200);
+          }
+        } else if (localBookingsCount > 0 || (state.cabSheets || []).length > 0 || (state.pettyExpenses || []).length > 0 || (state.ledger || []).length > 0) {
+          setTimeout(() => { syncStateToCloud(); }, 200);
         }
         const { data: cabRows } = await sbClient.from('trytrabby_cab_forms').select('id, data');
         if (Array.isArray(cabRows) && cabRows.length) {
