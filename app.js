@@ -245,7 +245,11 @@ function getLocalTodayStr() {
     async function syncStateToCloud() {
       if (!sbClient) return;
       try {
-        const { data: existing } = await sbClient.from('trytrabby_app_state').select('data').eq('id', 'main').maybeSingle();
+        const { data: existing, error: readErr } = await sbClient.from('trytrabby_app_state').select('data').eq('id', 'main').maybeSingle();
+        if (readErr) {
+          showToast('Cloud read error: ' + readErr.message);
+          return;
+        }
         let payload = state;
         if (existing && existing.data && Array.isArray(existing.data.bookings)) {
           payload = {
@@ -277,6 +281,7 @@ function getLocalTodayStr() {
       try {
         const { data, error } = await sbClient.from('trytrabby_app_state').select('data').eq('id', 'main').maybeSingle();
         if (error) {
+          showToast('Sync read error: ' + error.message);
           _cloudPullInFlight = false;
           return false;
         }
