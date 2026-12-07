@@ -49,6 +49,7 @@ function getLocalTodayStr() {
         allowedTabs: ['radar', 'pipeline', 'sales', 'cabs', 'accounting', 'reports'],
         canVerify: true,
         canPay: true,
+        canEditOps: true,
         canClearPetty: true,
         canImportCsv: true,
         canManageCloud: true
@@ -61,6 +62,7 @@ function getLocalTodayStr() {
         allowedTabs: ['radar', 'pipeline', 'cabs', 'accounting'],
         canVerify: true,
         canPay: true,
+        canEditOps: true,
         canClearPetty: false,
         canImportCsv: false,
         canManageCloud: false
@@ -73,6 +75,7 @@ function getLocalTodayStr() {
         allowedTabs: ['sales', 'pipeline', 'radar'],
         canVerify: false,
         canPay: false,
+        canEditOps: false,
         canClearPetty: false,
         canImportCsv: false,
         canManageCloud: false
@@ -85,6 +88,7 @@ function getLocalTodayStr() {
         allowedTabs: ['sales', 'pipeline', 'radar'],
         canVerify: false,
         canPay: false,
+        canEditOps: false,
         canClearPetty: false,
         canImportCsv: false,
         canManageCloud: false
@@ -671,17 +675,26 @@ function getLocalTodayStr() {
 
         let actionBtn = '';
         let badgeHtml = '';
+        const permUser = currentUser || TEAM_DIRECTORY['Anish'];
         if (kind === 'petty') {
           badgeHtml = '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">Ops Petty Refund</span>';
-          actionBtn = `<button data-action="petty-clear" data-petty-id="${petty.id}" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap transition">Clear Refund</button>`;
+          actionBtn = permUser.canClearPetty
+            ? `<button data-action="petty-clear" data-petty-id="${petty.id}" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap transition">Clear Refund</button>`
+            : '<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-xs font-semibold whitespace-nowrap">Pending Admin</span>';
         } else {
           badgeHtml = statusBadgeHTML(vendor.status, vendor.type);
           if (vendor.status === 'pending_verification') {
-            actionBtn = `<button data-action="confirm-quote" data-booking="${booking.id}" data-vendor="${vendor.id}" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold whitespace-nowrap transition">Verify &amp; Approve</button>`;
+            actionBtn = permUser.canVerify
+              ? `<button data-action="confirm-quote" data-booking="${booking.id}" data-vendor="${vendor.id}" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold whitespace-nowrap transition">Verify &amp; Approve</button>`
+              : '<span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-semibold whitespace-nowrap">Awaiting Ops</span>';
           } else if (vendor.status === 'advance_due') {
-            actionBtn = `<button data-action="pay-vendor" data-stage="advance" data-booking="${booking.id}" data-vendor="${vendor.id}" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold whitespace-nowrap transition">Pay ${vendor.type === 'ferry' ? 'Ferry (100%)' : '50% Advance'}</button>`;
+            actionBtn = permUser.canPay
+              ? `<button data-action="pay-vendor" data-stage="advance" data-booking="${booking.id}" data-vendor="${vendor.id}" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold whitespace-nowrap transition">Pay ${vendor.type === 'ferry' ? 'Ferry (100%)' : '50% Advance'}</button>`
+              : '<span class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 text-xs font-semibold whitespace-nowrap">Pending Payout</span>';
           } else if (vendor.status === 'balance_due') {
-            actionBtn = `<button data-action="pay-vendor" data-stage="balance" data-booking="${booking.id}" data-vendor="${vendor.id}" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold whitespace-nowrap transition">${vendor.type === 'cab' ? 'Clear Cab Bill' : 'Pay Balance Now'}</button>`;
+            actionBtn = permUser.canPay
+              ? `<button data-action="pay-vendor" data-stage="balance" data-booking="${booking.id}" data-vendor="${vendor.id}" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold whitespace-nowrap transition">${vendor.type === 'cab' ? 'Clear Cab Bill' : 'Pay Balance Now'}</button>`
+              : '<span class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 text-xs font-semibold whitespace-nowrap">Pending Payout</span>';
           }
         }
 
@@ -802,12 +815,8 @@ function getLocalTodayStr() {
 
               <div class="flex flex-wrap items-center gap-2">
                 ${clientDue > 0 ? `<button data-action="wa-remind" data-booking="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-semibold whitespace-nowrap transition">Remind (${formatINR(clientDue)})</button>` : '<span class="px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-200">Client Paid</span>'}
-                <button data-action="edit-in-sales" data-booking="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold whitespace-nowrap transition">
-                  <i data-lucide="edit-3" class="w-3.5 h-3.5"></i> Edit Trip
-                </button>
-                <button data-action="add-ontrip" data-booking="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white hover:bg-amber-50 text-amber-800 border border-amber-300 text-xs font-semibold whitespace-nowrap transition">
-                  <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> On-Trip Add-On
-                </button>
+                ${(currentUser?.role === 'super_admin' || (currentUser?.role === 'sales' && booking.salesExec === currentUser.name)) ? `<button data-action="edit-in-sales" data-booking="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold whitespace-nowrap transition"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i> Edit Trip</button>` : ''}
+                ${currentUser?.canEditOps ? `<button data-action="add-ontrip" data-booking="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white hover:bg-amber-50 text-amber-800 border border-amber-300 text-xs font-semibold whitespace-nowrap transition"><i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> On-Trip Add-On</button>` : ''}
                 <button data-action="group-wa" data-booking="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold whitespace-nowrap transition">
                   <i data-lucide="message-square-share" class="w-3.5 h-3.5"></i> Group WA
                 </button>
@@ -816,13 +825,20 @@ function getLocalTodayStr() {
             <div class="divide-y divide-slate-100">
               ${vendors.map(v => {
                 const rem = Math.max(0, v.totalCost - v.paidAmount);
+                const pUser = currentUser || TEAM_DIRECTORY['Anish'];
                 let btn = '<span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-semibold whitespace-nowrap">Voucher Ready</span>';
                 if (v.status === 'pending_verification') {
-                  btn = `<button data-action="confirm-quote" data-booking="${booking.id}" data-vendor="${v.id}" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold whitespace-nowrap">Verify &amp; Approve</button>`;
+                  btn = pUser.canVerify
+                    ? `<button data-action="confirm-quote" data-booking="${booking.id}" data-vendor="${v.id}" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold whitespace-nowrap">Verify &amp; Approve</button>`
+                    : '<span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-semibold whitespace-nowrap">Awaiting Ops</span>';
                 } else if (v.status === 'advance_due') {
-                  btn = `<button data-action="pay-vendor" data-stage="advance" data-booking="${booking.id}" data-vendor="${v.id}" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold whitespace-nowrap">Pay ${v.type === 'ferry' ? 'Ferry (100%)' : '50% Adv'}</button>`;
+                  btn = pUser.canPay
+                    ? `<button data-action="pay-vendor" data-stage="advance" data-booking="${booking.id}" data-vendor="${v.id}" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold whitespace-nowrap">Pay ${v.type === 'ferry' ? 'Ferry (100%)' : '50% Adv'}</button>`
+                    : '<span class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 text-xs font-semibold whitespace-nowrap">Advance Due</span>';
                 } else if (v.status === 'balance_due') {
-                  btn = `<button data-action="pay-vendor" data-stage="balance" data-booking="${booking.id}" data-vendor="${v.id}" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold whitespace-nowrap">${v.type === 'cab' ? 'Clear Cab Bill' : 'Pay Balance'}</button>`;
+                  btn = pUser.canPay
+                    ? `<button data-action="pay-vendor" data-stage="balance" data-booking="${booking.id}" data-vendor="${v.id}" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold whitespace-nowrap">${v.type === 'cab' ? 'Clear Cab Bill' : 'Pay Balance'}</button>`
+                    : '<span class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 text-xs font-semibold whitespace-nowrap">Balance Due</span>';
                 }
 
                 return `
@@ -845,9 +861,7 @@ function getLocalTodayStr() {
                         ${rem > 0 ? `<div class="text-rose-600 font-bold">Balance: ${formatINR(rem)}</div>` : ''}
                       </div>
                       <div class="flex items-center gap-2 shrink-0">
-                        <button data-action="edit-vendor" data-booking="${booking.id}" data-vendor="${v.id}" class="p-2 rounded-xl border border-slate-200 text-slate-500 hover:text-slate-900 hover:bg-slate-100" title="Edit item details / cost">
-                          <i data-lucide="pencil" class="w-4 h-4"></i>
-                        </button>
+                        ${pUser.canEditOps ? `<button data-action="edit-vendor" data-booking="${booking.id}" data-vendor="${v.id}" class="p-2 rounded-xl border border-slate-200 text-slate-500 hover:text-slate-900 hover:bg-slate-100" title="Edit item details / cost"><i data-lucide="pencil" class="w-4 h-4"></i></button>` : ''}
                         ${btn}
                       </div>
                     </div>
@@ -861,9 +875,13 @@ function getLocalTodayStr() {
                     ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">Ops Refund • 2D SLA</span>'
                     : '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700">Draft • Bill Pending</span>';
                 const pBtn = p.status === 'claimed'
-                  ? `<button type="button" data-action="petty-clear" data-petty-id="${p.id}" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap">Clear Refund</button>`
+                  ? (currentUser?.canClearPetty
+                      ? `<button type="button" data-action="petty-clear" data-petty-id="${p.id}" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap">Clear Refund</button>`
+                      : '<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-xs font-semibold whitespace-nowrap">Pending Admin</span>')
                   : p.status === 'pending_bill'
-                    ? `<button type="button" data-action="petty-submit" data-petty-id="${p.id}" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold whitespace-nowrap">Submit Bill</button>`
+                    ? (currentUser?.canEditOps
+                        ? `<button type="button" data-action="petty-submit" data-petty-id="${p.id}" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold whitespace-nowrap">Submit Bill</button>`
+                        : '<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-xs font-semibold whitespace-nowrap">Bill Pending</span>')
                     : `<span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-semibold whitespace-nowrap">${p.refundRef || 'Paid'}</span>`;
                 return `
                   <div class="p-4 sm:px-5 bg-rose-50/20 flex flex-col md:flex-row md:items-center justify-between gap-3">
