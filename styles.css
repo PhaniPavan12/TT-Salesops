@@ -1,7 +1,7 @@
 html, body { max-width: 100%; overflow-x: hidden; }
     body { font-family: 'Inter', system-ui, sans-serif; background-color: #f8fafc; color: #0f172a; font-feature-settings: "cv02", "cv03", "cv04", "cv11"; }
     input, select, textarea { max-width: 100%; min-width: 0; }
-    input[type="date"] {
+    input[type="date"]:not(.hdr-date-input) {
       -webkit-appearance: none;
       appearance: none;
       background-color: #ffffff;
@@ -11,8 +11,15 @@ html, body { max-width: 100%; overflow-x: hidden; }
       text-align: left;
       display: block;
     }
-    input[type="date"].text-xs {
+    input[type="date"].text-xs:not(.hdr-date-input) {
       height: 34px;
+    }
+    input[type="date"].hdr-date-input {
+      -webkit-appearance: none;
+      appearance: none;
+      background-color: transparent;
+      height: auto;
+      line-height: 1.25rem;
     }
     input[type="date"][readonly] {
       background-color: #f8fafc;
