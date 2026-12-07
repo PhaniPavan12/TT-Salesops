@@ -117,8 +117,22 @@ function getLocalTodayStr() {
       const cfg = getSbConfig();
       if (cfg && cfg.url && cfg.key && window.supabase && window.supabase.createClient) {
         try {
+          let authStorage;
+          try {
+            const k = '__tt_test__';
+            localStorage.setItem(k, '1');
+            localStorage.removeItem(k);
+            authStorage = window.localStorage;
+          } catch (e) {
+            const mem = {};
+            authStorage = {
+              getItem: key => (key in mem ? mem[key] : null),
+              setItem: (key, val) => { mem[key] = String(val); },
+              removeItem: key => { delete mem[key]; }
+            };
+          }
           sbClient = window.supabase.createClient(cfg.url, cfg.key, {
-            auth: { persistSession: true, autoRefreshToken: true }
+            auth: { persistSession: true, autoRefreshToken: true, storage: authStorage }
           });
           return true;
         } catch (e) {}
@@ -235,15 +249,68 @@ function getLocalTodayStr() {
     }
 
     let _cloudPullInFlight = false;
-    function mergeById(localArr, cloudArr) {
+    let _cloudSyncInFlight = false;
+    let _cloudSyncPending = false;
+    const _lastSyncedHashes = new Map();
+
+    function snapshotHashes(st) {
+      ['bookings', 'cabSheets', 'pettyExpenses', 'ledger'].forEach(col => {
+        (st[col] || []).forEach(item => {
+          if (item && item.id) {
+            try { _lastSyncedHashes.set(col + ':' + item.id, JSON.stringify(item)); } catch (e) {}
+          }
+        });
+      });
+    }
+    snapshotHashes(state);
+
+    function stampDirtyRecords(st) {
+      const now = Date.now();
+      ['bookings', 'cabSheets', 'pettyExpenses', 'ledger'].forEach(col => {
+        (st[col] || []).forEach(item => {
+          if (!item || !item.id) return;
+          const key = col + ':' + item.id;
+          let ser = '';
+          try { ser = JSON.stringify(item); } catch (e) {}
+          const prev = _lastSyncedHashes.get(key);
+          if (prev !== ser || !item.updatedAt) {
+            item.updatedAt = now;
+            try { _lastSyncedHashes.set(key, JSON.stringify(item)); } catch (e) {}
+          }
+        });
+      });
+    }
+
+    function mergeById(localArr, cloudArr, preferCloudOnTie = true) {
       const map = new Map();
-      (cloudArr || []).forEach(item => { if (item && item.id) map.set(item.id, item); });
-      (localArr || []).forEach(item => { if (item && item.id) map.set(item.id, item); });
+      (cloudArr || []).forEach(item => {
+        if (item && item.id) map.set(item.id, item);
+      });
+      (localArr || []).forEach(item => {
+        if (!item || !item.id) return;
+        const existing = map.get(item.id);
+        if (!existing) {
+          map.set(item.id, item);
+          return;
+        }
+        const localTs = Number(item.updatedAt) || 0;
+        const cloudTs = Number(existing.updatedAt) || 0;
+        if (localTs > cloudTs) {
+          map.set(item.id, item);
+        } else if (localTs === cloudTs && !preferCloudOnTie) {
+          map.set(item.id, item);
+        }
+      });
       return Array.from(map.values());
     }
 
     async function syncStateToCloud() {
       if (!sbClient) return;
+      if (_cloudSyncInFlight) {
+        _cloudSyncPending = true;
+        return;
+      }
+      _cloudSyncInFlight = true;
       try {
         const { data: existing, error: readErr } = await sbClient.from('trytrabby_app_state').select('data').eq('id', 'main').maybeSingle();
         if (readErr) {
@@ -253,10 +320,10 @@ function getLocalTodayStr() {
         let payload = state;
         if (existing && existing.data && Array.isArray(existing.data.bookings)) {
           payload = {
-            bookings: mergeById(state.bookings, existing.data.bookings),
-            cabSheets: mergeById(state.cabSheets, existing.data.cabSheets),
-            pettyExpenses: mergeById(state.pettyExpenses, existing.data.pettyExpenses),
-            ledger: mergeById(state.ledger, existing.data.ledger)
+            bookings: mergeById(state.bookings, existing.data.bookings, false),
+            cabSheets: mergeById(state.cabSheets, existing.data.cabSheets, false),
+            pettyExpenses: mergeById(state.pettyExpenses, existing.data.pettyExpenses, false),
+            ledger: mergeById(state.ledger, existing.data.ledger, false)
           };
           state = payload;
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
@@ -266,60 +333,81 @@ function getLocalTodayStr() {
           showToast('Cloud sync error: ' + error.message);
           return;
         }
+        snapshotHashes(state);
         if (Array.isArray(state.cabSheets) && state.cabSheets.length) {
           const rows = state.cabSheets.map(c => ({ id: c.id, booking_id: c.bookingId, data: c, updated_at: new Date().toISOString() }));
           await sbClient.from('trytrabby_cab_forms').upsert(rows);
         }
       } catch (e) {
         showToast('Cloud sync failed');
+      } finally {
+        _cloudSyncInFlight = false;
+        if (_cloudSyncPending) {
+          _cloudSyncPending = false;
+          syncStateToCloud();
+        }
       }
     }
 
     async function pullStateFromCloud() {
-      if (!sbClient || _cloudPullInFlight) return false;
+      if (!sbClient || _cloudPullInFlight || _cloudSyncInFlight) return false;
       _cloudPullInFlight = true;
       try {
         const { data, error } = await sbClient.from('trytrabby_app_state').select('data').eq('id', 'main').maybeSingle();
         if (error) {
           showToast('Sync read error: ' + error.message);
-          _cloudPullInFlight = false;
           return false;
         }
-        const localBookingsCount = (state.bookings || []).length;
+        let needsPush = false;
         if (data && data.data && Array.isArray(data.data.bookings)) {
-          const cloudCount = data.data.bookings.length;
+          const cloudMap = new Map();
+          ['bookings', 'cabSheets', 'pettyExpenses', 'ledger'].forEach(col => {
+            (data.data[col] || []).forEach(it => { if (it && it.id) cloudMap.set(col + ':' + it.id, Number(it.updatedAt) || 0); });
+          });
+          ['bookings', 'cabSheets', 'pettyExpenses', 'ledger'].forEach(col => {
+            (state[col] || []).forEach(it => {
+              if (!it || !it.id) return;
+              const k = col + ':' + it.id;
+              if (!cloudMap.has(k) || (Number(it.updatedAt) || 0) > cloudMap.get(k)) needsPush = true;
+            });
+          });
           state = {
-            bookings: mergeById(state.bookings, data.data.bookings),
-            cabSheets: mergeById(state.cabSheets, data.data.cabSheets),
-            pettyExpenses: mergeById(state.pettyExpenses, data.data.pettyExpenses),
-            ledger: mergeById(state.ledger, data.data.ledger)
+            bookings: mergeById(state.bookings, data.data.bookings, true),
+            cabSheets: mergeById(state.cabSheets, data.data.cabSheets, true),
+            pettyExpenses: mergeById(state.pettyExpenses, data.data.pettyExpenses, true),
+            ledger: mergeById(state.ledger, data.data.ledger, true)
           };
+          snapshotHashes(state);
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
-          if (state.bookings.length > cloudCount) {
-            setTimeout(() => { syncStateToCloud(); }, 200);
-          }
-        } else if (localBookingsCount > 0 || (state.cabSheets || []).length > 0 || (state.pettyExpenses || []).length > 0 || (state.ledger || []).length > 0) {
-          setTimeout(() => { syncStateToCloud(); }, 200);
+        } else if ((state.bookings || []).length > 0 || (state.cabSheets || []).length > 0 || (state.pettyExpenses || []).length > 0 || (state.ledger || []).length > 0) {
+          needsPush = true;
         }
         const { data: cabRows } = await sbClient.from('trytrabby_cab_forms').select('id, data');
         if (Array.isArray(cabRows) && cabRows.length) {
           cabRows.forEach(r => {
             if (!r.data) return;
             const idx = state.cabSheets.findIndex(x => x.id === r.id);
-            if (idx >= 0) state.cabSheets[idx] = r.data;
-            else state.cabSheets.unshift(r.data);
+            if (idx >= 0) {
+              const localTs = Number(state.cabSheets[idx].updatedAt) || 0;
+              const cloudTs = Number(r.data.updatedAt) || 0;
+              if (cloudTs >= localTs) state.cabSheets[idx] = r.data;
+            } else {
+              state.cabSheets.unshift(r.data);
+            }
           });
         }
         renderAll();
-        _cloudPullInFlight = false;
+        if (needsPush) setTimeout(() => { syncStateToCloud(); }, 150);
         return true;
       } catch (e) {
-        _cloudPullInFlight = false;
         return false;
+      } finally {
+        _cloudPullInFlight = false;
       }
     }
 
     function saveState() {
+      stampDirtyRecords(state);
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (e) {}
@@ -1704,13 +1792,47 @@ M/S Winking Brain LLP, Sri Vijaya Puram`;
       const v = b?.vendors.find(x => x.id === vendorId);
       if (!b || !v) return;
       modalContext = { bookingId, vendorId, payStage: null };
-      document.getElementById('quoteVendorLabel').innerHTML = `<strong>${b.id} • ${b.clientName}</strong><br>${v.name} — ${v.nightsOrRoute} (Check-in: ${formatDateShort(v.checkIn)})`;
+
+      const isHotel = v.type === 'hotel';
+      const isFerry = v.type === 'ferry';
+      const isHotelHostedExtra = !isHotel && !isFerry && /candle|flower|bed|decor|cake|honeymoon/i.test(`${v.name} ${v.nightsOrRoute}`);
+      const dateLbl = isHotel ? 'Check-in' : (isFerry ? 'Travel Date' : 'Service Date');
+
+      document.getElementById('quoteVendorLabel').innerHTML = `<strong>${b.id} • ${b.clientName}</strong><br>${v.name} — ${v.nightsOrRoute} (${dateLbl}: ${formatDateShort(v.checkIn)})`;
+
+      const origTxtEl = document.getElementById('verifyOrigQuoteText');
+      const secTxtEl = document.getElementById('verifySecondText');
+      const refLblEl = document.getElementById('quoteRefLabel');
+      const refInpEl = document.getElementById('quoteRefInput');
+
+      if (isHotel) {
+        origTxtEl.innerHTML = 'Verified against <strong>original Sales quote</strong> (room category, pax, meal plan &amp; dates match)';
+        secTxtEl.innerHTML = 'Verified against <strong>hotel confirmation email</strong> &amp; agreed net rate';
+        refLblEl.textContent = 'Hotel Email / Quote Ref *';
+        refInpEl.placeholder = 'e.g., SS-HL-8821';
+      } else if (isFerry) {
+        origTxtEl.innerHTML = 'Verified against <strong>original Sales quote</strong> (ferry, route, class, pax &amp; travel date match)';
+        secTxtEl.innerHTML = 'Verified against <strong>ferry operator fare</strong> &amp; seat availability';
+        refLblEl.textContent = 'Ferry Booking / Quote Ref *';
+        refInpEl.placeholder = 'e.g., GO-8821 / PNR';
+      } else if (isHotelHostedExtra) {
+        origTxtEl.innerHTML = 'Verified against <strong>original Sales quote</strong> (inclusions, pax &amp; date match)';
+        secTxtEl.innerHTML = 'Verified against <strong>hotel confirmation email</strong> &amp; agreed net rate';
+        refLblEl.textContent = 'Hotel Email / Quote Ref *';
+        refInpEl.placeholder = 'e.g., SS-HL-8821';
+      } else {
+        origTxtEl.innerHTML = 'Verified against <strong>original Sales quote</strong> (activity, pax &amp; service date match)';
+        secTxtEl.innerHTML = 'Confirmed <strong>net price &amp; slot with vendor</strong>';
+        refLblEl.textContent = 'Vendor Confirmation / Quote Ref *';
+        refInpEl.placeholder = 'e.g., VND-4410';
+      }
+
       document.getElementById('verifyOrigQuoteChk').checked = false;
       document.getElementById('verifyHotelEmailChk').checked = false;
       document.getElementById('quoteTotalCost').value = v.totalCost || '';
       document.getElementById('quoteAdvanceDueDate').value = v.advanceDueDate || addDays(b.createdAt || TODAY, 1);
-      document.getElementById('quoteRefInput').value = v.confRef || '';
-      document.getElementById('verifyOpsName').value = v.verifiedBy || '';
+      refInpEl.value = v.confRef || '';
+      document.getElementById('verifyOpsName').value = v.verifiedBy || currentUser?.name || '';
       document.getElementById('modalQuote').classList.remove('hidden');
     }
 
@@ -3405,8 +3527,15 @@ TryTrabby Team`;
       const password = document.getElementById('loginPassword').value;
       const errEl = document.getElementById('loginErrMsg');
       errEl.classList.add('hidden');
-      const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
-      if (error || !data.user) {
+      let data, error;
+      try {
+        ({ data, error } = await sbClient.auth.signInWithPassword({ email, password }));
+      } catch (netErr) {
+        errEl.textContent = 'Connection blocked in preview. Open the live GitHub link to sign in.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      if (error || !data?.user) {
         errEl.textContent = error?.message || 'Invalid login credentials';
         errEl.classList.remove('hidden');
         return;
