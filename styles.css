@@ -1,4 +1,6 @@
-body { font-family: 'Inter', system-ui, sans-serif; background-color: #f8fafc; color: #0f172a; font-feature-settings: "cv02", "cv03", "cv04", "cv11"; }
+html, body { max-width: 100%; overflow-x: hidden; }
+    body { font-family: 'Inter', system-ui, sans-serif; background-color: #f8fafc; color: #0f172a; font-feature-settings: "cv02", "cv03", "cv04", "cv11"; }
+    input, select, textarea { max-width: 100%; min-width: 0; }
     .tabular-nums { font-variant-numeric: tabular-nums; }
     .tab-active { background-color: #084c6e; color: #ffffff; box-shadow: 0 1px 2px rgba(8,76,110,0.18); }
     .tab-inactive { color: #64748b; background-color: transparent; }

@@ -34,7 +34,7 @@
       }
     };
   </script>
-  <link rel="stylesheet" href="styles.css?v=1796650043" />
+  <link rel="stylesheet" href="styles.css?v=1796655868" />
 </head>
 <body class="min-h-screen flex flex-col overflow-x-hidden">
   <!-- Top Header -->
@@ -129,7 +129,7 @@
   </header>
 
   <!-- Main Content -->
-  <main id="internalAppMain" class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 pb-24 md:pb-8">
+  <main id="internalAppMain" class="flex-1 min-w-0 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 pb-24 md:pb-8">
     <!-- TAB 1: PAYMENT RADAR -->
     <section id="view-radar" class="space-y-5">
       <!-- 5th-to-5th Monthly Cycle: Total Payout & Sales Executive Cups -->
@@ -727,32 +727,36 @@
   </main>
 
   <!-- Mobile Bottom Navigation Bar -->
-  <nav id="internalMobileNav" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-lg grid grid-cols-6" aria-label="Mobile Navigation">
-    <button data-tab="radar" type="button" class="nav-tab-mob flex flex-col items-center justify-center py-2 px-1 text-[10px] font-semibold text-brand-600 relative">
-      <i data-lucide="bell-ring" class="w-4 h-4 mb-0.5"></i>
-      <span>Radar</span>
-      <span id="mobBadgeUrgent" class="absolute top-1 right-2 px-1 rounded-full text-[9px] font-bold bg-rose-500 text-white">0</span>
+  <nav id="internalMobileNav" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-lg flex items-stretch pb-[env(safe-area-inset-bottom)]" aria-label="Mobile Navigation">
+    <button data-tab="radar" type="button" class="nav-tab-mob flex-1 min-w-0 flex flex-col items-center justify-center py-2 px-1 text-[11px] font-semibold text-brand-600">
+      <div class="relative inline-flex">
+        <i data-lucide="bell-ring" class="w-4 h-4 mb-0.5"></i>
+        <span id="mobBadgeUrgent" class="absolute -top-1.5 -right-2.5 px-1 rounded-full text-[9px] font-bold bg-rose-500 text-white leading-tight">0</span>
+      </div>
+      <span class="truncate">Radar</span>
     </button>
-    <button data-tab="pipeline" type="button" class="nav-tab-mob flex flex-col items-center justify-center py-2 px-1 text-[10px] font-medium text-slate-500">
+    <button data-tab="pipeline" type="button" class="nav-tab-mob flex-1 min-w-0 flex flex-col items-center justify-center py-2 px-1 text-[11px] font-medium text-slate-500">
       <i data-lucide="kanban" class="w-4 h-4 mb-0.5"></i>
-      <span>Pipeline</span>
+      <span class="truncate">Pipeline</span>
     </button>
-    <button data-tab="sales" type="button" class="nav-tab-mob flex flex-col items-center justify-center py-2 px-1 text-[10px] font-medium text-slate-500">
+    <button data-tab="sales" type="button" class="nav-tab-mob flex-1 min-w-0 flex flex-col items-center justify-center py-2 px-1 text-[11px] font-medium text-slate-500">
       <i data-lucide="briefcase" class="w-4 h-4 mb-0.5"></i>
-      <span>Sales</span>
+      <span class="truncate">Sales</span>
     </button>
-    <button data-tab="cabs" type="button" class="nav-tab-mob flex flex-col items-center justify-center py-2 px-1 text-[10px] font-medium text-slate-500 relative">
-      <i data-lucide="car" class="w-4 h-4 mb-0.5"></i>
-      <span>Cabs</span>
-      <span id="mobBadgeCabs" class="absolute top-1 right-2 px-1 rounded-full text-[9px] font-bold bg-indigo-100 text-indigo-700">0</span>
+    <button data-tab="cabs" type="button" class="nav-tab-mob flex-1 min-w-0 flex flex-col items-center justify-center py-2 px-1 text-[11px] font-medium text-slate-500">
+      <div class="relative inline-flex">
+        <i data-lucide="car" class="w-4 h-4 mb-0.5"></i>
+        <span id="mobBadgeCabs" class="absolute -top-1.5 -right-2.5 px-1 rounded-full text-[9px] font-bold bg-indigo-100 text-indigo-700 leading-tight">0</span>
+      </div>
+      <span class="truncate">Cabs</span>
     </button>
-    <button data-tab="accounting" type="button" class="nav-tab-mob flex flex-col items-center justify-center py-2 px-1 text-[10px] font-medium text-slate-500">
+    <button data-tab="accounting" type="button" class="nav-tab-mob flex-1 min-w-0 flex flex-col items-center justify-center py-2 px-1 text-[11px] font-medium text-slate-500">
       <i data-lucide="indian-rupee" class="w-4 h-4 mb-0.5"></i>
-      <span>Accounts</span>
+      <span class="truncate">Accounts</span>
     </button>
-    <button data-tab="reports" type="button" class="nav-tab-mob flex flex-col items-center justify-center py-2 px-1 text-[10px] font-medium text-slate-500">
+    <button data-tab="reports" type="button" class="nav-tab-mob flex-1 min-w-0 flex flex-col items-center justify-center py-2 px-1 text-[11px] font-medium text-slate-500">
       <i data-lucide="file-bar-chart" class="w-4 h-4 mb-0.5"></i>
-      <span>Reports</span>
+      <span class="truncate">Reports</span>
     </button>
   </nav>
 
@@ -1436,6 +1440,6 @@
     <span id="toastMsg">Saved</span>
   </div>
 
-  <script src="app.js?v=1796650043"></script>
+  <script src="app.js?v=1796655868"></script>
 </body>
 </html>
