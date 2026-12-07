@@ -485,7 +485,11 @@ function getLocalTodayStr() {
         const allowed = user.allowedTabs.includes(btn.dataset.tab);
         btn.classList.toggle('hidden', !allowed);
       });
-      document.getElementById('btnOpenImportCsv')?.classList.toggle('hidden', !user.canImportCsv);
+      const deskCsvBtn = document.getElementById('btnOpenImportCsv');
+      if (deskCsvBtn) {
+        deskCsvBtn.classList.toggle('hidden', !user.canImportCsv);
+        deskCsvBtn.classList.toggle('md:inline-flex', Boolean(user.canImportCsv));
+      }
       document.getElementById('btnMobImportCsv')?.classList.toggle('hidden', !user.canImportCsv);
 
       // Auto-set Sales Logged By if logged in as Anish or Pavan
