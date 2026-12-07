@@ -1055,13 +1055,15 @@ function getLocalTodayStr() {
               <select class="sv-roomcat w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"></select>
               <input type="text" class="sv-roomcat-custom hidden w-full px-2.5 py-1.5 text-xs border border-brand-400 rounded-lg bg-white" placeholder="Enter new room category..." />
             </div>
-            <div class="sm:col-span-2">
-              <label class="block text-[11px] font-medium text-slate-600 mb-0.5">Check-in *</label>
-              <input type="date" min="${tripStart}" max="${tripEnd}" class="sv-date w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" value="${defaultDate}" required />
-            </div>
-            <div class="sm:col-span-2">
-              <label class="block text-[11px] font-medium text-slate-600 mb-0.5">Check-out *</label>
-              <input type="date" min="${addDays(defaultDate, 1)}" max="${tripEnd}" class="sv-checkout w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
+            <div class="grid grid-cols-2 gap-2.5 sm:contents">
+              <div class="sm:col-span-2">
+                <label class="block text-[11px] font-medium text-slate-600 mb-0.5">Check-in *</label>
+                <input type="date" min="${tripStart}" max="${tripEnd}" class="sv-date w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" value="${defaultDate}" required />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-[11px] font-medium text-slate-600 mb-0.5">Check-out *</label>
+                <input type="date" min="${addDays(defaultDate, 1)}" max="${tripEnd}" class="sv-checkout w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
+              </div>
             </div>
             <div class="sm:col-span-1 flex justify-end">
               <button type="button" class="sv-remove p-1.5 text-slate-400 hover:text-rose-600 rounded-lg" title="Remove hotel">

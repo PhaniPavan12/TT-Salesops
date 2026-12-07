@@ -1,6 +1,23 @@
 html, body { max-width: 100%; overflow-x: hidden; }
     body { font-family: 'Inter', system-ui, sans-serif; background-color: #f8fafc; color: #0f172a; font-feature-settings: "cv02", "cv03", "cv04", "cv11"; }
     input, select, textarea { max-width: 100%; min-width: 0; }
+    input[type="date"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background-color: #ffffff;
+      width: 100%;
+      height: 40px;
+      line-height: 1.25rem;
+      text-align: left;
+      display: block;
+    }
+    input[type="date"].text-xs {
+      height: 34px;
+    }
+    input[type="date"][readonly] {
+      background-color: #f8fafc;
+      color: #334155;
+    }
     .tabular-nums { font-variant-numeric: tabular-nums; }
     .tab-active { background-color: #084c6e; color: #ffffff; box-shadow: 0 1px 2px rgba(8,76,110,0.18); }
     .tab-inactive { color: #64748b; background-color: transparent; }
