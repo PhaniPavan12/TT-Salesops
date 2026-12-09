@@ -715,6 +715,7 @@ function getLocalTodayStr() {
               <div class="text-left sm:text-right">
                 <p class="text-[11px] text-slate-500">${due ? due.label : 'Awaiting Quote'}</p>
                 <p class="text-sm font-bold text-slate-900 tabular-nums">${due ? formatINR(due.amount) : formatINR(vendor.totalCost)}</p>
+                ${(Number(vendor.chargedAmount) || 0) > 0 ? `<p class="text-[10px] font-semibold text-brand-700">Charged: ${formatINR(vendor.chargedAmount)}</p>` : ''}
               </div>
               ${actionBtn}
             </div>
@@ -776,8 +777,9 @@ function getLocalTodayStr() {
         const unlinkedCabCost = unlinkedCabs.reduce((s, c) => s + (Number(c.totalCost) || 0), 0);
         const unlinkedCabPaid = unlinkedCabs.filter(c => c.status === 'cleared').reduce((s, c) => s + (Number(c.totalCost) || 0), 0);
         const bookingPetties = (state.pettyExpenses || []).filter(p => p.bookingId === booking.id);
-        const pettyCost = bookingPetties.reduce((s, p) => s + (Number(p.amount) || 0), 0);
-        const pettyPaid = bookingPetties.filter(p => p.status === 'refunded').reduce((s, p) => s + (Number(p.amount) || 0), 0);
+        const unlinkedPetties = bookingPetties.filter(p => !p.linkedVendorId);
+        const pettyCost = unlinkedPetties.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+        const pettyPaid = unlinkedPetties.filter(p => p.status === 'refunded').reduce((s, p) => s + (Number(p.amount) || 0), 0);
         const totalVendorCost = booking.vendors.reduce((s, v) => s + (Number(v.totalCost) || 0), 0) + unlinkedCabCost + pettyCost;
         const totalVendorPaid = booking.vendors.reduce((s, v) => s + (Number(v.paidAmount) || 0), 0) + unlinkedCabPaid + pettyPaid;
         const clientDue = Math.max(0, booking.sellingPrice - booking.clientPaid);
@@ -805,6 +807,7 @@ function getLocalTodayStr() {
                   <span class="block text-[10px] font-semibold uppercase text-slate-400">Client Paid</span>
                   <span class="font-bold text-emerald-700">${formatINR(booking.clientPaid)}</span>
                   <span class="text-slate-400"> / ${formatINR(booking.sellingPrice)}</span>
+                  ${(booking.installments || []).length ? `<div class="mt-1 flex flex-wrap gap-1">${booking.installments.map(inst => `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold ${inst.status === 'paid' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}">${inst.label}: ${formatINR(inst.amount)} (${formatDateShort(inst.dueDate)})</span>`).join('')}</div>` : ''}
                 </div>
                 <div class="bg-white rounded-xl p-2.5 border border-slate-200/80">
                   <span class="block text-[10px] font-semibold uppercase text-slate-400">Vendor Settled</span>
@@ -857,7 +860,8 @@ function getLocalTodayStr() {
                     </div>
                     <div class="flex items-center justify-between md:justify-end gap-3 pt-2 md:pt-0 border-t md:border-t-0 border-slate-100 shrink-0">
                       <div class="text-xs space-y-0.5 md:text-right">
-                        <div><span class="text-slate-500">Cost:</span> <span class="font-bold text-slate-900">${formatINR(v.totalCost)}</span> <span class="text-slate-300">•</span> <span class="text-slate-500">Paid:</span> <span class="font-semibold text-emerald-700">${formatINR(v.paidAmount)}</span></div>
+                        ${(Number(v.chargedAmount) || 0) > 0 ? `<div><span class="text-slate-500">Charged:</span> <span class="font-bold text-brand-700">${formatINR(v.chargedAmount)}</span> <span class="text-slate-300">•</span> <span class="text-slate-500">Margin:</span> <span class="font-bold ${(v.chargedAmount - v.totalCost) >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${formatINR(v.chargedAmount - v.totalCost)}</span></div>` : ''}
+                        <div><span class="text-slate-500">Vendor Cost:</span> <span class="font-bold text-slate-900">${formatINR(v.totalCost)}</span> <span class="text-slate-300">•</span> <span class="text-slate-500">Paid:</span> <span class="font-semibold text-emerald-700">${formatINR(v.paidAmount)}</span></div>
                         ${rem > 0 ? `<div class="text-rose-600 font-bold">Balance: ${formatINR(rem)}</div>` : ''}
                       </div>
                       <div class="flex items-center gap-2 shrink-0">
@@ -894,10 +898,13 @@ function getLocalTodayStr() {
                       <p class="text-xs text-slate-600">${p.notes || 'On-ground expense'} • Date: ${formatDateShort(p.date)} ${p.status === 'claimed' && p.dueBy ? `• Refund Due: ${formatDateShort(p.dueBy)}` : ''}</p>
                     </div>
                     <div class="flex items-center justify-between md:justify-end gap-3 pt-2 md:pt-0 border-t md:border-t-0 border-slate-100 shrink-0">
-                      <div class="text-xs md:text-right">
-                        <span class="text-slate-500">Cost:</span> <span class="font-bold text-slate-900">${formatINR(p.amount)}</span>
-                        <span class="text-slate-300">•</span>
-                        <span class="text-slate-500">Status:</span> <span class="font-semibold ${p.status === 'refunded' ? 'text-emerald-700' : 'text-rose-600'}">${p.status === 'refunded' ? 'Cleared' : 'Unpaid'}</span>
+                      <div class="text-xs space-y-0.5 md:text-right">
+                        ${(Number(p.chargedAmount) || 0) > 0 ? `<div><span class="text-slate-500">Charged:</span> <span class="font-bold text-brand-700">${formatINR(p.chargedAmount)}</span> <span class="text-slate-300">•</span> <span class="text-slate-500">Margin:</span> <span class="font-bold ${(p.chargedAmount - p.amount) >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${formatINR(p.chargedAmount - p.amount)}</span></div>` : ''}
+                        <div>
+                          <span class="text-slate-500">Cost:</span> <span class="font-bold text-slate-900">${formatINR(p.amount)}</span>
+                          <span class="text-slate-300">•</span>
+                          <span class="text-slate-500">Status:</span> <span class="font-semibold ${p.status === 'refunded' ? 'text-emerald-700' : 'text-rose-600'}">${p.status === 'refunded' ? 'Cleared' : 'Unpaid'}</span>
+                        </div>
                       </div>
                       ${pBtn}
                     </div>
@@ -931,6 +938,26 @@ function getLocalTodayStr() {
       const net = isCurrent ? Math.round(gross / 1.05) : gross;
       const gst = isCurrent ? (gross - net) : 0;
       return { net, gst, gross, isGst: isCurrent };
+    }
+
+    function updateSaleCostingSummary() {
+      let totalCharged = 0;
+      let totalCost = 0;
+      document.querySelectorAll('.sale-vendor-row').forEach(r => {
+        totalCharged += Number(r.querySelector('.sv-charged')?.value) || 0;
+        totalCost += Number(r.querySelector('.sv-cost')?.value) || 0;
+      });
+      const margin = totalCharged - totalCost;
+      const chEl = document.getElementById('saleItemsChargedTotal');
+      const coEl = document.getElementById('saleItemsCostTotal');
+      const mgEl = document.getElementById('saleItemsMarginTotal');
+      if (chEl) chEl.textContent = formatINR(totalCharged);
+      if (coEl) coEl.textContent = formatINR(totalCost);
+      if (mgEl) {
+        mgEl.textContent = formatINR(margin);
+        mgEl.className = (margin >= 0 ? 'text-emerald-700' : 'text-rose-600') + ' tabular-nums';
+      }
+      return { totalCharged, totalCost, margin };
     }
 
     function updateSaleGstDisplay() {
@@ -1072,7 +1099,7 @@ function getLocalTodayStr() {
             </div>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-12 gap-2.5 items-end pt-1 border-t border-slate-200/70">
-            <div class="sm:col-span-3">
+            <div class="sm:col-span-2">
               <label class="block text-[11px] font-medium text-slate-600 mb-0.5">Meal Plan</label>
               <select class="sv-meal w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
                 <option value="CP (Breakfast)">CP (Breakfast)</option>
@@ -1081,7 +1108,7 @@ function getLocalTodayStr() {
                 <option value="EP (Room Only)">EP (Room Only)</option>
               </select>
             </div>
-            <div class="sm:col-span-2">
+            <div class="sm:col-span-1">
               <label class="block text-[11px] font-medium text-slate-600 mb-0.5">Nights</label>
               <input type="number" min="1" value="${prefill?.nights || 2}" class="sv-nights w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
             </div>
@@ -1098,8 +1125,12 @@ function getLocalTodayStr() {
               <input type="number" min="0" value="${prefill?.extChild || 0}" class="sv-ext-child w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" />
             </div>
             <div class="sm:col-span-2">
-              <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Est. Cost (₹ Manual) *</label>
-              <input type="number" min="0" placeholder="Enter ₹" value="${prefill?.cost ?? ''}" class="sv-cost w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
+              <label class="block text-[11px] font-semibold text-brand-700 mb-0.5">Price Charged (₹)</label>
+              <input type="number" min="0" placeholder="Client ₹" value="${prefill?.charged ?? ''}" class="sv-charged w-full px-2.5 py-1.5 text-xs border border-brand-200 rounded-lg bg-white" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Vendor Cost (₹) *</label>
+              <input type="number" min="0" placeholder="Vendor ₹" value="${prefill?.cost ?? ''}" class="sv-cost w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
             </div>
           </div>
         `;
@@ -1174,14 +1205,14 @@ function getLocalTodayStr() {
       } else if (type === 'ferry') {
         const operators = Object.keys(FERRY_CATALOG);
         row.innerHTML = `
-          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
-            <div class="sm:col-span-2">
+          <div class="grid grid-cols-2 sm:grid-cols-12 gap-2.5 items-end">
+            <div class="col-span-2 sm:col-span-2">
               <label class="block text-[11px] font-medium text-slate-600 mb-0.5">Ferry Operator *</label>
               <select class="sv-name sv-ferry-op w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
                 ${operators.map(op => `<option value="${op}">${op}</option>`).join('')}
               </select>
             </div>
-            <div class="sm:col-span-3">
+            <div class="col-span-2 sm:col-span-2">
               <label class="block text-[11px] font-medium text-slate-600 mb-0.5">Route *</label>
               <select class="sv-loc sv-ferry-route w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"></select>
             </div>
@@ -1190,19 +1221,23 @@ function getLocalTodayStr() {
               <select class="sv-ferry-time w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"></select>
               <input type="text" class="sv-ferry-time-custom hidden w-full px-2.5 py-1.5 text-xs border border-brand-400 rounded-lg bg-white" placeholder="e.g., 03:45 PM" />
             </div>
-            <div class="sm:col-span-2">
+            <div class="sm:col-span-1">
               <label class="block text-[11px] font-medium text-slate-600 mb-0.5">Class *</label>
               <select class="sv-spec sv-ferry-class w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"></select>
             </div>
-            <div class="sm:col-span-1">
+            <div class="col-span-2 sm:col-span-2">
               <label class="block text-[11px] font-medium text-slate-600 mb-0.5">Date *</label>
               <input type="date" min="${tripStart}" max="${tripEnd}" class="sv-date w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" value="${defaultDate}" required />
             </div>
             <div class="sm:col-span-1">
-              <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Cost (₹)</label>
-              <input type="number" min="0" placeholder="₹" value="${prefill?.cost ?? ''}" class="sv-cost w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
+              <label class="block text-[11px] font-semibold text-brand-700 mb-0.5">Charged (₹)</label>
+              <input type="number" min="0" placeholder="Client ₹" value="${prefill?.charged ?? ''}" class="sv-charged w-full px-2 py-1.5 text-xs border border-brand-200 rounded-lg bg-white" />
             </div>
-            <div class="sm:col-span-1 flex justify-end">
+            <div class="sm:col-span-1">
+              <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Cost (₹) *</label>
+              <input type="number" min="0" placeholder="Vendor ₹" value="${prefill?.cost ?? ''}" class="sv-cost w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
+            </div>
+            <div class="col-span-2 sm:col-span-1 flex justify-end">
               <button type="button" class="sv-remove p-1.5 text-slate-400 hover:text-rose-600 rounded-lg" title="Remove ferry">
                 <i data-lucide="trash-2" class="w-4 h-4"></i>
               </button>
@@ -1262,8 +1297,8 @@ function getLocalTodayStr() {
         }
       } else {
         row.innerHTML = `
-          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
-            <div class="sm:col-span-3 space-y-1">
+          <div class="grid grid-cols-2 sm:grid-cols-12 gap-2.5 items-end">
+            <div class="col-span-2 sm:col-span-3 space-y-1">
               <label class="block text-[11px] font-medium text-slate-600 mb-0.5">Extra Service</label>
               <select class="sv-name sv-extra-sel w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
                 <option value="Candle Light Dinner">Candle Light Dinner</option>
@@ -1292,15 +1327,19 @@ function getLocalTodayStr() {
               <label class="block text-[11px] font-medium text-slate-600 mb-0.5">Service Date</label>
               <input type="date" min="${tripStart}" max="${tripEnd}" class="sv-date w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" value="${defaultDate}" required />
             </div>
-            <div class="sm:col-span-3">
+            <div class="col-span-2 sm:col-span-2">
               <label class="block text-[11px] font-medium text-slate-600 mb-0.5">Details / Pax</label>
               <input type="text" placeholder="e.g., 2 Pax • Beachside" value="${prefill?.spec || '2 Pax'}" class="sv-spec w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
             </div>
             <div class="sm:col-span-1">
-              <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Cost (₹)</label>
-              <input type="number" min="0" placeholder="₹" value="${prefill?.cost ?? ''}" class="sv-cost w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
+              <label class="block text-[11px] font-semibold text-brand-700 mb-0.5">Charged (₹)</label>
+              <input type="number" min="0" placeholder="Client ₹" value="${prefill?.charged ?? ''}" class="sv-charged w-full px-2 py-1.5 text-xs border border-brand-200 rounded-lg bg-white" />
             </div>
-            <div class="sm:col-span-1 flex justify-end">
+            <div class="sm:col-span-1">
+              <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Cost (₹) *</label>
+              <input type="number" min="0" placeholder="Vendor ₹" value="${prefill?.cost ?? ''}" class="sv-cost w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
+            </div>
+            <div class="col-span-2 sm:col-span-1 flex justify-end">
               <button type="button" class="sv-remove p-1.5 text-slate-400 hover:text-rose-600 rounded-lg" title="Remove service">
                 <i data-lucide="trash-2" class="w-4 h-4"></i>
               </button>
@@ -1333,8 +1372,11 @@ function getLocalTodayStr() {
         toggleCustomExtra();
       }
 
-      row.querySelector('.sv-remove').addEventListener('click', () => row.remove());
+      row.querySelector('.sv-charged')?.addEventListener('input', updateSaleCostingSummary);
+      row.querySelector('.sv-cost')?.addEventListener('input', updateSaleCostingSummary);
+      row.querySelector('.sv-remove').addEventListener('click', () => { row.remove(); updateSaleCostingSummary(); });
       container.appendChild(row);
+      updateSaleCostingSummary();
       lucide.createIcons();
     }
 
@@ -1361,6 +1403,8 @@ function getLocalTodayStr() {
         updateSaleGstDisplay();
         addSalesVendorRow('hotel');
         addSalesVendorRow('ferry');
+        loadSaleInstallments([]);
+        updateSaleCostingSummary();
         return;
       }
 
@@ -1402,14 +1446,18 @@ function getLocalTodayStr() {
             island: v.location && HOTEL_CATALOG[v.location] ? v.location : (v.location.includes('Havelock') ? 'Havelock' : v.location.includes('Neil') ? 'Neil' : 'Port Blair'),
             hotel: v.name,
             checkIn: v.checkIn,
+            charged: v.chargedAmount ?? '',
             cost: v.totalCost
           });
         } else if (v.type === 'ferry') {
-          addSalesVendorRow('ferry', { checkIn: v.checkIn, cost: v.totalCost });
+          const parts = (v.nightsOrRoute || '').split('•').map(s => s.trim());
+          addSalesVendorRow('ferry', { name: v.name, loc: v.location, cls: parts[0] || '', timing: parts[1] || '', checkIn: v.checkIn, charged: v.chargedAmount ?? '', cost: v.totalCost });
         } else if (v.type === 'extra') {
-          addSalesVendorRow('extra', { checkIn: v.checkIn, cost: v.totalCost, spec: v.nightsOrRoute });
+          addSalesVendorRow('extra', { name: v.name, loc: v.location, checkIn: v.checkIn, charged: v.chargedAmount ?? '', cost: v.totalCost, spec: v.nightsOrRoute });
         }
       });
+      loadSaleInstallments(b.installments || []);
+      updateSaleCostingSummary();
     }
 
     function renderAccounting() {
@@ -1658,65 +1706,104 @@ function getLocalTodayStr() {
       const total = txns.reduce((s, t) => s + t.amount, 0);
       document.getElementById('reportRangeTotal').textContent = formatINR(total);
 
+      const dFrom = document.getElementById('reportDateFrom').value;
+      const dTo = document.getElementById('reportDateTo').value;
       const grouped = {};
+      const ensureGroup = (key, vt) => {
+        if (!grouped[key]) grouped[key] = { party: key, vtype: vt, count: 0, paid: 0, charged: 0, cost: 0 };
+        return grouped[key];
+      };
+      state.bookings.forEach(b => {
+        (b.vendors || []).forEach(v => {
+          if (cat !== 'all' && v.type !== cat) return;
+          const key = normalizeReportVendorName(v.name, v.type);
+          if (vendorSel.value !== 'all' && key !== vendorSel.value && v.name !== vendorSel.value) return;
+          if (dFrom && v.checkIn < dFrom) return;
+          if (dTo && v.checkIn > dTo) return;
+          const g = ensureGroup(key, v.type);
+          g.charged += Number(v.chargedAmount) || 0;
+          g.cost += Number(v.totalCost) || 0;
+        });
+      });
+      if (cat === 'all' || cat === 'petty') {
+        (state.pettyExpenses || []).filter(p => !p.linkedVendorId).forEach(p => {
+          const key = `${p.opsName} (Ops Petty Refund)`;
+          if (vendorSel.value !== 'all' && vendorSel.value !== key) return;
+          if (dFrom && p.date < dFrom) return;
+          if (dTo && p.date > dTo) return;
+          const g = ensureGroup(key, 'petty');
+          g.charged += Number(p.chargedAmount) || 0;
+          g.cost += Number(p.amount) || 0;
+        });
+      }
       txns.forEach(t => {
         const vt = inferVendorType(t);
         const key = normalizeReportVendorName(t.party, vt);
-        if (!grouped[key]) {
-          grouped[key] = { party: key, vtype: vt, count: 0, total: 0 };
-        }
-        grouped[key].count++;
-        grouped[key].total += t.amount;
+        const g = ensureGroup(key, vt);
+        g.count++;
+        g.paid += t.amount;
       });
 
-      const rows = Object.values(grouped).sort((a, b) => b.total - a.total);
+      const rows = Object.values(grouped).sort((a, b) => (b.paid || b.cost) - (a.paid || a.cost));
       const tbody = document.getElementById('vendorReportBody');
       if (!rows.length) {
-        tbody.innerHTML = '<tr><td colspan="5" class="px-4 py-6 text-center text-slate-500">No vendor payments found in this date range.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-6 text-center text-slate-500">No vendor records found in this date range.</td></tr>';
         return;
       }
 
-      tbody.innerHTML = rows.map(r => `
+      tbody.innerHTML = rows.map(r => {
+        const margin = r.charged - r.cost;
+        return `
         <tr class="hover:bg-slate-50">
           <td class="px-4 py-2.5">
             <span class="px-2 py-0.5 rounded text-[11px] font-semibold uppercase ${r.vtype === 'hotel' ? 'bg-purple-50 text-purple-700' : r.vtype === 'ferry' ? 'bg-cyan-50 text-cyan-700' : r.vtype === 'cab' ? 'bg-indigo-50 text-indigo-700' : 'bg-amber-50 text-amber-800'}">${r.vtype}</span>
           </td>
           <td class="px-4 py-2.5 font-semibold text-slate-900">${r.party}</td>
           <td class="px-4 py-2.5 text-slate-600">${r.count} payment${r.count === 1 ? '' : 's'}</td>
-          <td class="px-4 py-2.5 text-right font-bold text-slate-900">${formatINR(r.total)}</td>
+          <td class="px-4 py-2.5 text-right font-semibold text-brand-700 tabular-nums">${formatINR(r.charged)}</td>
+          <td class="px-4 py-2.5 text-right font-semibold text-slate-800 tabular-nums">${formatINR(r.cost)}</td>
+          <td class="px-4 py-2.5 text-right font-bold text-slate-900 tabular-nums">${formatINR(r.paid)}</td>
+          <td class="px-4 py-2.5 text-right font-bold tabular-nums ${margin >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${formatINR(margin)}</td>
           <td class="px-4 py-2.5 text-right">
             <button type="button" data-action="dl-vendor-csv" data-vendor-name="${r.party.replace(/"/g, '&quot;')}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700">
               <i data-lucide="download" class="w-3 h-3"></i> CSV
             </button>
           </td>
         </tr>
-      `).join('');
+      `; }).join('');
     }
 
     function downloadVendorReportCsv(vendorOverride) {
       const txns = getFilteredVendorOutflows(vendorOverride ? 'all' : undefined, vendorOverride || undefined);
       const dFrom = document.getElementById('reportDateFrom').value || 'Start';
       const dTo = document.getElementById('reportDateTo').value || 'End';
-      const headers = ['Date', 'Vendor Type', 'Hotel / Ferry Name', 'Booking ID', 'Guest Name', 'Payment Description', 'Mode', 'UTR / Ref', 'Amount Paid (INR)'];
+      const headers = ['Date', 'Vendor Type', 'Vendor Name', 'Booking ID', 'Guest Name', 'Payment Description', 'Mode', 'UTR / Ref', 'Price Charged (INR)', 'Vendor Cost (INR)', 'Amount Paid (INR)', 'Item Margin (INR)'];
       const lines = [headers.join(',')];
       let sum = 0;
       txns.forEach(t => {
         const b = state.bookings.find(x => x.id === t.bookingId);
         const guest = b ? b.clientName : '';
+        const vt = inferVendorType(t);
+        const mv = b?.vendors?.find(v => v.name === t.party || normalizeReportVendorName(v.name, v.type) === normalizeReportVendorName(t.party, vt));
+        const ch = mv ? (Number(mv.chargedAmount) || 0) : 0;
+        const vc = mv ? (Number(mv.totalCost) || 0) : t.amount;
         sum += t.amount;
         lines.push([
           t.date,
-          inferVendorType(t).toUpperCase(),
+          vt.toUpperCase(),
           `"${(t.party || '').replace(/"/g, '""')}"`,
           t.bookingId,
           `"${guest.replace(/"/g, '""')}"`,
           `"${(t.description || '').replace(/"/g, '""')}"`,
           t.mode,
           t.ref,
-          t.amount
+          ch,
+          vc,
+          t.amount,
+          ch - vc
         ].join(','));
       });
-      lines.push(['', '', 'TOTAL', '', '', `${dFrom} to ${dTo}`, '', '', sum].join(','));
+      lines.push(['', '', 'TOTAL', '', '', `${dFrom} to ${dTo}`, '', '', '', '', sum, ''].join(','));
       const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -1776,7 +1863,10 @@ function getLocalTodayStr() {
               <p class="text-[11px] text-slate-500">${p.notes || 'On-ground expense'} • Date: ${formatDateShort(p.date)} ${p.status === 'claimed' && p.dueBy ? `• <span class="font-semibold ${isOverdue ? 'text-rose-600' : 'text-amber-700'}">Refund Due By: ${formatDateShort(p.dueBy)}</span>` : ''}</p>
             </div>
             <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-              <span class="text-base font-bold text-slate-900 tabular-nums">${formatINR(p.amount)}</span>
+              <div class="text-right">
+                ${(Number(p.chargedAmount) || 0) > 0 ? `<div class="text-[11px] font-semibold text-brand-700">Charged: ${formatINR(p.chargedAmount)}</div>` : ''}
+                <span class="text-base font-bold text-slate-900 tabular-nums">${formatINR(p.amount)}</span>
+              </div>
               ${btn}
             </div>
           </div>
@@ -1853,6 +1943,7 @@ M/S Winking Brain LLP, Sri Vijaya Puram`;
 
       document.getElementById('verifyOrigQuoteChk').checked = false;
       document.getElementById('verifyHotelEmailChk').checked = false;
+      document.getElementById('quoteChargedAmount').value = v.chargedAmount ?? '';
       document.getElementById('quoteTotalCost').value = v.totalCost || '';
       document.getElementById('quoteAdvanceDueDate').value = v.advanceDueDate || addDays(b.createdAt || TODAY, 1);
       refInpEl.value = v.confRef || '';
@@ -2085,6 +2176,7 @@ ${url}`;
         const existing = b.vendors.find(v => v.cabSheetId === sheet.id);
         if (existing) {
           existing.location = isl;
+          existing.chargedAmount = Number(sheet.chargedAmount) || 0;
           existing.totalCost = sheet.totalCost;
           existing.balanceDueDate = sheet.dueBy || existing.balanceDueDate;
           existing.nightsOrRoute = `${sheet.duties.length} cab duties • ${sheet.driverInfo || 'Vendor Bill'}`;
@@ -2103,6 +2195,7 @@ ${url}`;
             location: isl,
             checkIn: sheet.duties[0]?.date || TODAY,
             nightsOrRoute: `${sheet.duties.length} cab duties • ${sheet.driverInfo || 'Vendor Bill'}`,
+            chargedAmount: Number(sheet.chargedAmount) || 0,
             totalCost: sheet.totalCost,
             paidAmount: sheet.status === 'cleared' ? sheet.totalCost : 0,
             status: sheet.status === 'cleared' ? 'settled' : 'balance_due',
@@ -2160,6 +2253,7 @@ ${url}`;
               ${c.dueBy && c.status === 'sent_for_payment' ? `<p class="text-xs font-semibold text-rose-600 mt-0.5">Clearance Due By: ${formatDateShort(c.dueBy)} (3-Day SLA)</p>` : ''}
             </div>
             <div class="text-right">
+              ${(Number(c.chargedAmount) || 0) > 0 ? `<div class="text-[11px] font-semibold text-brand-700">Charged: ${formatINR(c.chargedAmount)}</div>` : ''}
               <div class="text-[11px] text-slate-500">Vendor Bill</div>
               <div class="text-base font-bold text-slate-900">${formatINR(c.totalCost)}</div>
             </div>
@@ -2395,6 +2489,11 @@ ${url}`;
         document.getElementById('formOnTrip').reset();
         document.getElementById('onTripDate').value = TODAY;
         document.getElementById('onTripPayFields').classList.add('hidden');
+        document.getElementById('onTripPaidBy').value = 'company';
+        document.getElementById('onTripCompanyFields').classList.remove('hidden');
+        document.getElementById('onTripOpsFields').classList.add('hidden');
+        document.getElementById('onTripOpsName').value = currentUser?.name || '';
+        document.getElementById('onTripOpsName').required = false;
         const otMode = document.getElementById('onTripPayMode');
         const clientRecIn = b.receivedIn || 'Savings Account';
         if (clientRecIn !== 'Current Account') {
@@ -2412,6 +2511,7 @@ ${url}`;
         document.getElementById('editVendorLoc').value = v.location;
         document.getElementById('editVendorDate').value = v.checkIn;
         document.getElementById('editVendorSpec').value = v.nightsOrRoute;
+        document.getElementById('editVendorCharged').value = v.chargedAmount ?? 0;
         document.getElementById('editVendorCost').value = v.totalCost;
         document.getElementById('editVendorBalDate').value = v.type === 'ferry' ? v.advanceDueDate : addDays(v.checkIn, -3);
         document.getElementById('editVendorDate').onchange = ev => {
@@ -2492,7 +2592,7 @@ Greetings from TryTrabby! Your Andaman trip (${b.packageTitle}) starting ${forma
 
 • Total Package Cost: ${formatINR(b.sellingPrice)}
 • Paid So Far: ${formatINR(b.clientPaid)}
-• Balance Payable: ${formatINR(due)}
+• Balance Payable: ${formatINR(due)}${(b.installments || []).some(i => i.status !== 'paid') ? '\n\n*Upcoming Installments:*\n' + b.installments.filter(i => i.status !== 'paid').map(i => `• ${i.label}: ${formatINR(Math.max(0, (i.amount || 0) - (i.paidAmount || 0)))} (Due: ${formatDateShort(i.dueDate)})`).join('\n') : ''}
 
 Kindly clear the remaining balance so we can release final hotel vouchers and ferry PNRs on time. Let us know if you need a fresh Razorpay link!
 
@@ -2550,6 +2650,8 @@ TryTrabby Team`;
       const b = state.bookings.find(x => x.id === modalContext.bookingId);
       const v = b?.vendors.find(x => x.id === modalContext.vendorId);
       if (!v) return;
+      const qChEl = document.getElementById('quoteChargedAmount');
+      if (qChEl && qChEl.value !== '') v.chargedAmount = Number(qChEl.value) || 0;
       v.totalCost = Number(document.getElementById('quoteTotalCost').value);
       v.advanceDueDate = document.getElementById('quoteAdvanceDueDate').value;
       v.confRef = document.getElementById('quoteRefInput').value.trim();
@@ -2614,6 +2716,18 @@ TryTrabby Team`;
       const { gst, gross, isGst } = computeGstBreakdown(net, mode);
 
       b.clientPaid += gross;
+      if (Array.isArray(b.installments) && b.installments.length) {
+        let toApply = gross;
+        b.installments.forEach(inst => {
+          if (toApply <= 0 || inst.status === 'paid') return;
+          const owed = Math.max(0, (Number(inst.amount) || 0) - (Number(inst.paidAmount) || 0));
+          if (owed <= 0) { inst.status = 'paid'; return; }
+          const applied = Math.min(toApply, owed);
+          inst.paidAmount = (Number(inst.paidAmount) || 0) + applied;
+          toApply -= applied;
+          if (inst.paidAmount >= inst.amount) inst.status = 'paid';
+        });
+      }
       state.ledger.unshift({
         id: 'TXN-' + Math.floor(1000 + Math.random() * 9000),
         date: dt,
@@ -2628,13 +2742,14 @@ TryTrabby Team`;
       saveState();
       document.getElementById('modalClientReceipt').classList.add('hidden');
       renderAll();
-      showToast(`Recorded ${formatINR(amt)} from ${b.clientName}.`);
+      showToast(`Recorded ${formatINR(gross)} from ${b.clientName}.`);
     });
 
     // Sales Handover Form
     function extractSaleRowData(row) {
       const type = row.dataset.type;
       const checkIn = row.querySelector('.sv-date').value;
+      const charged = Number(row.querySelector('.sv-charged')?.value) || 0;
       const cost = Number(row.querySelector('.sv-cost').value) || 0;
       if (type === 'hotel') {
         const loc = row.querySelector('.sv-island').value;
@@ -2653,7 +2768,7 @@ TryTrabby Team`;
         let extTxt = '';
         if (extA > 0 || extC > 0) extTxt = ` | Ext Mattress: ${extA} Adult, ${extC} Child`;
         return {
-          type, name, loc, checkIn, cost,
+          type, name, loc, checkIn, charged, cost,
           spec: `${nights}N • ${rooms} Rm (${roomCat}) • ${meal}${extTxt}`
         };
       }
@@ -2666,6 +2781,7 @@ TryTrabby Team`;
           name: row.querySelector('.sv-ferry-op').value,
           loc: row.querySelector('.sv-ferry-route').value,
           checkIn,
+          charged,
           cost,
           spec: `${cls} • ${timing}`
         };
@@ -2677,6 +2793,7 @@ TryTrabby Team`;
         name: extraName,
         loc: row.querySelector('.sv-loc').value,
         checkIn,
+        charged,
         cost,
         spec: row.querySelector('.sv-spec').value
       };
@@ -2692,12 +2809,147 @@ TryTrabby Team`;
     });
     document.getElementById('saleCustomNights').addEventListener('input', updateTripDatesAndBounds);
     document.getElementById('saleReceivedIn').addEventListener('change', updateSaleGstDisplay);
-    document.getElementById('saleClientAdvance').addEventListener('input', updateSaleGstDisplay);
-    document.getElementById('saleSellingPrice').addEventListener('input', updateSaleGstDisplay);
-    document.getElementById('btnFill50Client').addEventListener('click', () => {
-      const selling = Number(document.getElementById('saleSellingPrice').value) || 0;
-      document.getElementById('saleClientAdvance').value = Math.round(selling * 0.5);
+    document.getElementById('saleClientAdvance').addEventListener('input', () => { updateSaleGstDisplay(); updateInstallmentSummary(); });
+    document.getElementById('saleSellingPrice').addEventListener('input', () => { updateSaleGstDisplay(); updateInstallmentSummary(); });
+    document.querySelectorAll('.sale-adv-pct').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const selling = Number(document.getElementById('saleSellingPrice').value) || 0;
+        const pct = Number(btn.dataset.advPct) || 0;
+        if (selling <= 0) { showToast('Enter Package Selling Price first.'); return; }
+        document.getElementById('saleClientAdvance').value = Math.round(selling * (pct / 100));
+        updateSaleGstDisplay();
+        updateInstallmentSummary();
+      });
+    });
+    document.getElementById('btnApplyChargedToSelling').addEventListener('click', () => {
+      const { totalCharged } = updateSaleCostingSummary();
+      if (totalCharged <= 0) { showToast('Enter Price Charged on items first.'); return; }
+      document.getElementById('saleSellingPrice').value = totalCharged;
       updateSaleGstDisplay();
+      updateInstallmentSummary();
+      showToast(`Selling Price set to ${formatINR(totalCharged)}`);
+    });
+
+    function updateInstallmentSummary() {
+      const selling = Number(document.getElementById('saleSellingPrice')?.value) || 0;
+      const collected = Number(document.getElementById('saleClientAdvance')?.value) || 0;
+      const rem = Math.max(0, selling - collected);
+      let scheduled = 0;
+      document.querySelectorAll('.sale-inst-row').forEach(r => {
+        scheduled += Number(r.querySelector('.si-amt')?.value) || 0;
+      });
+      const pill = document.getElementById('saleInstallmentSummaryPill');
+      if (!pill) return;
+      const rowsCount = document.querySelectorAll('.sale-inst-row').length;
+      if (rowsCount === 0) {
+        pill.textContent = rem > 0 ? `Balance ${formatINR(rem)} unscheduled` : 'Paid in full';
+        pill.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700';
+      } else if (scheduled === rem) {
+        pill.textContent = `${rowsCount} installment${rowsCount === 1 ? '' : 's'} • ${formatINR(scheduled)} matched`;
+        pill.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+      } else {
+        pill.textContent = `Scheduled ${formatINR(scheduled)} / Balance ${formatINR(rem)}`;
+        pill.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200';
+      }
+    }
+
+    function addSaleInstallmentRow(prefill = null) {
+      const box = document.getElementById('saleInstallmentRows');
+      if (!box) return;
+      const idx = box.querySelectorAll('.sale-inst-row').length + 2;
+      const selling = Number(document.getElementById('saleSellingPrice')?.value) || 0;
+      const startDt = document.getElementById('saleStartDate')?.value || TODAY;
+      const amtVal = prefill?.amount ?? 0;
+      const pctVal = prefill?.percent ?? (selling > 0 && amtVal > 0 ? Math.round((amtVal / selling) * 100) : '');
+      const row = document.createElement('div');
+      row.className = 'sale-inst-row grid grid-cols-2 sm:grid-cols-12 gap-2 items-end bg-white p-2.5 rounded-xl border border-slate-200';
+      row.innerHTML = `
+        <div class="col-span-2 sm:col-span-4">
+          <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Installment Label</label>
+          <input type="text" value="${(prefill?.label || `Installment ${idx}`).replace(/"/g, '&quot;')}" class="si-label w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">% of Total</label>
+          <input type="number" min="0" max="100" step="0.5" placeholder="%" value="${pctVal}" class="si-pct w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-[10px] font-semibold text-slate-700 mb-0.5">Amount (₹) *</label>
+          <input type="number" min="0" value="${amtVal}" class="si-amt w-full px-2.5 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg bg-white" required />
+        </div>
+        <div class="sm:col-span-3">
+          <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Due Date *</label>
+          <input type="date" value="${prefill?.dueDate || startDt}" class="si-date w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
+        </div>
+        <div class="col-span-2 sm:col-span-1 flex justify-end">
+          <button type="button" class="si-remove p-1.5 text-slate-400 hover:text-rose-600 rounded-lg" title="Remove installment">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+      `;
+      row.dataset.instStatus = prefill?.status || 'pending';
+      row.dataset.instPaid = String(prefill?.paidAmount || 0);
+      const pctInp = row.querySelector('.si-pct');
+      const amtInp = row.querySelector('.si-amt');
+      pctInp.addEventListener('input', () => {
+        const s = Number(document.getElementById('saleSellingPrice')?.value) || 0;
+        const pVal = Number(pctInp.value) || 0;
+        if (s > 0) amtInp.value = Math.round(s * (pVal / 100));
+        updateInstallmentSummary();
+      });
+      amtInp.addEventListener('input', () => {
+        const s = Number(document.getElementById('saleSellingPrice')?.value) || 0;
+        const aVal = Number(amtInp.value) || 0;
+        if (s > 0) pctInp.value = Math.round((aVal / s) * 1000) / 10;
+        updateInstallmentSummary();
+      });
+      row.querySelector('.si-remove').addEventListener('click', () => {
+        row.remove();
+        updateInstallmentSummary();
+      });
+      box.appendChild(row);
+      updateInstallmentSummary();
+      lucide.createIcons();
+    }
+
+    function loadSaleInstallments(list) {
+      const box = document.getElementById('saleInstallmentRows');
+      if (!box) return;
+      box.innerHTML = '';
+      (list || []).forEach(inst => addSaleInstallmentRow(inst));
+      updateInstallmentSummary();
+    }
+
+    function extractSaleInstallments() {
+      const rows = Array.from(document.querySelectorAll('.sale-inst-row'));
+      return rows.map((r, idx) => ({
+        id: 'INST-' + Date.now() + '-' + idx,
+        label: r.querySelector('.si-label').value.trim() || `Installment ${idx + 2}`,
+        percent: Number(r.querySelector('.si-pct').value) || 0,
+        amount: Number(r.querySelector('.si-amt').value) || 0,
+        dueDate: r.querySelector('.si-date').value || TODAY,
+        status: r.dataset.instStatus || 'pending',
+        paidAmount: Number(r.dataset.instPaid) || 0
+      }));
+    }
+
+    document.getElementById('btnAddInstallmentRow').addEventListener('click', () => addSaleInstallmentRow());
+    document.getElementById('btnInstSplitRemaining').addEventListener('click', () => {
+      const selling = Number(document.getElementById('saleSellingPrice').value) || 0;
+      const collected = Number(document.getElementById('saleClientAdvance').value) || 0;
+      const startDt = document.getElementById('saleStartDate').value || TODAY;
+      const rem = Math.max(0, selling - collected);
+      if (rem <= 0) { showToast('No remaining balance to schedule.'); return; }
+      const preArrivalDt = addDays(startDt, -7) > TODAY ? addDays(startDt, -7) : startDt;
+      const box = document.getElementById('saleInstallmentRows');
+      box.innerHTML = '';
+      if (collected > 0 && collected < selling * 0.45 && startDt > addDays(TODAY, 10)) {
+        const midAmt = Math.round(rem * 0.5);
+        const finalAmt = rem - midAmt;
+        addSaleInstallmentRow({ label: '2nd Installment (Pre-Arrival)', amount: midAmt, dueDate: preArrivalDt });
+        addSaleInstallmentRow({ label: 'Final Balance (On Arrival)', amount: finalAmt, dueDate: startDt });
+      } else {
+        addSaleInstallmentRow({ label: 'Balance on Arrival', amount: rem, dueDate: startDt });
+      }
     });
     document.getElementById('saleQuickSearch').addEventListener('input', e => {
       const q = e.target.value.trim().toLowerCase();
@@ -2757,7 +3009,7 @@ TryTrabby Team`;
       ];
       rowEls.forEach((row, idx) => {
         const d = extractSaleRowData(row);
-        lines.push(`${idx + 1}. [${d.type.toUpperCase()}] ${d.name} (${d.loc}) — ${formatDateShort(d.checkIn)} | ${d.spec} | Est: ${formatINR(d.cost)}`);
+        lines.push(`${idx + 1}. [${d.type.toUpperCase()}] ${d.name} (${d.loc}) — ${formatDateShort(d.checkIn)} | ${d.spec}${d.charged > 0 ? ` | Charged: ${formatINR(d.charged)}` : ``} | Vendor Cost: ${formatINR(d.cost)}`);
       });
       const text = lines.join('\n');
       const ta = document.getElementById('digestTextarea');
@@ -2837,11 +3089,14 @@ TryTrabby Team`;
         return {
           id: prev ? prev.id : ('V-' + Date.now() + '-' + idx),
           type: d.type,
+          isOnTrip: Boolean(prev?.isOnTrip),
+          paidBy: prev?.paidBy || '',
           name: d.name,
           email: prev?.email || (d.type === 'hotel' ? 'reservations@hotel.com' : d.type === 'ferry' ? 'bookings@ferry.com' : 'ops@trytrabby.com'),
           location: d.loc,
           checkIn: d.checkIn,
           nightsOrRoute: `${d.spec} • ${paxLabel}`,
+          chargedAmount: d.charged,
           totalCost: d.cost,
           paidAmount: paid,
           status: st,
@@ -2872,6 +3127,7 @@ TryTrabby Team`;
         childrenUnder5: Number(chU5),
         extraAdult: Number(extA),
         extraChild: Number(extC),
+        installments: extractSaleInstallments(),
         createdAt: TODAY,
         vendors
       };
@@ -2912,9 +3168,19 @@ TryTrabby Team`;
       switchTab('pipeline');
     });
 
-    document.getElementById('onTripPaidNow').addEventListener('change', e => {
-      document.getElementById('onTripPayFields').classList.toggle('hidden', !e.target.checked);
-    });
+    function syncOnTripPaidByUI() {
+      const paidNow = document.getElementById('onTripPaidNow').checked;
+      const paidBy = document.getElementById('onTripPaidBy').value;
+      const isOps = paidNow && paidBy === 'ops';
+      document.getElementById('onTripPayFields').classList.toggle('hidden', !paidNow);
+      document.getElementById('onTripCompanyFields').classList.toggle('hidden', isOps);
+      document.getElementById('onTripOpsFields').classList.toggle('hidden', !isOps);
+      const opsInp = document.getElementById('onTripOpsName');
+      opsInp.required = isOps;
+      if (isOps && !opsInp.value.trim()) opsInp.value = currentUser?.name || '';
+    }
+    document.getElementById('onTripPaidNow').addEventListener('change', syncOnTripPaidByUI);
+    document.getElementById('onTripPaidBy').addEventListener('change', syncOnTripPaidByUI);
 
     document.getElementById('formOnTrip').addEventListener('submit', e => {
       e.preventDefault();
@@ -2923,20 +3189,29 @@ TryTrabby Team`;
       const cat = document.getElementById('onTripCategory').value;
       const dt = document.getElementById('onTripDate').value;
       const vendor = document.getElementById('onTripVendor').value.trim();
+      const charged = Number(document.getElementById('onTripCharged').value) || 0;
       const cost = Number(document.getElementById('onTripCost').value) || 0;
       const notes = document.getElementById('onTripNotes').value.trim();
       const paidNow = document.getElementById('onTripPaidNow').checked;
+      const paidBy = document.getElementById('onTripPaidBy').value;
+      const isOpsPaid = paidNow && paidBy === 'ops';
       const mode = document.getElementById('onTripPayMode').value;
-      const ref = document.getElementById('onTripPayRef').value.trim() || 'ONTRIP';
+      const ref = isOpsPaid
+        ? (document.getElementById('onTripOpsBillRef').value.trim() || 'OPS-PETTY')
+        : (document.getElementById('onTripPayRef').value.trim() || 'ONTRIP');
+      const opsName = document.getElementById('onTripOpsName').value.trim() || currentUser?.name || 'Ops Team';
 
       const newV = {
         id: 'V-OT-' + Date.now(),
         type: 'extra',
+        isOnTrip: true,
+        paidBy: paidNow ? paidBy : 'unpaid',
         name: `${vendor} (${cat.split('(')[0].trim()})`,
         email: 'ops@trytrabby.com',
         location: 'On-Trip Add-On',
         checkIn: dt,
         nightsOrRoute: notes,
+        chargedAmount: charged,
         totalCost: cost,
         paidAmount: paidNow ? cost : 0,
         status: paidNow ? 'settled' : 'advance_due',
@@ -2945,8 +3220,11 @@ TryTrabby Team`;
         confRef: paidNow ? ref : ''
       };
       b.vendors.push(newV);
+      if (charged > 0) {
+        b.sellingPrice = (Number(b.sellingPrice) || 0) + charged;
+      }
 
-      if (paidNow) {
+      if (paidNow && !isOpsPaid) {
         state.ledger.unshift({
           id: 'TXN-' + Math.floor(1000 + Math.random() * 9000),
           date: dt,
@@ -2959,11 +3237,31 @@ TryTrabby Team`;
           ref,
           amount: cost
         });
+      } else if (isOpsPaid && cost > 0) {
+        if (!state.pettyExpenses) state.pettyExpenses = [];
+        state.pettyExpenses.unshift({
+          id: 'PET-' + Math.floor(100 + Math.random() * 900),
+          bookingId: b.id,
+          clientName: b.clientName,
+          opsName,
+          category: cat.split('(')[0].trim(),
+          notes: `${vendor} — ${notes}${ref ? ' (' + ref + ')' : ''}`,
+          date: dt,
+          submittedAt: TODAY,
+          dueBy: addDays(TODAY, 2),
+          chargedAmount: charged,
+          amount: cost,
+          status: 'claimed',
+          refundRef: '',
+          linkedVendorId: newV.id
+        });
       }
       saveState();
       document.getElementById('modalOnTrip').classList.add('hidden');
       renderAll();
-      showToast(paidNow ? `On-Trip Add-On (${formatINR(cost)}) logged & posted to Ledger!` : `On-Trip Add-On queued for payout!`);
+      showToast(isOpsPaid
+        ? `On-Trip Add-On saved & added to Petty Accounting for ${opsName} (${formatINR(cost)})!`
+        : `On-Trip Add-On saved! Charged ${formatINR(charged)} • Vendor Cost ${formatINR(cost)}`);
     });
 
     document.getElementById('formEditVendor').addEventListener('submit', e => {
@@ -2975,7 +3273,20 @@ TryTrabby Team`;
       v.location = document.getElementById('editVendorLoc').value.trim();
       v.checkIn = document.getElementById('editVendorDate').value;
       v.nightsOrRoute = document.getElementById('editVendorSpec').value.trim();
+      const newCharged = Number(document.getElementById('editVendorCharged').value) || 0;
+      const chargedDelta = newCharged - (Number(v.chargedAmount) || 0);
+      v.chargedAmount = newCharged;
       v.totalCost = Number(document.getElementById('editVendorCost').value) || 0;
+      if ((v.isOnTrip || v.cabSheetId) && chargedDelta !== 0) {
+        b.sellingPrice = Math.max(0, (Number(b.sellingPrice) || 0) + chargedDelta);
+      }
+      if (v.cabSheetId) {
+        const sheet = (state.cabSheets || []).find(c => c.id === v.cabSheetId);
+        if (sheet) {
+          sheet.chargedAmount = newCharged;
+          sheet.totalCost = v.totalCost;
+        }
+      }
       v.balanceDueDate = v.type === 'ferry' ? v.advanceDueDate : addDays(v.checkIn, -3);
       if (v.paidAmount >= v.totalCost && v.totalCost > 0) v.status = 'settled';
       saveState();
@@ -3017,6 +3328,7 @@ TryTrabby Team`;
       }));
       if (!duties.length) { showToast('Add at least one cab duty.'); return; }
 
+      const cabCharged = Number(document.getElementById('cabClientCharged')?.value) || 0;
       const sheet = {
         id: 'CAB-' + TODAY.slice(2, 4) + TODAY.slice(5, 7) + '-' + String(state.cabSheets.length + 1).padStart(2, '0'),
         bookingId: b.id,
@@ -3029,8 +3341,13 @@ TryTrabby Team`;
         dueBy: '',
         driverInfo: '',
         duties,
+        chargedAmount: cabCharged,
+        sellingApplied: cabCharged > 0,
         totalCost: 0
       };
+      if (cabCharged > 0) {
+        b.sellingPrice = (Number(b.sellingPrice) || 0) + cabCharged;
+      }
       state.cabSheets.unshift(sheet);
       saveState();
       e.target.reset();
@@ -3093,6 +3410,7 @@ TryTrabby Team`;
             location: 'Island Cab Transfers',
             checkIn: sheet.duties[0]?.date || TODAY,
             nightsOrRoute: `${sheet.duties.length} cab duties • ${sheet.driverInfo || 'Vendor Bill'}`,
+            chargedAmount: Number(sheet.chargedAmount) || 0,
             totalCost: sheet.totalCost,
             paidAmount: 0,
             status: 'balance_due',
@@ -3385,6 +3703,7 @@ TryTrabby Team`;
       const category = catSel === '__custom__' ? (document.getElementById('pettyCategoryCustom').value.trim() || 'Other Petty Expense') : catSel;
       const dt = document.getElementById('pettyDate').value || TODAY;
       const submitNow = document.getElementById('pettySubmitNow').checked;
+      const charged = Number(document.getElementById('pettyCharged')?.value) || 0;
 
       const entry = {
         id: 'PET-' + Math.floor(100 + Math.random() * 900),
@@ -3396,10 +3715,14 @@ TryTrabby Team`;
         date: dt,
         submittedAt: submitNow ? TODAY : '',
         dueBy: submitNow ? addDays(TODAY, 2) : '',
+        chargedAmount: charged,
         amount: Number(document.getElementById('pettyAmount').value) || 0,
         status: submitNow ? 'claimed' : 'pending_bill',
         refundRef: ''
       };
+      if (charged > 0) {
+        b.sellingPrice = (Number(b.sellingPrice) || 0) + charged;
+      }
       if (!state.pettyExpenses) state.pettyExpenses = [];
       state.pettyExpenses.unshift(entry);
       saveState();
