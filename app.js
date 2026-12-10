@@ -427,28 +427,37 @@ function getLocalTodayStr() {
       window._toastTimer = setTimeout(() => box.classList.add('hidden'), 3200);
     }
 
+    function effectiveAdvanceDueDate(v) {
+      if (!v.advanceDueDate) return TODAY;
+      if (v.status === 'advance_due' && !v.approvedAt && v.advanceDueDate === addDays(TODAY, 1)) {
+        return TODAY;
+      }
+      return v.advanceDueDate;
+    }
+
     function getVendorNextDue(v) {
       if (v.status === 'settled') return null;
       const rem = Math.max(0, v.totalCost - v.paidAmount);
+      const advDate = effectiveAdvanceDueDate(v);
       if (v.status === 'pending_verification') {
         return {
-          date: v.advanceDueDate,
+          date: advDate,
           amount: v.type === 'hotel' ? Math.round(v.totalCost * 0.5) : rem,
           label: 'Awaiting Ops Verification'
         };
       }
       if (v.type === 'ferry') {
-        return { date: v.advanceDueDate, amount: rem, label: 'One-Time Ferry Payment (100%)' };
+        return { date: advDate, amount: rem, label: 'One-Time Ferry Payment (100%)' };
       }
       if (v.type === 'cab') {
         return { date: v.balanceDueDate, amount: rem, label: 'Cab Vendor Bill (3-Day SLA)' };
       }
       if (v.type === 'extra') {
-        return { date: v.balanceDueDate || v.advanceDueDate, amount: rem, label: 'Extra Service / Add-On' };
+        return { date: v.balanceDueDate || advDate, amount: rem, label: 'Extra Service / Add-On' };
       }
       if (v.status === 'advance_due') {
         const adv = Math.max(0, Math.round(v.totalCost * 0.5) - v.paidAmount);
-        return { date: v.advanceDueDate, amount: adv, label: '50% Hotel Advance (24h)' };
+        return { date: advDate, amount: adv, label: '50% Hotel Advance (24h)' };
       }
       if (v.status === 'balance_due') {
         return { date: v.balanceDueDate, amount: rem, label: '50% Balance (3D Pre-Check-in)' };
@@ -469,9 +478,14 @@ function getLocalTodayStr() {
     }
 
     function statusBadgeHTML(status, vtype = 'hotel') {
+      const advLabel = vtype === 'ferry'
+        ? 'Approved • Payment Due (100%)'
+        : vtype === 'extra'
+          ? 'Approved • Payment Due'
+          : 'Approved • Advance Due';
       const map = {
         pending_verification: '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">Pending Ops Verification</span>',
-        advance_due: '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">Approved • Advance Due</span>',
+        advance_due: `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">${advLabel}</span>`,
         balance_due: `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-orange-50 text-orange-800 border border-orange-200">${vtype === 'cab' ? 'Cab Bill • 3-Day SLA' : 'Balance Due Pre-Check-in'}</span>`,
         settled: '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Fully Settled</span>'
       };
@@ -837,7 +851,7 @@ function getLocalTodayStr() {
                 } else if (v.status === 'advance_due') {
                   btn = pUser.canPay
                     ? `<button data-action="pay-vendor" data-stage="advance" data-booking="${booking.id}" data-vendor="${v.id}" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold whitespace-nowrap">Pay ${v.type === 'ferry' ? 'Ferry (100%)' : '50% Adv'}</button>`
-                    : '<span class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 text-xs font-semibold whitespace-nowrap">Advance Due</span>';
+                    : `<span class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 text-xs font-semibold whitespace-nowrap">${v.type === 'ferry' ? 'Payment Due (100%)' : v.type === 'extra' ? 'Payment Due' : 'Advance Due'}</span>`;
                 } else if (v.status === 'balance_due') {
                   btn = pUser.canPay
                     ? `<button data-action="pay-vendor" data-stage="balance" data-booking="${booking.id}" data-vendor="${v.id}" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold whitespace-nowrap">${v.type === 'cab' ? 'Clear Cab Bill' : 'Pay Balance'}</button>`
@@ -1945,7 +1959,7 @@ M/S Winking Brain LLP, Sri Vijaya Puram`;
       document.getElementById('verifyHotelEmailChk').checked = false;
       document.getElementById('quoteChargedAmount').value = v.chargedAmount ?? '';
       document.getElementById('quoteTotalCost').value = v.totalCost || '';
-      document.getElementById('quoteAdvanceDueDate').value = v.advanceDueDate || addDays(b.createdAt || TODAY, 1);
+      document.getElementById('quoteAdvanceDueDate').value = (v.status === 'pending_verification') ? TODAY : (v.advanceDueDate || TODAY);
       refInpEl.value = v.confRef || '';
       document.getElementById('verifyOpsName').value = v.verifiedBy || currentUser?.name || '';
       document.getElementById('modalQuote').classList.remove('hidden');
@@ -2653,9 +2667,11 @@ TryTrabby Team`;
       const qChEl = document.getElementById('quoteChargedAmount');
       if (qChEl && qChEl.value !== '') v.chargedAmount = Number(qChEl.value) || 0;
       v.totalCost = Number(document.getElementById('quoteTotalCost').value);
-      v.advanceDueDate = document.getElementById('quoteAdvanceDueDate').value;
+      v.advanceDueDate = document.getElementById('quoteAdvanceDueDate').value || TODAY;
+      if (v.type === 'ferry') v.balanceDueDate = v.advanceDueDate;
       v.confRef = document.getElementById('quoteRefInput').value.trim();
       v.verifiedBy = document.getElementById('verifyOpsName').value.trim() || 'Ops Team';
+      v.approvedAt = TODAY;
       v.status = 'advance_due';
       saveState();
       document.getElementById('modalQuote').classList.add('hidden');
@@ -3100,8 +3116,8 @@ TryTrabby Team`;
           totalCost: d.cost,
           paidAmount: paid,
           status: st,
-          advanceDueDate: prev?.advanceDueDate || addDays(TODAY, 1),
-          balanceDueDate: d.type === 'ferry' ? (prev?.advanceDueDate || addDays(TODAY, 1)) : addDays(d.checkIn, -3),
+          advanceDueDate: prev?.advanceDueDate || TODAY,
+          balanceDueDate: d.type === 'ferry' ? (prev?.advanceDueDate || TODAY) : addDays(d.checkIn, -3),
           confRef: prev?.confRef || '',
           verifiedBy: prev?.verifiedBy || ''
         };
