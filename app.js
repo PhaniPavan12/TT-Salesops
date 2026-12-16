@@ -59,7 +59,7 @@ function getLocalTodayStr() {
         pin: '4545',
         role: 'ops',
         roleLabel: 'Ops',
-        allowedTabs: ['radar', 'pipeline', 'cabs', 'accounting'],
+        allowedTabs: ['radar', 'pipeline', 'sales', 'cabs', 'accounting'],
         canVerify: true,
         canPay: true,
         canEditOps: true,
@@ -784,8 +784,10 @@ function getLocalTodayStr() {
           const matchQ = !q || hay.includes(q);
           return matchStatus && matchType && matchIsland && matchQ;
         });
-        return { booking: b, vendors: matchingVendors };
-      }).filter(x => x.vendors.length > 0);
+        const hayBooking = `${b.id} ${b.clientName} ${b.packageTitle || ''} ${b.salesExec || ''}`.toLowerCase();
+        const showEmptyLegacy = Boolean(b.isLegacy) && b.vendors.length === 0 && statusFilter === 'all' && typeFilter === 'all' && islandFilter === 'all' && (!q || hayBooking.includes(q));
+        return { booking: b, vendors: matchingVendors, showEmptyLegacy };
+      }).filter(x => x.vendors.length > 0 || x.showEmptyLegacy);
 
       if (!cards.length) {
         container.innerHTML = `<div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">No bookings match your current search or filters.</div>`;
@@ -812,6 +814,7 @@ function getLocalTodayStr() {
                 <div class="min-w-0">
                   <div class="flex flex-wrap items-center gap-2">
                     <span class="px-2 py-0.5 rounded-md bg-brand-900 text-white text-[11px] font-bold">${booking.id}</span>
+                    ${(booking.isLegacy || booking.salesExec === 'Pre-App') ? '<span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-semibold">Pre-App / Legacy</span>' : ''}
                     <h3 class="text-sm sm:text-base font-bold text-slate-900">${booking.clientName}</h3>
                     <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-semibold">Sales: ${booking.salesExec || 'Anish'}</span>
                   </div>
@@ -839,7 +842,7 @@ function getLocalTodayStr() {
 
               <div class="flex flex-wrap items-center gap-2">
                 ${clientDue > 0 ? `<button data-action="wa-remind" data-booking="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-semibold whitespace-nowrap transition">Remind (${formatINR(clientDue)})</button>` : '<span class="px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-200">Client Paid</span>'}
-                ${(currentUser?.role === 'super_admin' || (currentUser?.role === 'sales' && booking.salesExec === currentUser.name)) ? `<button data-action="edit-in-sales" data-booking="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold whitespace-nowrap transition"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i> Edit Trip</button>` : ''}
+                ${(currentUser?.role === 'super_admin' || currentUser?.role === 'ops' || (currentUser?.role === 'sales' && booking.salesExec === currentUser.name)) ? `<button data-action="edit-in-sales" data-booking="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold whitespace-nowrap transition"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i> Edit Trip</button>` : ''}
                 ${currentUser?.canEditOps ? `<button data-action="add-ontrip" data-booking="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white hover:bg-amber-50 text-amber-800 border border-amber-300 text-xs font-semibold whitespace-nowrap transition"><i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> On-Trip Add-On</button>` : ''}
                 <button data-action="group-wa" data-booking="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold whitespace-nowrap transition">
                   <i data-lucide="message-square-share" class="w-3.5 h-3.5"></i> Group WA
@@ -847,6 +850,7 @@ function getLocalTodayStr() {
               </div>
             </div>
             <div class="divide-y divide-slate-100">
+              ${vendors.length === 0 ? `<div class="p-4 sm:px-5 text-xs text-slate-500">Cab duty sheet created — awaiting cab vendor bill or Sales handover details via <b>Edit Trip</b>.</div>` : ''}
               ${vendors.map(v => {
                 const rem = Math.max(0, v.totalCost - v.paidAmount);
                 const pUser = currentUser || TEAM_DIRECTORY['Anish'];
@@ -3338,11 +3342,23 @@ TryTrabby Team`;
     document.getElementById('cabStatusFilter').addEventListener('change', () => { renderCabs(); lucide.createIcons(); });
     document.getElementById('cabIslandFilter').addEventListener('change', () => { renderCabs(); lucide.createIcons(); });
 
+    function syncCabLegacyUI() {
+      const isLegacy = Boolean(document.getElementById('cabLegacyGuestChk')?.checked);
+      const wrap = document.getElementById('cabExistingBookingWrap');
+      const fields = document.getElementById('cabLegacyFields');
+      const searchInp = document.getElementById('cabBookingSearch');
+      const hidInp = document.getElementById('cabBookingSelect');
+      const legName = document.getElementById('cabLegacyName');
+      if (wrap) wrap.classList.toggle('hidden', isLegacy);
+      if (fields) fields.classList.toggle('hidden', !isLegacy);
+      if (searchInp) searchInp.required = !isLegacy;
+      if (hidInp) hidInp.required = !isLegacy;
+      if (legName) legName.required = isLegacy;
+    }
+    document.getElementById('cabLegacyGuestChk')?.addEventListener('change', syncCabLegacyUI);
+
     document.getElementById('formCabSheet').addEventListener('submit', e => {
       e.preventDefault();
-      const bId = document.getElementById('cabBookingSelect').value;
-      const b = state.bookings.find(x => x.id === bId);
-      if (!b) return;
       const duties = Array.from(document.querySelectorAll('.cab-duty-row')).map(r => ({
         date: r.querySelector('.cd-date').value,
         route: r.querySelector('.cd-route').value.trim(),
@@ -3352,6 +3368,47 @@ TryTrabby Team`;
       if (!duties.length) { showToast('Add at least one cab duty.'); return; }
 
       const cabCharged = Number(document.getElementById('cabClientCharged')?.value) || 0;
+      const isLegacy = Boolean(document.getElementById('cabLegacyGuestChk')?.checked);
+      let b = null;
+
+      if (isLegacy) {
+        const guestName = document.getElementById('cabLegacyName').value.trim();
+        if (!guestName) { showToast('Enter the guest name for Pre-App booking.'); return; }
+        const guestPhone = document.getElementById('cabLegacyPhone').value.trim();
+        const rawRef = document.getElementById('cabLegacyTripId').value.trim();
+        const slug = guestName.replace(/[^A-Za-z0-9]/g, '').slice(0, 8) || 'Guest';
+        const legacyExec = document.getElementById('cabLegacySalesExec')?.value || 'Anish';
+        const legacyId = rawRef || `TT-PRE-${TODAY.slice(8, 10)}${TODAY.slice(5, 7)}-${slug}`;
+        b = state.bookings.find(x => x.id === legacyId);
+        if (!b) {
+          b = {
+            id: legacyId,
+            salesExec: legacyExec,
+            clientName: guestName,
+            clientPhone: guestPhone || 'N/A',
+            packageTitle: 'Pre-App / Legacy Package',
+            pax: 'Legacy Pkg',
+            startDate: duties[0]?.date || TODAY,
+            createdAt: TODAY,
+            sellingPrice: cabCharged,
+            clientPaid: 0,
+            installments: [],
+            isLegacy: true,
+            vendors: []
+          };
+          state.bookings.unshift(b);
+        } else if (cabCharged > 0) {
+          b.sellingPrice = (Number(b.sellingPrice) || 0) + cabCharged;
+        }
+      } else {
+        const bId = document.getElementById('cabBookingSelect').value;
+        b = state.bookings.find(x => x.id === bId);
+        if (!b) { showToast('Select a guest booking or tick Pre-App / Legacy Guest.'); return; }
+        if (cabCharged > 0) {
+          b.sellingPrice = (Number(b.sellingPrice) || 0) + cabCharged;
+        }
+      }
+
       const sheet = {
         id: 'CAB-' + TODAY.slice(2, 4) + TODAY.slice(5, 7) + '-' + String(state.cabSheets.length + 1).padStart(2, '0'),
         bookingId: b.id,
@@ -3368,12 +3425,10 @@ TryTrabby Team`;
         sellingApplied: cabCharged > 0,
         totalCost: 0
       };
-      if (cabCharged > 0) {
-        b.sellingPrice = (Number(b.sellingPrice) || 0) + cabCharged;
-      }
       state.cabSheets.unshift(sheet);
       saveState();
       e.target.reset();
+      syncCabLegacyUI();
       document.getElementById('cabDutyRows').innerHTML = '';
       populateCabVendors();
       addCabDutyRow(TODAY, 'Airport Pickup → Hotel', 'Cab 4 / Cab 7 Seater');
