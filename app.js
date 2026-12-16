@@ -2252,18 +2252,128 @@ M/S Winking Brain LLP, Sri Vijaya Puram`;
       return s;
     }
 
-    (function populateCabTimeDatalist() {
-      const dl = document.getElementById('cabTimeOptions');
-      if (!dl || dl.children.length) return;
-      const opts = [];
-      for (let h = 5; h <= 23; h++) {
-        for (const m of [0, 30]) {
-          const ap = h >= 12 ? 'PM' : 'AM';
-          const h12 = h % 12 === 0 ? 12 : h % 12;
-          opts.push(`<option value="${String(h12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${ap}">`);
-        }
+    (function initCabTimePickerPopover() {
+      if (typeof document === 'undefined' || !document.body || document.getElementById('cabTimePickerPopover')) return;
+      const pop = document.createElement('div');
+      pop.id = 'cabTimePickerPopover';
+      pop.className = 'hidden fixed z-[120] w-[228px] bg-white rounded-xl border border-slate-200 shadow-xl p-2.5 select-none';
+      const hours = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
+      const mins = ['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55'];
+      pop.innerHTML = `
+        <div class="flex items-center justify-between pb-1.5 mb-2 border-b border-slate-100">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Pickup Time (12h)</span>
+          <button type="button" data-tp-action="clear" class="text-[11px] font-semibold text-rose-600 hover:text-rose-700">Clear</button>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5 text-center">
+          <div>
+            <div class="text-[10px] font-semibold text-slate-400 mb-1">Hr</div>
+            <div class="tp-hrs max-h-40 overflow-y-auto space-y-0.5 pr-0.5">
+              ${hours.map(h => `<button type="button" data-tp-hr="${h}" class="w-full py-1 rounded-md text-xs font-semibold text-slate-700 hover:bg-slate-100">${h}</button>`).join('')}
+            </div>
+          </div>
+          <div>
+            <div class="text-[10px] font-semibold text-slate-400 mb-1">Min</div>
+            <div class="tp-mins max-h-40 overflow-y-auto space-y-0.5 pr-0.5">
+              ${mins.map(m => `<button type="button" data-tp-min="${m}" class="w-full py-1 rounded-md text-xs font-semibold text-slate-700 hover:bg-slate-100">${m}</button>`).join('')}
+            </div>
+          </div>
+          <div>
+            <div class="text-[10px] font-semibold text-slate-400 mb-1">AM/PM</div>
+            <div class="space-y-1">
+              <button type="button" data-tp-ap="AM" class="w-full py-1.5 rounded-md text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200">AM</button>
+              <button type="button" data-tp-ap="PM" class="w-full py-1.5 rounded-md text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200">PM</button>
+            </div>
+            <button type="button" data-tp-action="done" class="mt-3 w-full py-1.5 rounded-md text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800">Done</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(pop);
+
+      let activeInput = null;
+      let selHr = '09', selMin = '30', selAp = 'AM';
+
+      function syncHighlight() {
+        pop.querySelectorAll('[data-tp-hr]').forEach(b => {
+          const on = b.dataset.tpHr === selHr;
+          b.className = `w-full py-1 rounded-md text-xs font-semibold ${on ? 'bg-brand-600 text-white' : 'text-slate-700 hover:bg-slate-100'}`;
+        });
+        pop.querySelectorAll('[data-tp-min]').forEach(b => {
+          const on = b.dataset.tpMin === selMin;
+          b.className = `w-full py-1 rounded-md text-xs font-semibold ${on ? 'bg-brand-600 text-white' : 'text-slate-700 hover:bg-slate-100'}`;
+        });
+        pop.querySelectorAll('[data-tp-ap]').forEach(b => {
+          const on = b.dataset.tpAp === selAp;
+          b.className = `w-full py-1.5 rounded-md text-xs font-bold ${on ? 'bg-brand-600 text-white' : 'text-slate-700 bg-slate-100 hover:bg-slate-200'}`;
+        });
       }
-      dl.innerHTML = opts.join('');
+
+      function applyToInput() {
+        if (!activeInput) return;
+        activeInput.value = `${selHr}:${selMin} ${selAp}`;
+      }
+
+      function openFor(inp) {
+        activeInput = inp;
+        const parsed = formatTime12h(inp.value).match(/^(\d{2}):(\d{2})\s+(AM|PM)$/);
+        if (parsed) {
+          selHr = parsed[1]; selMin = parsed[2]; selAp = parsed[3];
+        } else {
+          selHr = '09'; selMin = '30'; selAp = 'AM';
+        }
+        syncHighlight();
+        pop.classList.remove('hidden');
+        const rect = inp.getBoundingClientRect();
+        const popH = 225;
+        const popW = 228;
+        let top = rect.bottom + 6;
+        if (top + popH > window.innerHeight - 8 && rect.top - popH - 6 > 8) {
+          top = rect.top - popH - 6;
+        }
+        let left = rect.left;
+        if (left + popW > window.innerWidth - 8) left = Math.max(8, window.innerWidth - popW - 8);
+        pop.style.top = `${Math.round(top)}px`;
+        pop.style.left = `${Math.round(left)}px`;
+      }
+
+      pop.addEventListener('click', (e) => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        if (btn.dataset.tpHr) { selHr = btn.dataset.tpHr; syncHighlight(); applyToInput(); }
+        else if (btn.dataset.tpMin) { selMin = btn.dataset.tpMin; syncHighlight(); applyToInput(); }
+        else if (btn.dataset.tpAp) { selAp = btn.dataset.tpAp; syncHighlight(); applyToInput(); }
+        else if (btn.dataset.tpAction === 'clear') {
+          if (activeInput) activeInput.value = '';
+          pop.classList.add('hidden');
+          activeInput = null;
+        } else if (btn.dataset.tpAction === 'done') {
+          applyToInput();
+          pop.classList.add('hidden');
+          activeInput = null;
+        }
+      });
+
+      document.addEventListener('focusin', (e) => {
+        const inp = e.target;
+        if (inp && inp.matches && inp.matches('.cd-time, .cp-time, .vp-time')) {
+          openFor(inp);
+        }
+      });
+      document.addEventListener('click', (e) => {
+        if (pop.classList.contains('hidden')) return;
+        if (pop.contains(e.target)) return;
+        if (e.target && e.target.matches && e.target.matches('.cd-time, .cp-time, .vp-time')) {
+          openFor(e.target);
+          return;
+        }
+        pop.classList.add('hidden');
+        activeInput = null;
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !pop.classList.contains('hidden')) {
+          pop.classList.add('hidden');
+          activeInput = null;
+        }
+      });
     })();
 
     let _cabDutyDragInit = false;
@@ -2335,7 +2445,7 @@ M/S Winking Brain LLP, Sri Vijaya Puram`;
         <div class="flex-1 min-w-0 space-y-1.5">
           <div class="grid grid-cols-12 gap-1.5">
             <input type="date" class="cd-date col-span-5 w-full min-w-0 px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" value="${dateVal}" required />
-            <input type="text" list="cabTimeOptions" class="cd-time col-span-3 w-full min-w-0 px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" value="${escapeAttr(formatTime12h(timeVal))}" placeholder="09:30 AM" title="Pickup time (12-hr AM/PM)" />
+            <input type="text" class="cd-time col-span-3 w-full min-w-0 px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" value="${escapeAttr(formatTime12h(timeVal))}" placeholder="09:30 AM" title="Pickup time (12-hr AM/PM)" />
             <select class="cd-veh col-span-4 w-full min-w-0 px-1.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
               ${CAB_VEHICLES.map(v => `<option value="${v}" ${v === vehVal ? 'selected' : ''}>${v}</option>`).join('')}
             </select>
@@ -2408,7 +2518,7 @@ ${url}`;
           </div>
           <div class="sm:col-span-2">
             <label class="block text-[10px] font-semibold text-slate-600 uppercase">Pickup Time</label>
-            <input type="text" list="cabTimeOptions" value="${escapeAttr(formatTime12h(d.pickupTime || ''))}" placeholder="09:30 AM" class="cp-time w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" />
+            <input type="text" value="${escapeAttr(formatTime12h(d.pickupTime || ''))}" placeholder="09:30 AM" class="cp-time w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" />
           </div>
           <div class="sm:col-span-2">
             <label class="block text-[10px] font-semibold text-slate-600 uppercase">Vehicle</label>
@@ -2456,7 +2566,7 @@ ${url}`;
             </div>
             <div class="sm:col-span-3">
               <label class="block text-[10px] font-semibold text-slate-500 uppercase">Pickup Time</label>
-              <input type="text" list="cabTimeOptions" value="${escapeAttr(formatTime12h(d.pickupTime || ''))}" placeholder="09:30 AM" class="cp-time w-full px-2 py-1.5 text-xs sm:text-sm border border-slate-300 rounded-lg bg-white" />
+              <input type="text" value="${escapeAttr(formatTime12h(d.pickupTime || ''))}" placeholder="09:30 AM" class="cp-time w-full px-2 py-1.5 text-xs sm:text-sm border border-slate-300 rounded-lg bg-white" />
             </div>
             <div class="sm:col-span-3">
               <label class="block text-[10px] font-semibold text-slate-500 uppercase">Actual Cost (₹)</label>
@@ -3962,7 +4072,7 @@ TryTrabby Team`;
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
             <input type="date" value="${d.date || TODAY}" class="vp-date sm:col-span-2 w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
-            <input type="text" list="cabTimeOptions" value="${escapeAttr(formatTime12h(d.pickupTime || ''))}" placeholder="09:30 AM" class="vp-time sm:col-span-2 w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" title="Pickup Time (12-hr AM/PM)" />
+            <input type="text" value="${escapeAttr(formatTime12h(d.pickupTime || ''))}" placeholder="09:30 AM" class="vp-time sm:col-span-2 w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" title="Pickup Time (12-hr AM/PM)" />
             <select class="vp-veh sm:col-span-2 w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">${CAB_VEHICLES.map(v => `<option value="${v}" ${v === d.vehicle ? 'selected' : ''}>${v}</option>`).join('')}</select>
             <input type="text" value="${(d.route || '').replace(/"/g, '&quot;')}" placeholder="Extra Trip / Route" class="vp-route sm:col-span-4 w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
             <input type="number" min="0" value="${d.cost || 0}" placeholder="₹" class="vp-cost sm:col-span-2 w-full px-2 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg bg-white" />
@@ -3989,7 +4099,7 @@ TryTrabby Team`;
             <div class="flex items-end gap-2 w-full sm:w-auto">
               <div class="flex-1 sm:w-28">
                 <label class="block text-[10px] font-semibold text-slate-500 uppercase">Pickup Time</label>
-                <input type="text" list="cabTimeOptions" value="${escapeAttr(formatTime12h(d.pickupTime || ''))}" placeholder="09:30 AM" class="vp-time w-full px-2 py-1.5 text-xs sm:text-sm border border-slate-300 rounded-lg bg-white" />
+                <input type="text" value="${escapeAttr(formatTime12h(d.pickupTime || ''))}" placeholder="09:30 AM" class="vp-time w-full px-2 py-1.5 text-xs sm:text-sm border border-slate-300 rounded-lg bg-white" />
               </div>
               <div class="flex-1 sm:w-28">
                 <label class="block text-[10px] font-semibold text-slate-500 uppercase">Actual Cost (₹)</label>
