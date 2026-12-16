@@ -2210,17 +2210,78 @@ M/S Winking Brain LLP, Sri Vijaya Puram`;
     let activeCabPortalId = null;
     let pendingDeleteCabId = null;
 
+    let _cabDutyDragInit = false;
+    function initCabDutyDragAndDrop() {
+      if (_cabDutyDragInit) return;
+      const box = document.getElementById('cabDutyRows');
+      if (!box) return;
+      _cabDutyDragInit = true;
+
+      let dragRow = null;
+      let activePointerId = null;
+
+      const endDrag = () => {
+        if (!dragRow) return;
+        dragRow.classList.remove('ring-2', 'ring-brand-500', 'bg-brand-50/60', 'shadow-md', 'relative', 'z-10');
+        dragRow.classList.add('bg-slate-50');
+        dragRow = null;
+        activePointerId = null;
+      };
+
+      box.addEventListener('pointerdown', (e) => {
+        const handle = e.target.closest('.cd-drag');
+        if (!handle) return;
+        const row = handle.closest('.cab-duty-row');
+        if (!row) return;
+        e.preventDefault();
+        dragRow = row;
+        activePointerId = e.pointerId;
+        try { handle.setPointerCapture(e.pointerId); } catch (err) {}
+        dragRow.classList.remove('bg-slate-50');
+        dragRow.classList.add('ring-2', 'ring-brand-500', 'bg-brand-50/60', 'shadow-md', 'relative', 'z-10');
+      });
+
+      box.addEventListener('pointermove', (e) => {
+        if (!dragRow || (activePointerId !== null && e.pointerId !== activePointerId)) return;
+        const siblings = Array.from(box.querySelectorAll('.cab-duty-row')).filter(r => r !== dragRow);
+        for (const sib of siblings) {
+          const rect = sib.getBoundingClientRect();
+          const mid = rect.top + rect.height / 2;
+          if (e.clientY < mid) {
+            if (dragRow.nextElementSibling !== sib) {
+              box.insertBefore(dragRow, sib);
+            }
+            return;
+          }
+        }
+        if (siblings.length) {
+          const last = siblings[siblings.length - 1];
+          if (last.nextElementSibling !== dragRow) {
+            box.insertBefore(dragRow, last.nextSibling);
+          }
+        }
+      });
+
+      box.addEventListener('pointerup', endDrag);
+      box.addEventListener('pointercancel', endDrag);
+      window.addEventListener('pointerup', endDrag);
+    }
+
     function addCabDutyRow(dateVal = TODAY, routeVal = '', vehVal = 'Cab 4 / Cab 7 Seater') {
       const box = document.getElementById('cabDutyRows');
+      initCabDutyDragAndDrop();
       const div = document.createElement('div');
-      div.className = 'cab-duty-row grid grid-cols-12 gap-1.5 items-center bg-slate-50 p-2 rounded-lg border border-slate-200';
+      div.className = 'cab-duty-row flex items-center gap-1.5 bg-slate-50 p-2 rounded-lg border border-slate-200 transition-shadow select-none';
       div.innerHTML = `
-        <input type="date" class="cd-date col-span-3 px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" value="${dateVal}" required />
-        <input type="text" class="cd-route col-span-5 px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" placeholder="Pickup / Sightseeing route" value="${routeVal}" required />
-        <select class="cd-veh col-span-3 px-1.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+        <button type="button" class="cd-drag shrink-0 text-slate-400 hover:text-slate-600 cursor-grab active:cursor-grabbing touch-none p-0.5 flex items-center justify-center" title="Drag to reorder" aria-label="Drag to reorder">
+          <i data-lucide="grip-vertical" class="w-4 h-4"></i>
+        </button>
+        <input type="date" class="cd-date w-[122px] sm:w-[130px] shrink-0 px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" value="${dateVal}" required />
+        <input type="text" class="cd-route flex-1 min-w-0 px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" placeholder="Pickup / Sightseeing route" value="${String(routeVal || '').replace(/"/g, '&quot;')}" required />
+        <select class="cd-veh w-[104px] sm:w-[122px] shrink-0 px-1.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
           ${CAB_VEHICLES.map(v => `<option value="${v}" ${v === vehVal ? 'selected' : ''}>${v}</option>`).join('')}
         </select>
-        <button type="button" class="cd-del col-span-1 text-slate-400 hover:text-rose-600 flex justify-center"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+        <button type="button" class="cd-del shrink-0 text-slate-400 hover:text-rose-600 p-1 flex justify-center"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
       `;
       div.querySelector('.cd-del').addEventListener('click', () => div.remove());
       box.appendChild(div);
@@ -2228,9 +2289,8 @@ M/S Winking Brain LLP, Sri Vijaya Puram`;
     }
 
     function getCabShareUrl(sheet, baseOverride) {
-      const payload = btoa(unescape(encodeURIComponent(JSON.stringify(sheet))));
       const base = (baseOverride && baseOverride.trim()) ? baseOverride.trim().split('?')[0].split('#')[0] : window.location.href.split('?')[0].split('#')[0];
-      return `${base}?cabForm=${encodeURIComponent(sheet.id)}&cabData=${encodeURIComponent(payload)}`;
+      return `${base}?cabForm=${encodeURIComponent(sheet.id)}`;
     }
 
     let activeShareSheetId = null;
@@ -3660,6 +3720,9 @@ TryTrabby Team`;
       };
       state.cabSheets.unshift(sheet);
       saveState();
+      if (sbClient) {
+        try { sbClient.from('trytrabby_cab_forms').upsert({ id: sheet.id, booking_id: sheet.bookingId, data: sheet, updated_at: new Date().toISOString() }).then(() => {}, () => {}); } catch (err) {}
+      }
       e.target.reset();
       syncCabLegacyUI();
       document.getElementById('cabDutyRows').innerHTML = '';
@@ -3884,6 +3947,9 @@ TryTrabby Team`;
       document.getElementById('btnVpAddExtra').addEventListener('click', () => addVpExtraRow());
       document.getElementById('btnVpSaveDraft').addEventListener('click', () => {
         const updated = collectVpSheet(false);
+        if (sbClient) {
+          try { sbClient.from('trytrabby_cab_forms').upsert({ id: updated.id, booking_id: updated.bookingId, data: updated, updated_at: new Date().toISOString() }).then(() => {}, () => {}); } catch (err) {}
+        }
         const resumeUrl = getCabShareUrl(updated);
         document.getElementById('vpResumeLinkInput').value = resumeUrl;
         document.getElementById('vpDraftSavedBox').classList.remove('hidden');
@@ -3911,19 +3977,70 @@ TryTrabby Team`;
       lucide.createIcons();
     }
 
+    async function loadVendorCabForm(cabFormId, cabDataRaw) {
+      let sheet = null;
+      if (cabDataRaw) {
+        try { sheet = JSON.parse(decodeURIComponent(escape(atob(cabDataRaw)))); } catch (e) {}
+      }
+      if (!sheet) {
+        sheet = (state.cabSheets || []).find(x => x.id === cabFormId) || null;
+      }
+      if (!sheet) {
+        try {
+          const savedDraft = localStorage.getItem('trytrabby_vendor_draft_' + cabFormId);
+          if (savedDraft) sheet = JSON.parse(savedDraft);
+        } catch (e) {}
+      }
+      if (sheet) {
+        try {
+          const savedDraft = localStorage.getItem('trytrabby_vendor_draft_' + cabFormId);
+          if (savedDraft) sheet = JSON.parse(savedDraft);
+        } catch (e) {}
+        launchVendorOnlyPage(sheet);
+        return;
+      }
+
+      // Hide internal app immediately while fetching from Supabase
+      document.getElementById('internalAppHeader')?.classList.add('hidden');
+      document.getElementById('internalAppMain')?.classList.add('hidden');
+      document.getElementById('internalMobileNav')?.classList.add('hidden');
+      document.getElementById('vendorStandalonePage')?.classList.remove('hidden');
+      const logoEl = document.getElementById('vendorPageLogo');
+      const brandLogo = document.getElementById('appBrandLogo');
+      if (logoEl && brandLogo) logoEl.src = brandLogo.src;
+      const metaEl = document.getElementById('vpMeta');
+      if (metaEl) metaEl.textContent = `Loading cab duty sheet ${cabFormId}...`;
+
+      if (sbClient) {
+        try {
+          const { data } = await sbClient.from('trytrabby_cab_forms').select('data').eq('id', cabFormId).maybeSingle();
+          if (data && data.data) sheet = data.data;
+        } catch (e) {}
+        if (!sheet) {
+          try {
+            const { data } = await sbClient.from('trytrabby_app_state').select('data').eq('id', 'main').maybeSingle();
+            const list = data?.data?.cabSheets || [];
+            sheet = list.find(x => x.id === cabFormId) || null;
+          } catch (e) {}
+        }
+      }
+
+      if (sheet) {
+        launchVendorOnlyPage(sheet);
+      } else {
+        if (metaEl) metaEl.textContent = `Cab duty sheet "${cabFormId}" not found. Please ask TryTrabby Ops to resend the link.`;
+        document.getElementById('vpFormBody')?.classList.add('hidden');
+      }
+    }
+
     try {
       const params = new URLSearchParams(window.location.search);
       const cabFormId = params.get('cabForm');
       const cabDataRaw = params.get('cabData');
       const cabSubmitRaw = params.get('cabSubmit');
 
-      if (cabFormId && cabDataRaw) {
-        let sheet = JSON.parse(decodeURIComponent(escape(atob(cabDataRaw))));
-        try {
-          const savedDraft = localStorage.getItem('trytrabby_vendor_draft_' + cabFormId);
-          if (savedDraft) sheet = JSON.parse(savedDraft);
-        } catch (e) {}
-        launchVendorOnlyPage(sheet);
+      if (cabFormId) {
+        loadVendorCabForm(cabFormId, cabDataRaw);
       } else if (cabSubmitRaw) {
         const submitted = JSON.parse(decodeURIComponent(escape(atob(cabSubmitRaw))));
         const idx = state.cabSheets.findIndex(x => x.id === submitted.id);
