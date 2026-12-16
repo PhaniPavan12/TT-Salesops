@@ -323,11 +323,14 @@ function getLocalTodayStr() {
         }
         let payload = state;
         if (existing && existing.data && Array.isArray(existing.data.bookings)) {
+          const deletedCabs = Array.from(new Set([...(state.deletedCabIds || []), ...(existing.data.deletedCabIds || [])]));
+          const delCabSet = new Set(deletedCabs);
           payload = {
             bookings: mergeById(state.bookings, existing.data.bookings, false),
-            cabSheets: mergeById(state.cabSheets, existing.data.cabSheets, false),
+            cabSheets: mergeById(state.cabSheets, existing.data.cabSheets, false).filter(c => !delCabSet.has(c.id)),
             pettyExpenses: mergeById(state.pettyExpenses, existing.data.pettyExpenses, false),
-            ledger: mergeById(state.ledger, existing.data.ledger, false)
+            ledger: mergeById(state.ledger, existing.data.ledger, false),
+            deletedCabIds: deletedCabs
           };
           state = payload;
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
@@ -375,11 +378,14 @@ function getLocalTodayStr() {
               if (!cloudMap.has(k) || (Number(it.updatedAt) || 0) > cloudMap.get(k)) needsPush = true;
             });
           });
+          const deletedCabs = Array.from(new Set([...(state.deletedCabIds || []), ...(data.data.deletedCabIds || [])]));
+          const delCabSet = new Set(deletedCabs);
           state = {
             bookings: mergeById(state.bookings, data.data.bookings, true),
-            cabSheets: mergeById(state.cabSheets, data.data.cabSheets, true),
+            cabSheets: mergeById(state.cabSheets, data.data.cabSheets, true).filter(c => !delCabSet.has(c.id)),
             pettyExpenses: mergeById(state.pettyExpenses, data.data.pettyExpenses, true),
-            ledger: mergeById(state.ledger, data.data.ledger, true)
+            ledger: mergeById(state.ledger, data.data.ledger, true),
+            deletedCabIds: deletedCabs
           };
           snapshotHashes(state);
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
@@ -388,8 +394,9 @@ function getLocalTodayStr() {
         }
         const { data: cabRows } = await sbClient.from('trytrabby_cab_forms').select('id, data');
         if (Array.isArray(cabRows) && cabRows.length) {
+          const delCabSet = new Set(state.deletedCabIds || []);
           cabRows.forEach(r => {
-            if (!r.data) return;
+            if (!r.data || delCabSet.has(r.id)) return;
             const idx = state.cabSheets.findIndex(x => x.id === r.id);
             if (idx >= 0) {
               const localTs = Number(state.cabSheets[idx].updatedAt) || 0;
@@ -2059,6 +2066,7 @@ M/S Winking Brain LLP, Sri Vijaya Puram`;
     }
 
     let activeCabPortalId = null;
+    let pendingDeleteCabId = null;
 
     function addCabDutyRow(dateVal = TODAY, routeVal = '', vehVal = 'Cab 4 / Cab 7 Seater') {
       const box = document.getElementById('cabDutyRows');
@@ -2290,6 +2298,11 @@ ${url}`;
             <button type="button" data-action="cab-copy-link" data-cab-id="${c.id}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold">
               <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy Form Link
             </button>
+            ${(currentUser?.canEditOps || currentUser?.role === 'super_admin') ? `
+              <button type="button" data-action="cab-delete" data-cab-id="${c.id}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg ${pendingDeleteCabId === c.id ? 'bg-rose-600 text-white border-rose-600' : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'} border text-xs font-semibold transition">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> ${pendingDeleteCabId === c.id ? 'Confirm Delete?' : 'Delete'}
+              </button>
+            ` : ''}
             ${c.status === 'sent_for_payment' ? `<button type="button" data-action="cab-clear-pay" data-cab-id="${c.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Verify &amp; Clear Payment</button>` : ''}
           </div>
         </div>
@@ -2548,6 +2561,39 @@ ${url}`;
       } else if (action === 'cab-copy-link') {
         const sheet = state.cabSheets.find(x => x.id === btn.dataset.cabId);
         if (sheet) openShareCabModal(sheet);
+      } else if (action === 'cab-delete') {
+        const cabId = btn.dataset.cabId;
+        const sheet = state.cabSheets.find(x => x.id === cabId);
+        if (!sheet) return;
+        if (pendingDeleteCabId !== cabId) {
+          pendingDeleteCabId = cabId;
+          renderCabs();
+          lucide.createIcons();
+          setTimeout(() => {
+            if (pendingDeleteCabId === cabId) {
+              pendingDeleteCabId = null;
+              renderCabs();
+              lucide.createIcons();
+            }
+          }, 4000);
+          return;
+        }
+        pendingDeleteCabId = null;
+        state.cabSheets = (state.cabSheets || []).filter(x => x.id !== cabId);
+        state.deletedCabIds = Array.from(new Set([...(state.deletedCabIds || []), cabId]));
+        const parentB = (state.bookings || []).find(b => b.id === sheet.bookingId);
+        if (parentB) {
+          parentB.vendors = (parentB.vendors || []).filter(v => v.cabSheetId !== cabId);
+          if (sheet.sellingApplied && (Number(sheet.chargedAmount) || 0) > 0) {
+            parentB.sellingPrice = Math.max(0, (Number(parentB.sellingPrice) || 0) - Number(sheet.chargedAmount));
+          }
+        }
+        if (sbClient) {
+          sbClient.from('trytrabby_cab_forms').delete().eq('id', cabId).catch(() => {});
+        }
+        saveState();
+        renderAll();
+        showToast(`Deleted cab sheet ${cabId}`);
       } else if (action === 'cab-clear-pay') {
         const sheet = state.cabSheets.find(x => x.id === btn.dataset.cabId);
         if (!sheet) return;
