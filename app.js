@@ -367,6 +367,8 @@ function getLocalTodayStr() {
         }
         let needsPush = false;
         if (data && data.data && Array.isArray(data.data.bookings)) {
+          const deletedCabs = Array.from(new Set([...(state.deletedCabIds || []), ...(data.data.deletedCabIds || [])]));
+          const delCabSet = new Set(deletedCabs);
           const cloudMap = new Map();
           ['bookings', 'cabSheets', 'pettyExpenses', 'ledger'].forEach(col => {
             (data.data[col] || []).forEach(it => { if (it && it.id) cloudMap.set(col + ':' + it.id, Number(it.updatedAt) || 0); });
@@ -374,12 +376,11 @@ function getLocalTodayStr() {
           ['bookings', 'cabSheets', 'pettyExpenses', 'ledger'].forEach(col => {
             (state[col] || []).forEach(it => {
               if (!it || !it.id) return;
+              if (col === 'cabSheets' && delCabSet.has(it.id)) return;
               const k = col + ':' + it.id;
               if (!cloudMap.has(k) || (Number(it.updatedAt) || 0) > cloudMap.get(k)) needsPush = true;
             });
           });
-          const deletedCabs = Array.from(new Set([...(state.deletedCabIds || []), ...(data.data.deletedCabIds || [])]));
-          const delCabSet = new Set(deletedCabs);
           state = {
             bookings: mergeById(state.bookings, data.data.bookings, true),
             cabSheets: mergeById(state.cabSheets, data.data.cabSheets, true).filter(c => !delCabSet.has(c.id)),
@@ -613,7 +614,7 @@ function getLocalTodayStr() {
 
       const execs = ['Anish', 'Pavan'];
       document.getElementById('salesExecCupsBox').innerHTML = execs.map(name => {
-        const cnt = state.bookings.filter(b => (b.salesExec || 'Anish') === name && (b.createdAt || b.startDate) >= cycle.start && (b.createdAt || b.startDate) <= cycle.end).length;
+        const cnt = state.bookings.filter(b => !b.isLegacy && b.salesExec !== 'Pre-App' && (b.salesExec || 'Anish') === name && (b.createdAt || b.startDate) >= cycle.start && (b.createdAt || b.startDate) <= cycle.end).length;
         const cup = getSalesCupBadge(cnt);
         return `
           <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border ${cup.cls} text-xs">
@@ -2566,19 +2567,39 @@ ${url}`;
         const sheet = state.cabSheets.find(x => x.id === cabId);
         if (!sheet) return;
         if (pendingDeleteCabId !== cabId) {
+          // Reset any previously armed delete button without re-rendering the whole list
+          if (pendingDeleteCabId) {
+            const prevBtn = document.querySelector(`[data-action="cab-delete"][data-cab-id="${pendingDeleteCabId}"]`);
+            if (prevBtn) {
+              prevBtn.classList.remove('bg-rose-600', 'text-white', 'border-rose-600');
+              prevBtn.classList.add('bg-rose-50', 'hover:bg-rose-100', 'text-rose-700', 'border-rose-200');
+              const lbl = prevBtn.lastChild;
+              if (lbl && lbl.nodeType === 3) lbl.textContent = ' Delete';
+            }
+          }
           pendingDeleteCabId = cabId;
-          renderCabs();
-          lucide.createIcons();
+          btn.classList.remove('bg-rose-50', 'hover:bg-rose-100', 'text-rose-700', 'border-rose-200');
+          btn.classList.add('bg-rose-600', 'text-white', 'border-rose-600');
+          const lbl = btn.lastChild;
+          if (lbl && lbl.nodeType === 3) lbl.textContent = ' Confirm Delete?';
           setTimeout(() => {
             if (pendingDeleteCabId === cabId) {
               pendingDeleteCabId = null;
-              renderCabs();
-              lucide.createIcons();
+              const armedBtn = document.querySelector(`[data-action="cab-delete"][data-cab-id="${cabId}"]`);
+              if (armedBtn) {
+                armedBtn.classList.remove('bg-rose-600', 'text-white', 'border-rose-600');
+                armedBtn.classList.add('bg-rose-50', 'hover:bg-rose-100', 'text-rose-700', 'border-rose-200');
+                const l = armedBtn.lastChild;
+                if (l && l.nodeType === 3) l.textContent = ' Delete';
+              }
             }
           }, 4000);
           return;
         }
         pendingDeleteCabId = null;
+        // Optimistic instant DOM removal
+        const cardEl = btn.closest('.p-4');
+        if (cardEl) cardEl.remove();
         state.cabSheets = (state.cabSheets || []).filter(x => x.id !== cabId);
         state.deletedCabIds = Array.from(new Set([...(state.deletedCabIds || []), cabId]));
         const parentB = (state.bookings || []).find(b => b.id === sheet.bookingId);
@@ -2588,12 +2609,25 @@ ${url}`;
             parentB.sellingPrice = Math.max(0, (Number(parentB.sellingPrice) || 0) - Number(sheet.chargedAmount));
           }
         }
-        if (sbClient) {
-          sbClient.from('trytrabby_cab_forms').delete().eq('id', cabId).catch(() => {});
+        const pendingCnt = state.cabSheets.filter(c => c.status === 'sent_for_payment').length;
+        document.getElementById('badgeCabPending').textContent = String(pendingCnt);
+        document.getElementById('mobBadgeCabs').textContent = String(pendingCnt);
+        if (state.cabSheets.length === 0) {
+          const listEl = document.getElementById('cabSheetsList');
+          if (listEl) listEl.innerHTML = '<div class="p-8 text-center text-sm text-slate-500">No cab duty sheets for this filter.</div>';
         }
-        saveState();
-        renderAll();
         showToast(`Deleted cab sheet ${cabId}`);
+        // Defer cloud sync & off-screen tab re-renders so UI responds in 0ms
+        setTimeout(() => {
+          if (sbClient) {
+            try { sbClient.from('trytrabby_cab_forms').delete().eq('id', cabId).then(() => {}, () => {}); } catch (err) {}
+          }
+          saveState();
+          syncCabSheetsToVendors();
+          renderRadar();
+          renderPipeline();
+          renderAccounting();
+        }, 0);
       } else if (action === 'cab-clear-pay') {
         const sheet = state.cabSheets.find(x => x.id === btn.dataset.cabId);
         if (!sheet) return;
@@ -3201,7 +3235,8 @@ TryTrabby Team`;
         extraAdult: Number(extA),
         extraChild: Number(extC),
         installments: extractSaleInstallments(),
-        createdAt: TODAY,
+        createdAt: existingBooking?.createdAt || TODAY,
+        isLegacy: Boolean(existingBooking?.isLegacy),
         vendors
       };
 
@@ -3456,7 +3491,13 @@ TryTrabby Team`;
       }
 
       const sheet = {
-        id: 'CAB-' + TODAY.slice(2, 4) + TODAY.slice(5, 7) + '-' + String(state.cabSheets.length + 1).padStart(2, '0'),
+        id: (() => {
+          const prefix = 'CAB-' + TODAY.slice(2, 4) + TODAY.slice(5, 7) + '-';
+          const used = new Set([...(state.cabSheets || []).map(c => c.id), ...(state.deletedCabIds || [])]);
+          let seq = (state.cabSheets || []).length + 1;
+          while (used.has(prefix + String(seq).padStart(2, '0'))) seq++;
+          return prefix + String(seq).padStart(2, '0');
+        })(),
         bookingId: b.id,
         clientName: b.clientName,
         island: document.getElementById('cabIslandSelect').value,
