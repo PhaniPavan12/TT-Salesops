@@ -435,6 +435,13 @@ function getLocalTodayStr() {
       return v.advanceDueDate;
     }
 
+    function effectiveBalanceDueDate(v) {
+      if (v.type === 'hotel' && v.checkIn && v.balanceDueDate === addDays(v.checkIn, -3)) {
+        return addDays(v.checkIn, -1);
+      }
+      return v.balanceDueDate;
+    }
+
     function getVendorNextDue(v) {
       if (v.status === 'settled') return null;
       const rem = Math.max(0, v.totalCost - v.paidAmount);
@@ -460,7 +467,7 @@ function getLocalTodayStr() {
         return { date: advDate, amount: adv, label: '50% Hotel Advance (24h)' };
       }
       if (v.status === 'balance_due') {
-        return { date: v.balanceDueDate, amount: rem, label: '50% Balance (3D Pre-Check-in)' };
+        return { date: effectiveBalanceDueDate(v), amount: rem, label: '50% Balance (T-1 Pre-Check-in)' };
       }
       return null;
     }
@@ -870,7 +877,7 @@ function getLocalTodayStr() {
                         ${v.confRef ? `<span class="text-[11px] text-slate-500 font-mono">Ref: ${v.confRef}</span>` : ''}
                       </div>
                       <p class="text-xs text-slate-600">${v.location} • ${v.nightsOrRoute}</p>
-                      <p class="text-[11px] text-slate-500">Check-in: <span class="font-medium text-slate-700">${formatDateShort(v.checkIn)}</span> • Bal Due: <span class="font-medium text-slate-700">${formatDateShort(v.balanceDueDate)}</span></p>
+                      <p class="text-[11px] text-slate-500">Check-in: <span class="font-medium text-slate-700">${formatDateShort(v.checkIn)}</span> • Bal Due: <span class="font-medium text-slate-700">${formatDateShort(effectiveBalanceDueDate(v))}</span></p>
                     </div>
                     <div class="flex items-center justify-between md:justify-end gap-3 pt-2 md:pt-0 border-t md:border-t-0 border-slate-100 shrink-0">
                       <div class="text-xs space-y-0.5 md:text-right">
@@ -1977,7 +1984,7 @@ M/S Winking Brain LLP, Sri Vijaya Puram`;
         v.type === 'ferry' ? 'One-Time Ferry Payment (100%)' :
         v.type === 'cab' ? 'Clear Cab Vendor Bill (3-Day SLA)' :
         v.type === 'extra' ? 'Pay Extra Service / Add-On' :
-        (stage === 'advance' ? 'Pay 50% Hotel Advance (24h Rule)' : 'Pay 50% Pre-Check-in Balance (T-3 Rule)');
+        (stage === 'advance' ? 'Pay 50% Hotel Advance (24h Rule)' : 'Pay 50% Pre-Check-in Balance (T-1 Rule)');
       document.getElementById('payVendorSummary').innerHTML = `
         <div class="font-bold text-slate-900">${v.name} (${b.id})</div>
         <div>Guest: ${b.clientName} • Check-in: ${formatDateShort(v.checkIn)}</div>
@@ -2527,9 +2534,9 @@ ${url}`;
         document.getElementById('editVendorSpec').value = v.nightsOrRoute;
         document.getElementById('editVendorCharged').value = v.chargedAmount ?? 0;
         document.getElementById('editVendorCost').value = v.totalCost;
-        document.getElementById('editVendorBalDate').value = v.type === 'ferry' ? v.advanceDueDate : addDays(v.checkIn, -3);
+        document.getElementById('editVendorBalDate').value = v.type === 'ferry' ? v.advanceDueDate : addDays(v.checkIn, -1);
         document.getElementById('editVendorDate').onchange = ev => {
-          document.getElementById('editVendorBalDate').value = v.type === 'ferry' ? v.advanceDueDate : addDays(ev.target.value, -3);
+          document.getElementById('editVendorBalDate').value = v.type === 'ferry' ? v.advanceDueDate : addDays(ev.target.value, -1);
         };
         document.getElementById('modalEditVendor').classList.remove('hidden');
       } else if (action === 'cab-open-portal') {
@@ -3117,7 +3124,7 @@ TryTrabby Team`;
           paidAmount: paid,
           status: st,
           advanceDueDate: prev?.advanceDueDate || TODAY,
-          balanceDueDate: d.type === 'ferry' ? (prev?.advanceDueDate || TODAY) : addDays(d.checkIn, -3),
+          balanceDueDate: d.type === 'ferry' ? (prev?.advanceDueDate || TODAY) : addDays(d.checkIn, -1),
           confRef: prev?.confRef || '',
           verifiedBy: prev?.verifiedBy || ''
         };
@@ -3303,7 +3310,7 @@ TryTrabby Team`;
           sheet.totalCost = v.totalCost;
         }
       }
-      v.balanceDueDate = v.type === 'ferry' ? v.advanceDueDate : addDays(v.checkIn, -3);
+      v.balanceDueDate = v.type === 'ferry' ? v.advanceDueDate : addDays(v.checkIn, -1);
       if (v.paidAmount >= v.totalCost && v.totalCost > 0) v.status = 'settled';
       saveState();
       document.getElementById('modalEditVendor').classList.add('hidden');

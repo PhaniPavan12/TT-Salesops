@@ -5,7 +5,7 @@ Internal operations and accounting web app I built for **TryTrabby** (Andaman & 
 ## What It Covers
 
 - **Payment Radar & SLAs**: Tracks overdue, due-today, and upcoming vendor payouts with role-based action queues:
-  - **Hotels**: 50% advance within 24 hours of Ops approval, remaining 50% balance 3 days before check-in (T-3).
+  - **Hotels**: 50% advance within 24 hours of Ops approval, remaining 50% balance 1 day before check-in (T-1).
   - **Ferries**: 100% one-time payment within 24 hours of Ops approval.
   - **Cabs**: Isolated `?cabForm=` billing link for cab vendors, synced to a 3-day clearance SLA.
   - **Ops Petty Refunds**: 2-day SLA for reimbursing on-spot expenses paid by Ops executives.
