@@ -325,12 +325,15 @@ function getLocalTodayStr() {
         if (existing && existing.data && Array.isArray(existing.data.bookings)) {
           const deletedCabs = Array.from(new Set([...(state.deletedCabIds || []), ...(existing.data.deletedCabIds || [])]));
           const delCabSet = new Set(deletedCabs);
+          const deletedLedger = Array.from(new Set([...(state.deletedLedgerIds || []), ...(existing.data.deletedLedgerIds || [])]));
+          const delLedgerSet = new Set(deletedLedger);
           payload = {
             bookings: mergeById(state.bookings, existing.data.bookings, false),
             cabSheets: mergeById(state.cabSheets, existing.data.cabSheets, false).filter(c => !delCabSet.has(c.id)),
             pettyExpenses: mergeById(state.pettyExpenses, existing.data.pettyExpenses, false),
-            ledger: mergeById(state.ledger, existing.data.ledger, false),
-            deletedCabIds: deletedCabs
+            ledger: mergeById(state.ledger, existing.data.ledger, false).filter(t => !delLedgerSet.has(t.id)),
+            deletedCabIds: deletedCabs,
+            deletedLedgerIds: deletedLedger
           };
           state = payload;
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
@@ -369,6 +372,8 @@ function getLocalTodayStr() {
         if (data && data.data && Array.isArray(data.data.bookings)) {
           const deletedCabs = Array.from(new Set([...(state.deletedCabIds || []), ...(data.data.deletedCabIds || [])]));
           const delCabSet = new Set(deletedCabs);
+          const deletedLedger = Array.from(new Set([...(state.deletedLedgerIds || []), ...(data.data.deletedLedgerIds || [])]));
+          const delLedgerSet = new Set(deletedLedger);
           const cloudMap = new Map();
           ['bookings', 'cabSheets', 'pettyExpenses', 'ledger'].forEach(col => {
             (data.data[col] || []).forEach(it => { if (it && it.id) cloudMap.set(col + ':' + it.id, Number(it.updatedAt) || 0); });
@@ -377,6 +382,7 @@ function getLocalTodayStr() {
             (state[col] || []).forEach(it => {
               if (!it || !it.id) return;
               if (col === 'cabSheets' && delCabSet.has(it.id)) return;
+              if (col === 'ledger' && delLedgerSet.has(it.id)) return;
               const k = col + ':' + it.id;
               if (!cloudMap.has(k) || (Number(it.updatedAt) || 0) > cloudMap.get(k)) needsPush = true;
             });
@@ -385,8 +391,9 @@ function getLocalTodayStr() {
             bookings: mergeById(state.bookings, data.data.bookings, true),
             cabSheets: mergeById(state.cabSheets, data.data.cabSheets, true).filter(c => !delCabSet.has(c.id)),
             pettyExpenses: mergeById(state.pettyExpenses, data.data.pettyExpenses, true),
-            ledger: mergeById(state.ledger, data.data.ledger, true),
-            deletedCabIds: deletedCabs
+            ledger: mergeById(state.ledger, data.data.ledger, true).filter(t => !delLedgerSet.has(t.id)),
+            deletedCabIds: deletedCabs,
+            deletedLedgerIds: deletedLedger
           };
           snapshotHashes(state);
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
@@ -572,6 +579,7 @@ function getLocalTodayStr() {
 
       const items = [];
       state.bookings.forEach(b => {
+        if (b.status === 'cancelled') return;
         b.vendors.forEach(v => {
           if (v.status === 'settled') return;
           const due = getVendorNextDue(v);
@@ -614,7 +622,7 @@ function getLocalTodayStr() {
 
       const execs = ['Anish', 'Pavan'];
       document.getElementById('salesExecCupsBox').innerHTML = execs.map(name => {
-        const cnt = state.bookings.filter(b => !b.isLegacy && b.salesExec !== 'Pre-App' && (b.salesExec || 'Anish') === name && (b.createdAt || b.startDate) >= cycle.start && (b.createdAt || b.startDate) <= cycle.end).length;
+        const cnt = state.bookings.filter(b => !b.isLegacy && b.salesExec !== 'Pre-App' && b.status !== 'cancelled' && (b.salesExec || 'Anish') === name && (b.createdAt || b.startDate) >= cycle.start && (b.createdAt || b.startDate) <= cycle.end).length;
         const cup = getSalesCupBadge(cnt);
         return `
           <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border ${cup.cls} text-xs">
@@ -753,6 +761,26 @@ function getLocalTodayStr() {
       }).join('');
     }
 
+    function computeCancellationTotals(b, overrideCancel = null) {
+      const c = overrideCancel || b.cancellation || {};
+      const clientPaid = Number(b.clientPaid) || 0;
+      const clientRefunded = Number(c.clientRefunded) || 0;
+      const paidToVendors = (b.vendors || []).reduce((s, v) => s + (Number(v.paidAmount) || 0), 0);
+      const recs = Array.isArray(c.vendorRecoveries) ? c.vendorRecoveries : [];
+      let bankRefunds = 0, creditNotes = 0, walletRefunds = 0, forfeited = 0, pendingCount = 0;
+      recs.forEach(r => {
+        const amt = Number(r.recoveredAmount) || 0;
+        if (r.recoveryType === 'cash_refund') bankRefunds += amt;
+        else if (r.recoveryType === 'credit_note') creditNotes += amt;
+        else if (r.recoveryType === 'wallet_refund') walletRefunds += amt;
+        else if (r.recoveryType === 'forfeited') forfeited += amt;
+        else if (r.recoveryType === 'pending' && (Number(r.paidToVendor) || 0) > 0) pendingCount++;
+      });
+      const cashLeftWithUs = clientPaid - clientRefunded - paidToVendors + bankRefunds;
+      const totalValueWithUs = cashLeftWithUs + creditNotes + walletRefunds;
+      return { clientPaid, clientRefunded, paidToVendors, bankRefunds, creditNotes, walletRefunds, forfeited, pendingCount, cashLeftWithUs, totalValueWithUs };
+    }
+
     function renderPipeline() {
       const q = document.getElementById('pipelineSearch').value.trim().toLowerCase();
       const statusFilter = document.getElementById('pipelineStatusFilter').value;
@@ -761,8 +789,29 @@ function getLocalTodayStr() {
       const clientFilter = document.getElementById('pipelineClientFilter').value;
       const windowFilter = document.getElementById('pipelineWindowFilter').value;
 
+      const cancelledBookings = state.bookings.filter(b => b.status === 'cancelled');
+      const cancelBar = document.getElementById('pipelineCancelSummaryBar');
+      if (cancelBar) {
+        cancelBar.classList.toggle('hidden', cancelledBookings.length === 0);
+        if (cancelledBookings.length > 0) {
+          let sumCash = 0, sumCredits = 0, sumWallets = 0;
+          cancelledBookings.forEach(cb => {
+            const t = computeCancellationTotals(cb);
+            sumCash += t.cashLeftWithUs;
+            sumCredits += t.creditNotes;
+            sumWallets += t.walletRefunds;
+          });
+          document.getElementById('cancelSummaryCount').textContent = String(cancelledBookings.length);
+          document.getElementById('cancelSummaryCashLeft').textContent = formatINR(sumCash);
+          document.getElementById('cancelSummaryCredits').textContent = formatINR(sumCredits);
+          document.getElementById('cancelSummaryWallets').textContent = formatINR(sumWallets);
+        }
+      }
+
       const container = document.getElementById('pipelineContainer');
       const cards = state.bookings.map(b => {
+        const isCancelled = b.status === 'cancelled';
+        if (statusFilter === 'cancelled' && !isCancelled) return { booking: b, vendors: [], showEmptyLegacy: false };
         const clientDue = Math.max(0, b.sellingPrice - b.clientPaid);
         if (clientFilter === 'due' && clientDue <= 0) return { booking: b, vendors: [] };
         if (clientFilter === 'paid' && clientDue > 0) return { booking: b, vendors: [] };
@@ -785,7 +834,7 @@ function getLocalTodayStr() {
         }
 
         const matchingVendors = b.vendors.filter(v => {
-          const matchStatus = statusFilter === 'all' || v.status === statusFilter;
+          const matchStatus = statusFilter === 'all' || statusFilter === 'cancelled' || v.status === statusFilter;
           const matchType = typeFilter === 'all' || v.type === typeFilter;
           const matchIsland = islandFilter === 'all' || v.location.toLowerCase().includes(islandFilter);
           const hay = `${b.id} ${b.clientName} ${b.packageTitle} ${v.name} ${v.location}`.toLowerCase();
@@ -793,7 +842,7 @@ function getLocalTodayStr() {
           return matchStatus && matchType && matchIsland && matchQ;
         });
         const hayBooking = `${b.id} ${b.clientName} ${b.packageTitle || ''} ${b.salesExec || ''}`.toLowerCase();
-        const showEmptyLegacy = Boolean(b.isLegacy) && b.vendors.length === 0 && statusFilter === 'all' && typeFilter === 'all' && islandFilter === 'all' && (!q || hayBooking.includes(q));
+        const showEmptyLegacy = (Boolean(b.isLegacy) || (statusFilter === 'cancelled' && isCancelled)) && b.vendors.length === 0 && (statusFilter === 'all' || statusFilter === 'cancelled') && typeFilter === 'all' && islandFilter === 'all' && (!q || hayBooking.includes(q));
         return { booking: b, vendors: matchingVendors, showEmptyLegacy };
       }).filter(x => x.vendors.length > 0 || x.showEmptyLegacy);
 
@@ -814,14 +863,17 @@ function getLocalTodayStr() {
         const totalVendorCost = booking.vendors.reduce((s, v) => s + (Number(v.totalCost) || 0), 0) + unlinkedCabCost + pettyCost;
         const totalVendorPaid = booking.vendors.reduce((s, v) => s + (Number(v.paidAmount) || 0), 0) + unlinkedCabPaid + pettyPaid;
         const clientDue = Math.max(0, booking.sellingPrice - booking.clientPaid);
+        const isCancelled = booking.status === 'cancelled';
+        const cTotals = isCancelled ? computeCancellationTotals(booking) : null;
 
         return `
-          <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
-            <div class="p-4 sm:px-5 bg-slate-50/70 border-b border-slate-200/80 space-y-3">
+          <div class="bg-white rounded-2xl border ${isCancelled ? 'border-rose-300' : 'border-slate-200/90'} shadow-sm overflow-hidden">
+            <div class="p-4 sm:px-5 ${isCancelled ? 'bg-rose-50/50' : 'bg-slate-50/70'} border-b border-slate-200/80 space-y-3">
               <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
                   <div class="flex flex-wrap items-center gap-2">
                     <span class="px-2 py-0.5 rounded-md bg-brand-900 text-white text-[11px] font-bold">${booking.id}</span>
+                    ${isCancelled ? `<span class="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-bold uppercase">Cancelled • ${formatDateShort(booking.cancellation?.cancelledAt || TODAY)}</span>` : ''}
                     ${(booking.isLegacy || booking.salesExec === 'Pre-App') ? '<span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-semibold">Pre-App / Legacy</span>' : ''}
                     <h3 class="text-sm sm:text-base font-bold text-slate-900">${booking.clientName}</h3>
                     <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-semibold">Sales: ${booking.salesExec || 'Anish'}</span>
@@ -829,9 +881,15 @@ function getLocalTodayStr() {
                   <p class="text-xs text-slate-600 mt-1">${booking.packageTitle}</p>
                   <p class="text-[11px] text-slate-500 mt-0.5">Arrival: <span class="font-semibold text-slate-700">${formatDateShort(booking.startDate)}</span> • ${booking.clientPhone}</p>
                 </div>
-                <span class="px-2.5 py-1 rounded-full text-xs font-bold shrink-0 ${booking.sellingPrice - totalVendorCost >= 0 ? 'bg-cyan-50 text-brand-700 border border-cyan-200' : 'bg-rose-50 text-rose-700 border border-rose-200'}">
-                  Margin ${formatINR(booking.sellingPrice - totalVendorCost)}
-                </span>
+                ${isCancelled ? `
+                  <span class="px-2.5 py-1 rounded-full text-xs font-bold shrink-0 ${cTotals.cashLeftWithUs >= 0 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-100 text-rose-800 border border-rose-200'}">
+                    Left With Us ${formatINR(cTotals.cashLeftWithUs)}
+                  </span>
+                ` : `
+                  <span class="px-2.5 py-1 rounded-full text-xs font-bold shrink-0 ${booking.sellingPrice - totalVendorCost >= 0 ? 'bg-cyan-50 text-brand-700 border border-cyan-200' : 'bg-rose-50 text-rose-700 border border-rose-200'}">
+                    Margin ${formatINR(booking.sellingPrice - totalVendorCost)}
+                  </span>
+                `}
               </div>
 
               <div class="grid grid-cols-2 gap-2 text-xs">
@@ -848,13 +906,31 @@ function getLocalTodayStr() {
                 </div>
               </div>
 
+              ${isCancelled ? `
+                <div class="bg-white rounded-xl p-3 border border-rose-200 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                  <div><span class="block text-[10px] font-semibold uppercase text-slate-400">Refunded to Client</span><span class="font-bold text-rose-700">${formatINR(cTotals.clientRefunded)}</span></div>
+                  <div><span class="block text-[10px] font-semibold uppercase text-slate-400">Bank Refund Rec'd</span><span class="font-bold text-emerald-700">${formatINR(cTotals.bankRefunds)}</span></div>
+                  <div><span class="block text-[10px] font-semibold uppercase text-slate-400">Hotel Credit Notes</span><span class="font-bold text-indigo-700">${formatINR(cTotals.creditNotes)}</span></div>
+                  <div><span class="block text-[10px] font-semibold uppercase text-slate-400">Ferry Wallet Credits</span><span class="font-bold text-cyan-700">${formatINR(cTotals.walletRefunds)}</span></div>
+                  <div class="col-span-2 sm:col-span-4 pt-1.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                    <span>Cash Left With Us: <b class="${cTotals.cashLeftWithUs >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${formatINR(cTotals.cashLeftWithUs)}</b></span>
+                    <span>Total Value (Cash + Credits): <b class="text-slate-900">${formatINR(cTotals.totalValueWithUs)}</b></span>
+                  </div>
+                </div>
+              ` : ''}
+
               <div class="flex flex-wrap items-center gap-2">
-                ${clientDue > 0 ? `<button data-action="wa-remind" data-booking="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-semibold whitespace-nowrap transition">Remind (${formatINR(clientDue)})</button>` : '<span class="px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-200">Client Paid</span>'}
-                ${(currentUser?.role === 'super_admin' || currentUser?.role === 'ops' || (currentUser?.role === 'sales' && booking.salesExec === currentUser.name)) ? `<button data-action="edit-in-sales" data-booking="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold whitespace-nowrap transition"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i> Edit Trip</button>` : ''}
-                ${currentUser?.canEditOps ? `<button data-action="add-ontrip" data-booking="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white hover:bg-amber-50 text-amber-800 border border-amber-300 text-xs font-semibold whitespace-nowrap transition"><i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> On-Trip Add-On</button>` : ''}
-                <button data-action="group-wa" data-booking="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold whitespace-nowrap transition">
-                  <i data-lucide="message-square-share" class="w-3.5 h-3.5"></i> Group WA
-                </button>
+                ${!isCancelled ? `
+                  ${clientDue > 0 ? `<button data-action="wa-remind" data-booking="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-semibold whitespace-nowrap transition">Remind (${formatINR(clientDue)})</button>` : '<span class="px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-200">Client Paid</span>'}
+                  ${(currentUser?.role === 'super_admin' || currentUser?.role === 'ops' || (currentUser?.role === 'sales' && booking.salesExec === currentUser.name)) ? `<button data-action="edit-in-sales" data-booking="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold whitespace-nowrap transition"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i> Edit Trip</button>` : ''}
+                  ${currentUser?.canEditOps ? `<button data-action="add-ontrip" data-booking="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white hover:bg-amber-50 text-amber-800 border border-amber-300 text-xs font-semibold whitespace-nowrap transition"><i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> On-Trip Add-On</button>` : ''}
+                  ${currentUser?.canEditOps ? `<button data-action="cancel-trip" data-booking="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold whitespace-nowrap transition"><i data-lucide="x-circle" class="w-3.5 h-3.5"></i> Cancel Trip</button>` : ''}
+                  <button data-action="group-wa" data-booking="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold whitespace-nowrap transition">
+                    <i data-lucide="message-square-share" class="w-3.5 h-3.5"></i> Group WA
+                  </button>
+                ` : `
+                  ${currentUser?.canEditOps ? `<button data-action="cancel-trip" data-booking="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold whitespace-nowrap transition"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Manage Refunds / Credits</button>` : ''}
+                `}
               </div>
             </div>
             <div class="divide-y divide-slate-100">
@@ -863,7 +939,18 @@ function getLocalTodayStr() {
                 const rem = Math.max(0, v.totalCost - v.paidAmount);
                 const pUser = currentUser || TEAM_DIRECTORY['Anish'];
                 let btn = '<span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-semibold whitespace-nowrap">Voucher Ready</span>';
-                if (v.status === 'pending_verification') {
+                if (isCancelled) {
+                  const rec = (booking.cancellation?.vendorRecoveries || []).find(r => r.vendorId === v.id);
+                  const recMap = {
+                    cash_refund: ['bg-emerald-50 text-emerald-700 border-emerald-200', `Bank Refund ${formatINR(rec?.recoveredAmount || 0)}`],
+                    credit_note: ['bg-indigo-50 text-indigo-700 border-indigo-200', `Credit Note ${formatINR(rec?.recoveredAmount || 0)}`],
+                    wallet_refund: ['bg-cyan-50 text-cyan-700 border-cyan-200', `Wallet ${formatINR(rec?.recoveredAmount || 0)}`],
+                    forfeited: ['bg-slate-100 text-slate-600 border-slate-200', `Forfeited ${formatINR(rec?.recoveredAmount || 0)}`],
+                    pending: ['bg-amber-50 text-amber-800 border-amber-200', 'Refund Pending']
+                  };
+                  const [cls, lbl] = rec ? (recMap[rec.recoveryType] || recMap.pending) : ['bg-rose-50 text-rose-700 border-rose-200', 'Trip Cancelled'];
+                  btn = `<span class="px-2.5 py-1 rounded-lg border ${cls} text-xs font-semibold whitespace-nowrap">${lbl}</span>`;
+                } else if (v.status === 'pending_verification') {
                   btn = pUser.canVerify
                     ? `<button data-action="confirm-quote" data-booking="${booking.id}" data-vendor="${v.id}" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold whitespace-nowrap">Verify &amp; Approve</button>`
                     : '<span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-semibold whitespace-nowrap">Awaiting Ops</span>';
@@ -2520,6 +2607,8 @@ ${url}`;
       } else if (action === 'edit-in-sales') {
         switchTab('sales');
         loadBookingIntoSalesForm(bId);
+      } else if (action === 'cancel-trip') {
+        openCancelTripModal(bId);
       } else if (action === 'add-ontrip') {
         const b = state.bookings.find(x => x.id === bId);
         if (!b) return;
@@ -3237,6 +3326,8 @@ TryTrabby Team`;
         installments: extractSaleInstallments(),
         createdAt: existingBooking?.createdAt || TODAY,
         isLegacy: Boolean(existingBooking?.isLegacy),
+        status: existingBooking?.status,
+        cancellation: existingBooking?.cancellation,
         vendors
       };
 
@@ -3894,6 +3985,185 @@ TryTrabby Team`;
       document.getElementById('modalPettyExpense').classList.add('hidden');
       renderAll();
       showToast(submitNow ? `Logged ${entry.category} & queued for 2-day refund!` : `Saved ${entry.category} as draft.`);
+    });
+
+
+    document.getElementById('btnFilterCancelledTrips')?.addEventListener('click', () => {
+      document.getElementById('pipelineStatusFilter').value = 'cancelled';
+      renderPipeline();
+      lucide.createIcons();
+    });
+
+    function openCancelTripModal(bookingId) {
+      const b = state.bookings.find(x => x.id === bookingId);
+      if (!b) return;
+      modalContext = { bookingId, vendorId: null, payStage: null };
+      const c = b.cancellation || {};
+      const isAlreadyCancelled = b.status === 'cancelled';
+      document.getElementById('cancelModalTitle').textContent = isAlreadyCancelled ? 'Manage Cancellation, Credit Notes & Refunds' : 'Cancel Trip & Track Refunds';
+      document.getElementById('cancelBookingLabel').textContent = `${b.id} • ${b.clientName} (${b.packageTitle || 'Package'})`;
+      document.getElementById('cancelDate').value = c.cancelledAt || TODAY;
+      document.getElementById('cancelReason').value = c.reason || '';
+      document.getElementById('cancelClientPaidDisplay').textContent = formatINR(b.clientPaid || 0);
+      document.getElementById('cancelClientRefund').value = c.clientRefunded || 0;
+      document.getElementById('cancelClientRefundMode').value = c.clientRefundMode || b.receivedIn || 'Savings Account';
+      document.getElementById('cancelClientRefundRef').value = c.clientRefundRef || '';
+      document.getElementById('btnRestoreCancelledTrip').classList.toggle('hidden', !isAlreadyCancelled);
+
+      const existingRecs = Array.isArray(c.vendorRecoveries) ? c.vendorRecoveries : [];
+      const rowsEl = document.getElementById('cancelVendorRows');
+      const vendors = b.vendors || [];
+      if (!vendors.length) {
+        rowsEl.innerHTML = '<div class="text-xs text-slate-500 p-3 rounded-xl bg-slate-50 border border-slate-200">No vendor payouts logged on this trip.</div>';
+      } else {
+        rowsEl.innerHTML = vendors.map(v => {
+          const prev = existingRecs.find(r => r.vendorId === v.id) || {};
+          const paid = Number(v.paidAmount) || 0;
+          const defaultType = prev.recoveryType || (paid > 0 ? 'pending' : 'forfeited');
+          const defaultAmt = prev.recoveredAmount !== undefined ? prev.recoveredAmount : 0;
+          return `
+            <div class="cancel-vendor-row p-3 rounded-xl border border-slate-200 bg-white space-y-2" data-vendor-id="${v.id}" data-vendor-name="${v.name.replace(/"/g, '&quot;')}" data-vendor-type="${v.type}" data-paid="${paid}">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="text-xs font-bold text-slate-900"><span class="uppercase text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 mr-1">${v.type}</span>${v.name}</div>
+                <div class="text-xs text-slate-600">Paid to Vendor: <b class="text-slate-900">${formatINR(paid)}</b></div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                <select class="cv-type px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                  <option value="pending" ${defaultType === 'pending' ? 'selected' : ''}>Pending / Mailed</option>
+                  <option value="cash_refund" ${defaultType === 'cash_refund' ? 'selected' : ''}>Cash / Bank Refund</option>
+                  <option value="credit_note" ${defaultType === 'credit_note' ? 'selected' : ''}>Hotel Credit Note</option>
+                  <option value="wallet_refund" ${defaultType === 'wallet_refund' ? 'selected' : ''}>Ferry Wallet Refund</option>
+                  <option value="forfeited" ${defaultType === 'forfeited' ? 'selected' : ''}>Non-Refundable / Forfeited</option>
+                </select>
+                <input type="number" min="0" value="${defaultAmt}" placeholder="Amount (₹)" class="cv-amt px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg" />
+                <input type="text" value="${(prev.ref || '').replace(/"/g, '&quot;')}" placeholder="Credit Note # / Wallet Ref" class="cv-ref px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg" />
+                <input type="date" value="${prev.expiryDate || ''}" title="Credit Note Expiry (optional)" class="cv-exp px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg" />
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+      updateCancelLiveSummary();
+      document.getElementById('modalCancelTrip').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function readCancelModalPayload(b) {
+      const vendorRecoveries = Array.from(document.querySelectorAll('#cancelVendorRows .cancel-vendor-row')).map(r => ({
+        vendorId: r.dataset.vendorId,
+        vendorName: r.dataset.vendorName,
+        vendorType: r.dataset.vendorType,
+        paidToVendor: Number(r.dataset.paid) || 0,
+        recoveryType: r.querySelector('.cv-type').value,
+        recoveredAmount: Number(r.querySelector('.cv-amt').value) || 0,
+        ref: r.querySelector('.cv-ref').value.trim(),
+        expiryDate: r.querySelector('.cv-exp').value || ''
+      }));
+      return {
+        cancelledAt: document.getElementById('cancelDate').value || TODAY,
+        reason: document.getElementById('cancelReason').value.trim(),
+        clientRefunded: Number(document.getElementById('cancelClientRefund').value) || 0,
+        clientRefundMode: document.getElementById('cancelClientRefundMode').value,
+        clientRefundRef: document.getElementById('cancelClientRefundRef').value.trim(),
+        vendorRecoveries
+      };
+    }
+
+    function updateCancelLiveSummary() {
+      const b = state.bookings.find(x => x.id === modalContext.bookingId);
+      if (!b) return;
+      const payload = readCancelModalPayload(b);
+      const t = computeCancellationTotals(b, payload);
+      document.getElementById('cancelLiveSummary').innerHTML = `
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          <div><span class="text-slate-500">Client Paid:</span> <b>${formatINR(t.clientPaid)}</b></div>
+          <div><span class="text-slate-500">Client Refunded:</span> <b class="text-rose-700">${formatINR(t.clientRefunded)}</b></div>
+          <div><span class="text-slate-500">Paid to Vendors:</span> <b>${formatINR(t.paidToVendors)}</b></div>
+          <div><span class="text-slate-500">Bank Refund Rec'd:</span> <b class="text-emerald-700">${formatINR(t.bankRefunds)}</b></div>
+          <div><span class="text-slate-500">Hotel Credit Notes:</span> <b class="text-indigo-700">${formatINR(t.creditNotes)}</b></div>
+          <div><span class="text-slate-500">Ferry Wallet Credits:</span> <b class="text-cyan-700">${formatINR(t.walletRefunds)}</b></div>
+        </div>
+        <div class="pt-2 border-t border-emerald-200 flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span>Cash Left With Us: <b class="${t.cashLeftWithUs >= 0 ? 'text-emerald-800' : 'text-rose-700'}">${formatINR(t.cashLeftWithUs)}</b></span>
+          <span>Total Value (Cash + Credits): <b class="text-slate-900">${formatINR(t.totalValueWithUs)}</b></span>
+        </div>
+      `;
+    }
+
+    document.getElementById('modalCancelTrip').addEventListener('input', e => {
+      if (e.target.closest('#formCancelTrip')) updateCancelLiveSummary();
+    });
+    document.getElementById('modalCancelTrip').addEventListener('change', e => {
+      if (e.target.classList.contains('cv-type')) {
+        const row = e.target.closest('.cancel-vendor-row');
+        const amtEl = row?.querySelector('.cv-amt');
+        if (amtEl && Number(amtEl.value) === 0 && e.target.value !== 'pending') {
+          amtEl.value = row.dataset.paid || 0;
+        }
+      }
+      if (e.target.closest('#formCancelTrip')) updateCancelLiveSummary();
+    });
+
+    document.getElementById('btnRestoreCancelledTrip').addEventListener('click', () => {
+      const b = state.bookings.find(x => x.id === modalContext.bookingId);
+      if (!b) return;
+      delete b.status;
+      delete b.cancellation;
+      const removedIds1 = (state.ledger || []).filter(t => t.ref === 'CANCEL_CLIENT_' + b.id || String(t.ref || '').startsWith('CANCEL_VND_' + b.id + '_')).map(t => t.id);
+      if (removedIds1.length) state.deletedLedgerIds = Array.from(new Set([...(state.deletedLedgerIds || []), ...removedIds1]));
+      state.ledger = (state.ledger || []).filter(t => t.ref !== 'CANCEL_CLIENT_' + b.id && !String(t.ref || '').startsWith('CANCEL_VND_' + b.id + '_'));
+      saveState();
+      document.getElementById('modalCancelTrip').classList.add('hidden');
+      renderAll();
+      showToast(`Restored ${b.id} to active trips.`);
+    });
+
+    document.getElementById('formCancelTrip').addEventListener('submit', e => {
+      e.preventDefault();
+      const b = state.bookings.find(x => x.id === modalContext.bookingId);
+      if (!b) return;
+      const payload = readCancelModalPayload(b);
+      b.status = 'cancelled';
+      b.cancellation = payload;
+
+      const clientRefKey = 'CANCEL_CLIENT_' + b.id;
+      const removedIds2 = (state.ledger || []).filter(t => t.ref === clientRefKey || String(t.ref || '').startsWith('CANCEL_VND_' + b.id + '_')).map(t => t.id);
+      if (removedIds2.length) state.deletedLedgerIds = Array.from(new Set([...(state.deletedLedgerIds || []), ...removedIds2]));
+      state.ledger = (state.ledger || []).filter(t => t.ref !== clientRefKey && !String(t.ref || '').startsWith('CANCEL_VND_' + b.id + '_'));
+      if (payload.clientRefunded > 0) {
+        state.ledger.unshift({
+          id: 'TXN-' + Date.now() + '-CC',
+          date: payload.cancelledAt,
+          type: 'outflow',
+          bookingId: b.id,
+          party: b.clientName,
+          mode: payload.clientRefundMode,
+          amount: payload.clientRefunded,
+          ref: clientRefKey,
+          description: `Trip Cancellation Refund to Client${payload.clientRefundRef ? ' (' + payload.clientRefundRef + ')' : ''}`
+        });
+      }
+      payload.vendorRecoveries.forEach((vr, idx) => {
+        if (vr.recoveryType === 'cash_refund' && vr.recoveredAmount > 0) {
+          state.ledger.unshift({
+            id: 'TXN-' + Date.now() + '-CV' + idx,
+            date: payload.cancelledAt,
+            type: 'inflow',
+            bookingId: b.id,
+            party: vr.vendorName,
+            mode: payload.clientRefundMode || 'Savings Account',
+            amount: vr.recoveredAmount,
+            ref: 'CANCEL_VND_' + b.id + '_' + vr.vendorId,
+            description: `Vendor Cancellation Cash Refund${vr.ref ? ' (' + vr.ref + ')' : ''}`
+          });
+        }
+      });
+
+      saveState();
+      document.getElementById('modalCancelTrip').classList.add('hidden');
+      renderAll();
+      const t = computeCancellationTotals(b);
+      showToast(`Saved cancellation for ${b.id} • Left With Us: ${formatINR(t.cashLeftWithUs)}`);
     });
 
     document.getElementById('formClearPetty').addEventListener('submit', e => {
