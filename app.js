@@ -402,6 +402,7 @@ function getLocalTodayStr() {
           needsPush = true;
         }
         const { data: cabRows } = await sbClient.from('trytrabby_cab_forms').select('id, data');
+        let cabUpdated = false;
         if (Array.isArray(cabRows) && cabRows.length) {
           const delCabSet = new Set(state.deletedCabIds || []);
           cabRows.forEach(r => {
@@ -410,11 +411,21 @@ function getLocalTodayStr() {
             if (idx >= 0) {
               const localTs = Number(state.cabSheets[idx].updatedAt) || 0;
               const cloudTs = Number(r.data.updatedAt) || 0;
-              if (cloudTs >= localTs) state.cabSheets[idx] = r.data;
+              if (cloudTs > localTs) {
+                state.cabSheets[idx] = r.data;
+                cabUpdated = true;
+              }
             } else {
               state.cabSheets.unshift(r.data);
+              cabUpdated = true;
             }
           });
+        }
+        if (cabUpdated) {
+          if (typeof syncCabSheetsToVendors === 'function') syncCabSheetsToVendors();
+          snapshotHashes(state);
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+          needsPush = true;
         }
         renderAll();
         if (needsPush) setTimeout(() => { syncStateToCloud(); }, 150);
@@ -2267,18 +2278,19 @@ M/S Winking Brain LLP, Sri Vijaya Puram`;
       window.addEventListener('pointerup', endDrag);
     }
 
-    function addCabDutyRow(dateVal = TODAY, routeVal = '', vehVal = 'Cab 4 / Cab 7 Seater') {
+    function addCabDutyRow(dateVal = TODAY, routeVal = '', vehVal = 'Cab 4 / Cab 7 Seater', timeVal = '') {
       const box = document.getElementById('cabDutyRows');
       initCabDutyDragAndDrop();
       const div = document.createElement('div');
-      div.className = 'cab-duty-row flex items-center gap-1.5 bg-slate-50 p-2 rounded-lg border border-slate-200 transition-shadow select-none';
+      div.className = 'cab-duty-row flex flex-wrap sm:flex-nowrap items-center gap-1.5 bg-slate-50 p-2 rounded-lg border border-slate-200 transition-shadow select-none';
       div.innerHTML = `
         <button type="button" class="cd-drag shrink-0 text-slate-400 hover:text-slate-600 cursor-grab active:cursor-grabbing touch-none p-0.5 flex items-center justify-center" title="Drag to reorder" aria-label="Drag to reorder">
           <i data-lucide="grip-vertical" class="w-4 h-4"></i>
         </button>
-        <input type="date" class="cd-date w-[122px] sm:w-[130px] shrink-0 px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" value="${dateVal}" required />
-        <input type="text" class="cd-route flex-1 min-w-0 px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" placeholder="Pickup / Sightseeing route" value="${String(routeVal || '').replace(/"/g, '&quot;')}" required />
-        <select class="cd-veh w-[104px] sm:w-[122px] shrink-0 px-1.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+        <input type="date" class="cd-date w-[118px] sm:w-[126px] shrink-0 px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" value="${dateVal}" required />
+        <input type="time" class="cd-time w-[92px] sm:w-[98px] shrink-0 px-1.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" value="${timeVal}" title="Pickup time (optional)" />
+        <input type="text" class="cd-route flex-1 min-w-[140px] px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" placeholder="Pickup / Sightseeing route" value="${String(routeVal || '').replace(/"/g, '&quot;')}" required />
+        <select class="cd-veh w-[104px] sm:w-[116px] shrink-0 px-1.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
           ${CAB_VEHICLES.map(v => `<option value="${v}" ${v === vehVal ? 'selected' : ''}>${v}</option>`).join('')}
         </select>
         <button type="button" class="cd-del shrink-0 text-slate-400 hover:text-rose-600 p-1 flex justify-center"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
@@ -2303,7 +2315,7 @@ M/S Winking Brain LLP, Sri Vijaya Puram`;
       const baseInp = document.getElementById('shareBaseUrlOverride');
       if (baseInp) baseInp.value = savedBase;
       const url = getCabShareUrl(sheet, savedBase);
-      const dutySummary = sheet.duties.map((d, i) => `${i + 1}. ${formatDateShort(d.date)} (${d.vehicle}): ${d.route}`).join('\n');
+      const dutySummary = sheet.duties.map((d, i) => `${i + 1}. ${formatDateShort(d.date)}${d.pickupTime ? ' • ' + d.pickupTime : ''} (${d.vehicle}): ${d.route}`).join('\n');
       const waText =
 `Hi ${sheet.vendorName},
 
@@ -2339,11 +2351,15 @@ ${url}`;
           <button type="button" class="cab-extra-del text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
-          <div class="sm:col-span-3">
+          <div class="sm:col-span-2">
             <label class="block text-[10px] font-semibold text-slate-600 uppercase">Date</label>
             <input type="date" value="${d.date || TODAY}" class="cp-date w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
           </div>
-          <div class="sm:col-span-3">
+          <div class="sm:col-span-2">
+            <label class="block text-[10px] font-semibold text-slate-600 uppercase">Pickup Time</label>
+            <input type="time" value="${d.pickupTime || ''}" class="cp-time w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" />
+          </div>
+          <div class="sm:col-span-2">
             <label class="block text-[10px] font-semibold text-slate-600 uppercase">Vehicle</label>
             <select class="cp-veh w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">${CAB_VEHICLES.map(v => `<option value="${v}" ${v === d.vehicle ? 'selected' : ''}>${v}</option>`).join('')}</select>
           </div>
@@ -2383,11 +2399,15 @@ ${url}`;
           div.dataset.vehicle = d.vehicle;
           div.dataset.route = d.route;
           div.innerHTML = `
-            <div class="sm:col-span-8">
+            <div class="sm:col-span-6">
               <div class="text-xs font-bold text-slate-900">${formatDateShort(d.date)} • ${d.vehicle}</div>
               <div class="text-xs text-slate-600">${d.route}</div>
             </div>
-            <div class="sm:col-span-4">
+            <div class="sm:col-span-3">
+              <label class="block text-[10px] font-semibold text-slate-500 uppercase">Pickup Time</label>
+              <input type="time" value="${d.pickupTime || ''}" class="cp-time w-full px-2 py-1.5 text-xs sm:text-sm border border-slate-300 rounded-lg bg-white" />
+            </div>
+            <div class="sm:col-span-3">
               <label class="block text-[10px] font-semibold text-slate-500 uppercase">Actual Cost (₹)</label>
               <input type="number" min="0" value="${d.cost || 0}" class="cab-duty-cost w-full px-2.5 py-1.5 text-sm font-semibold border border-slate-300 rounded-lg bg-white" />
             </div>
@@ -3648,6 +3668,7 @@ TryTrabby Team`;
       e.preventDefault();
       const duties = Array.from(document.querySelectorAll('.cab-duty-row')).map(r => ({
         date: r.querySelector('.cd-date').value,
+        pickupTime: r.querySelector('.cd-time')?.value || '',
         route: r.querySelector('.cd-route').value.trim(),
         vehicle: r.querySelector('.cd-veh').value.trim(),
         cost: 0
@@ -3742,9 +3763,11 @@ TryTrabby Team`;
       rowEls.forEach(rowEl => {
         const cost = Number(rowEl.querySelector('.cab-duty-cost').value) || 0;
         sum += cost;
+        const pickupTime = rowEl.querySelector('.cp-time')?.value || '';
         if (rowEl.classList.contains('cab-portal-extra')) {
           updatedDuties.push({
             date: rowEl.querySelector('.cp-date').value,
+            pickupTime,
             vehicle: rowEl.querySelector('.cp-veh').value.trim() || 'AC Cab',
             route: rowEl.querySelector('.cp-route').value.trim() || 'Additional On-Trip Cab',
             cost,
@@ -3753,6 +3776,7 @@ TryTrabby Team`;
         } else {
           updatedDuties.push({
             date: rowEl.dataset.date,
+            pickupTime,
             vehicle: rowEl.dataset.vehicle,
             route: rowEl.dataset.route,
             cost
@@ -3886,8 +3910,9 @@ TryTrabby Team`;
             <button type="button" class="vp-del text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
-            <input type="date" value="${d.date || TODAY}" class="vp-date sm:col-span-3 w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
-            <select class="vp-veh sm:col-span-3 w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">${CAB_VEHICLES.map(v => `<option value="${v}" ${v === d.vehicle ? 'selected' : ''}>${v}</option>`).join('')}</select>
+            <input type="date" value="${d.date || TODAY}" class="vp-date sm:col-span-2 w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
+            <input type="time" value="${d.pickupTime || ''}" class="vp-time sm:col-span-2 w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" title="Pickup Time" />
+            <select class="vp-veh sm:col-span-2 w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">${CAB_VEHICLES.map(v => `<option value="${v}" ${v === d.vehicle ? 'selected' : ''}>${v}</option>`).join('')}</select>
             <input type="text" value="${(d.route || '').replace(/"/g, '&quot;')}" placeholder="Extra Trip / Route" class="vp-route sm:col-span-4 w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
             <input type="number" min="0" value="${d.cost || 0}" placeholder="₹" class="vp-cost sm:col-span-2 w-full px-2 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg bg-white" />
           </div>`;
@@ -3906,13 +3931,19 @@ TryTrabby Team`;
           div.className = 'vp-row p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2';
           div.dataset.date = d.date; div.dataset.vehicle = d.vehicle; div.dataset.route = d.route;
           div.innerHTML = `
-            <div>
+            <div class="flex-1 min-w-0">
               <div class="text-xs font-bold text-slate-900">${formatDateShort(d.date)} • ${d.vehicle}</div>
               <div class="text-xs text-slate-600">${d.route}</div>
             </div>
-            <div class="w-full sm:w-32">
-              <label class="block text-[10px] font-semibold text-slate-500 uppercase">Actual Cost (₹)</label>
-              <input type="number" min="0" value="${d.cost || 0}" class="vp-cost w-full px-2.5 py-1.5 text-sm font-semibold border border-slate-300 rounded-lg bg-white" />
+            <div class="flex items-end gap-2 w-full sm:w-auto">
+              <div class="flex-1 sm:w-28">
+                <label class="block text-[10px] font-semibold text-slate-500 uppercase">Pickup Time</label>
+                <input type="time" value="${d.pickupTime || ''}" class="vp-time w-full px-2 py-1.5 text-xs sm:text-sm border border-slate-300 rounded-lg bg-white" />
+              </div>
+              <div class="flex-1 sm:w-28">
+                <label class="block text-[10px] font-semibold text-slate-500 uppercase">Actual Cost (₹)</label>
+                <input type="number" min="0" value="${d.cost || 0}" class="vp-cost w-full px-2.5 py-1.5 text-sm font-semibold border border-slate-300 rounded-lg bg-white" />
+              </div>
             </div>`;
           div.querySelector('.vp-cost').addEventListener('input', recalcVp);
           list.appendChild(div);
@@ -3926,15 +3957,17 @@ TryTrabby Team`;
         list.querySelectorAll('.vp-row').forEach(r => {
           const cost = Number(r.querySelector('.vp-cost').value) || 0;
           sum += cost;
+          const pickupTime = r.querySelector('.vp-time')?.value || '';
           if (r.classList.contains('vp-extra')) {
-            duties.push({ date: r.querySelector('.vp-date').value, vehicle: r.querySelector('.vp-veh').value.trim() || 'AC Cab', route: r.querySelector('.vp-route').value.trim() || 'Additional Cab', cost, isAdditional: true });
+            duties.push({ date: r.querySelector('.vp-date').value, pickupTime, vehicle: r.querySelector('.vp-veh').value.trim() || 'AC Cab', route: r.querySelector('.vp-route').value.trim() || 'Additional Cab', cost, isAdditional: true });
           } else {
-            duties.push({ date: r.dataset.date, vehicle: r.dataset.vehicle, route: r.dataset.route, cost });
+            duties.push({ date: r.dataset.date, pickupTime, vehicle: r.dataset.vehicle, route: r.dataset.route, cost });
           }
         });
         sheet.duties = duties;
         sheet.totalCost = sum;
         sheet.driverInfo = document.getElementById('vpDriver').value.trim();
+        sheet.updatedAt = Date.now();
         if (isSubmit) {
           sheet.status = 'sent_for_payment';
           sheet.submittedAt = TODAY;
@@ -3963,7 +3996,7 @@ TryTrabby Team`;
       document.getElementById('btnVpSubmitPay').addEventListener('click', () => {
         const updated = collectVpSheet(true);
         if (sbClient) {
-          sbClient.from('trytrabby_cab_forms').upsert({ id: updated.id, booking_id: updated.bookingId, data: updated, updated_at: new Date().toISOString() }).catch(() => {});
+          try { sbClient.from('trytrabby_cab_forms').upsert({ id: updated.id, booking_id: updated.bookingId, data: updated, updated_at: new Date().toISOString() }).then(() => {}, () => {}); } catch (err) {}
         }
         const base = window.location.href.split('?')[0].split('#')[0];
         const payload = btoa(unescape(encodeURIComponent(JSON.stringify(updated))));
@@ -3991,10 +4024,13 @@ TryTrabby Team`;
           if (savedDraft) sheet = JSON.parse(savedDraft);
         } catch (e) {}
       }
-      if (sheet) {
+      if (sheet && cabDataRaw) {
         try {
           const savedDraft = localStorage.getItem('trytrabby_vendor_draft_' + cabFormId);
-          if (savedDraft) sheet = JSON.parse(savedDraft);
+          if (savedDraft) {
+            const draftObj = JSON.parse(savedDraft);
+            if ((Number(draftObj.updatedAt) || 0) >= (Number(sheet.updatedAt) || 0)) sheet = draftObj;
+          }
         } catch (e) {}
         launchVendorOnlyPage(sheet);
         return;
