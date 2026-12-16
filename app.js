@@ -234,6 +234,7 @@ function getLocalTodayStr() {
 
     let state = loadState();
     let activeTab = 'radar';
+    let pipelineMode = 'active';
     let modalContext = { bookingId: null, vendorId: null, payStage: null };
     let activeAcctCard = null;
 
@@ -764,7 +765,8 @@ function getLocalTodayStr() {
     function computeCancellationTotals(b, overrideCancel = null) {
       const c = overrideCancel || b.cancellation || {};
       const clientPaid = Number(b.clientPaid) || 0;
-      const clientRefunded = Number(c.clientRefunded) || 0;
+      const clientEligible = c.clientEligible ? c.clientEligible === 'eligible' : (Number(c.clientRefunded) || 0) > 0;
+      const clientRefunded = clientEligible ? (Number(c.clientRefunded) || 0) : 0;
       const paidToVendors = (b.vendors || []).reduce((s, v) => s + (Number(v.paidAmount) || 0), 0);
       const recs = Array.isArray(c.vendorRecoveries) ? c.vendorRecoveries : [];
       let bankRefunds = 0, creditNotes = 0, walletRefunds = 0, forfeited = 0, pendingCount = 0;
@@ -778,7 +780,7 @@ function getLocalTodayStr() {
       });
       const cashLeftWithUs = clientPaid - clientRefunded - paidToVendors + bankRefunds;
       const totalValueWithUs = cashLeftWithUs + creditNotes + walletRefunds;
-      return { clientPaid, clientRefunded, paidToVendors, bankRefunds, creditNotes, walletRefunds, forfeited, pendingCount, cashLeftWithUs, totalValueWithUs };
+      return { clientPaid, clientEligible, clientRefunded, paidToVendors, bankRefunds, creditNotes, walletRefunds, forfeited, pendingCount, cashLeftWithUs, totalValueWithUs };
     }
 
     function renderPipeline() {
@@ -788,61 +790,113 @@ function getLocalTodayStr() {
       const islandFilter = document.getElementById('pipelineIslandFilter').value;
       const clientFilter = document.getElementById('pipelineClientFilter').value;
       const windowFilter = document.getElementById('pipelineWindowFilter').value;
+      const cRecoveryFilter = document.getElementById('cancelRecoveryFilter')?.value || 'all';
+      const cClientEligFilter = document.getElementById('cancelClientEligFilter')?.value || 'all';
+      const cServiceFilter = document.getElementById('cancelServiceFilter')?.value || 'all';
+      const cIslandFilter = document.getElementById('cancelIslandFilter')?.value || 'all';
 
+      document.getElementById('activeFiltersWrap')?.classList.toggle('hidden', pipelineMode !== 'active');
+      document.getElementById('cancelledFiltersWrap')?.classList.toggle('hidden', pipelineMode !== 'cancelled');
+      const pipeSearchEl = document.getElementById('pipelineSearch');
+      if (pipeSearchEl) {
+        pipeSearchEl.placeholder = pipelineMode === 'cancelled'
+          ? 'Search cancelled client, ID, credit note #...'
+          : 'Search client, ID, hotel, ferry...';
+      }
+
+      const activeBookings = state.bookings.filter(b => b.status !== 'cancelled');
       const cancelledBookings = state.bookings.filter(b => b.status === 'cancelled');
+      const activeCountEl = document.getElementById('pipeActiveCount');
+      const cancelCountEl = document.getElementById('pipeCancelledCount');
+      if (activeCountEl) activeCountEl.textContent = String(activeBookings.length);
+      if (cancelCountEl) cancelCountEl.textContent = String(cancelledBookings.length);
+
+      const btnAct = document.getElementById('btnPipeTabActive');
+      const btnCan = document.getElementById('btnPipeTabCancelled');
+      if (btnAct && btnCan) {
+        btnAct.className = pipelineMode === 'active'
+          ? 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-xs transition'
+          : 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+        btnCan.className = pipelineMode === 'cancelled'
+          ? 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-rose-700 shadow-xs transition'
+          : 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+      }
+
       const cancelBar = document.getElementById('pipelineCancelSummaryBar');
       if (cancelBar) {
-        cancelBar.classList.toggle('hidden', cancelledBookings.length === 0);
-        if (cancelledBookings.length > 0) {
-          let sumCash = 0, sumCredits = 0, sumWallets = 0;
+        cancelBar.classList.toggle('hidden', pipelineMode !== 'cancelled');
+        if (pipelineMode === 'cancelled') {
+          let sumCash = 0, sumCredits = 0, sumWallets = 0, sumPending = 0;
           cancelledBookings.forEach(cb => {
             const t = computeCancellationTotals(cb);
             sumCash += t.cashLeftWithUs;
             sumCredits += t.creditNotes;
             sumWallets += t.walletRefunds;
+            sumPending += t.pendingCount;
           });
           document.getElementById('cancelSummaryCount').textContent = String(cancelledBookings.length);
           document.getElementById('cancelSummaryCashLeft').textContent = formatINR(sumCash);
           document.getElementById('cancelSummaryCredits').textContent = formatINR(sumCredits);
           document.getElementById('cancelSummaryWallets').textContent = formatINR(sumWallets);
+          const pendEl = document.getElementById('cancelSummaryPending');
+          if (pendEl) pendEl.textContent = String(sumPending);
         }
       }
 
       const container = document.getElementById('pipelineContainer');
       const cards = state.bookings.map(b => {
         const isCancelled = b.status === 'cancelled';
-        if (statusFilter === 'cancelled' && !isCancelled) return { booking: b, vendors: [], showEmptyLegacy: false };
-        const clientDue = Math.max(0, b.sellingPrice - b.clientPaid);
-        if (clientFilter === 'due' && clientDue <= 0) return { booking: b, vendors: [] };
-        if (clientFilter === 'paid' && clientDue > 0) return { booking: b, vendors: [] };
+        if (pipelineMode === 'active' && isCancelled) return { booking: b, vendors: [], showEmptyLegacy: false };
+        if (pipelineMode === 'cancelled' && !isCancelled) return { booking: b, vendors: [], showEmptyLegacy: false };
         if (GLOBAL_RANGE.isRange) {
-          if (b.startDate < GLOBAL_RANGE.from || b.startDate > GLOBAL_RANGE.to) return { booking: b, vendors: [] };
+          if (b.startDate < GLOBAL_RANGE.from || b.startDate > GLOBAL_RANGE.to) return { booking: b, vendors: [], showEmptyLegacy: false };
         }
-        const arrDays = diffDays(TODAY, b.startDate);
-        if (windowFilter === '7d' && (arrDays < 0 || arrDays > 7)) return { booking: b, vendors: [] };
-        if (windowFilter === '15d' && (arrDays < 0 || arrDays > 15)) return { booking: b, vendors: [] };
-        if (windowFilter === 'custom') {
-          const dFrom = document.getElementById('pipelineDateFrom').value;
-          const dTo = document.getElementById('pipelineDateTo').value;
-          if (dFrom && dTo) {
-            if (b.startDate < dFrom || b.startDate > dTo) return { booking: b, vendors: [] };
-          } else if (dFrom) {
-            if (b.startDate !== dFrom) return { booking: b, vendors: [] };
-          } else if (dTo) {
-            if (b.startDate > dTo) return { booking: b, vendors: [] };
+        if (isCancelled) {
+          const cElig = b.cancellation?.clientEligible || 'ineligible';
+          if (cClientEligFilter !== 'all' && cElig !== cClientEligFilter) return { booking: b, vendors: [], showEmptyLegacy: false };
+        } else {
+          const clientDue = Math.max(0, b.sellingPrice - b.clientPaid);
+          if (clientFilter === 'due' && clientDue <= 0) return { booking: b, vendors: [], showEmptyLegacy: false };
+          if (clientFilter === 'paid' && clientDue > 0) return { booking: b, vendors: [], showEmptyLegacy: false };
+          const arrDays = diffDays(TODAY, b.startDate);
+          if (windowFilter === '7d' && (arrDays < 0 || arrDays > 7)) return { booking: b, vendors: [], showEmptyLegacy: false };
+          if (windowFilter === '15d' && (arrDays < 0 || arrDays > 15)) return { booking: b, vendors: [], showEmptyLegacy: false };
+          if (windowFilter === 'custom') {
+            const dFrom = document.getElementById('pipelineDateFrom').value;
+            const dTo = document.getElementById('pipelineDateTo').value;
+            if (dFrom && dTo) {
+              if (b.startDate < dFrom || b.startDate > dTo) return { booking: b, vendors: [], showEmptyLegacy: false };
+            } else if (dFrom) {
+              if (b.startDate !== dFrom) return { booking: b, vendors: [], showEmptyLegacy: false };
+            } else if (dTo) {
+              if (b.startDate > dTo) return { booking: b, vendors: [], showEmptyLegacy: false };
+            }
           }
         }
 
         const matchingVendors = b.vendors.filter(v => {
-          const matchStatus = statusFilter === 'all' || statusFilter === 'cancelled' || v.status === statusFilter;
+          if (isCancelled) {
+            if (!((v.type === 'hotel' || v.type === 'ferry') && (Number(v.paidAmount) || 0) > 0)) return false;
+            const rec = (b.cancellation?.vendorRecoveries || []).find(r => r.vendorId === v.id);
+            const recType = rec?.recoveryType || 'pending';
+            const matchRec = cRecoveryFilter === 'all' || recType === cRecoveryFilter;
+            const matchType = cServiceFilter === 'all' || v.type === cServiceFilter;
+            const matchIsland = cIslandFilter === 'all' || (v.location || '').toLowerCase().includes(cIslandFilter);
+            const hay = `${b.id} ${b.clientName} ${b.packageTitle} ${v.name} ${v.location} ${rec?.creditNoteRef || ''}`.toLowerCase();
+            const matchQ = !q || hay.includes(q);
+            return matchRec && matchType && matchIsland && matchQ;
+          }
+          const matchStatus = statusFilter === 'all' || v.status === statusFilter;
           const matchType = typeFilter === 'all' || v.type === typeFilter;
-          const matchIsland = islandFilter === 'all' || v.location.toLowerCase().includes(islandFilter);
+          const matchIsland = islandFilter === 'all' || (v.location || '').toLowerCase().includes(islandFilter);
           const hay = `${b.id} ${b.clientName} ${b.packageTitle} ${v.name} ${v.location}`.toLowerCase();
           const matchQ = !q || hay.includes(q);
           return matchStatus && matchType && matchIsland && matchQ;
         });
         const hayBooking = `${b.id} ${b.clientName} ${b.packageTitle || ''} ${b.salesExec || ''}`.toLowerCase();
-        const showEmptyLegacy = (Boolean(b.isLegacy) || (statusFilter === 'cancelled' && isCancelled)) && b.vendors.length === 0 && (statusFilter === 'all' || statusFilter === 'cancelled') && typeFilter === 'all' && islandFilter === 'all' && (!q || hayBooking.includes(q));
+        const showEmptyLegacy = isCancelled
+          ? (matchingVendors.length === 0 && cRecoveryFilter === 'all' && cServiceFilter === 'all' && cIslandFilter === 'all' && (!q || hayBooking.includes(q)))
+          : (Boolean(b.isLegacy) && matchingVendors.length === 0 && b.vendors.length === 0 && statusFilter === 'all' && typeFilter === 'all' && islandFilter === 'all' && (!q || hayBooking.includes(q)));
         return { booking: b, vendors: matchingVendors, showEmptyLegacy };
       }).filter(x => x.vendors.length > 0 || x.showEmptyLegacy);
 
@@ -908,7 +962,7 @@ function getLocalTodayStr() {
 
               ${isCancelled ? `
                 <div class="bg-white rounded-xl p-3 border border-rose-200 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                  <div><span class="block text-[10px] font-semibold uppercase text-slate-400">Refunded to Client</span><span class="font-bold text-rose-700">${formatINR(cTotals.clientRefunded)}</span></div>
+                  <div><span class="block text-[10px] font-semibold uppercase text-slate-400">Client Refund</span><span class="font-bold ${cTotals.clientEligible ? 'text-rose-700' : 'text-slate-600'}">${cTotals.clientEligible ? formatINR(cTotals.clientRefunded) : 'Ineligible (₹0)'}</span></div>
                   <div><span class="block text-[10px] font-semibold uppercase text-slate-400">Bank Refund Rec'd</span><span class="font-bold text-emerald-700">${formatINR(cTotals.bankRefunds)}</span></div>
                   <div><span class="block text-[10px] font-semibold uppercase text-slate-400">Hotel Credit Notes</span><span class="font-bold text-indigo-700">${formatINR(cTotals.creditNotes)}</span></div>
                   <div><span class="block text-[10px] font-semibold uppercase text-slate-400">Ferry Wallet Credits</span><span class="font-bold text-cyan-700">${formatINR(cTotals.walletRefunds)}</span></div>
@@ -934,7 +988,7 @@ function getLocalTodayStr() {
               </div>
             </div>
             <div class="divide-y divide-slate-100">
-              ${vendors.length === 0 ? `<div class="p-4 sm:px-5 text-xs text-slate-500">Cab duty sheet created — awaiting cab vendor bill or Sales handover details via <b>Edit Trip</b>.</div>` : ''}
+              ${vendors.length === 0 ? `<div class="p-4 sm:px-5 text-xs text-slate-500">${isCancelled ? 'No paid hotel or ferry advances on this cancelled trip.' : 'Cab duty sheet created — awaiting cab vendor bill or Sales handover details via <b>Edit Trip</b>.'}</div>` : ''}
               ${vendors.map(v => {
                 const rem = Math.max(0, v.totalCost - v.paidAmount);
                 const pUser = currentUser || TEAM_DIRECTORY['Anish'];
@@ -944,9 +998,9 @@ function getLocalTodayStr() {
                   const recMap = {
                     cash_refund: ['bg-emerald-50 text-emerald-700 border-emerald-200', `Bank Refund ${formatINR(rec?.recoveredAmount || 0)}`],
                     credit_note: ['bg-indigo-50 text-indigo-700 border-indigo-200', `Credit Note ${formatINR(rec?.recoveredAmount || 0)}`],
-                    wallet_refund: ['bg-cyan-50 text-cyan-700 border-cyan-200', `Wallet ${formatINR(rec?.recoveredAmount || 0)}`],
+                    wallet_refund: ['bg-cyan-50 text-cyan-700 border-cyan-200', `Credited to Wallet ${formatINR(rec?.recoveredAmount || 0)}`],
                     forfeited: ['bg-slate-100 text-slate-600 border-slate-200', `Forfeited ${formatINR(rec?.recoveredAmount || 0)}`],
-                    pending: ['bg-amber-50 text-amber-800 border-amber-200', 'Refund Pending']
+                    pending: ['bg-amber-50 text-amber-800 border-amber-200', 'Pending / Mailed']
                   };
                   const [cls, lbl] = rec ? (recMap[rec.recoveryType] || recMap.pending) : ['bg-rose-50 text-rose-700 border-rose-200', 'Trip Cancelled'];
                   btn = `<span class="px-2.5 py-1 rounded-lg border ${cls} text-xs font-semibold whitespace-nowrap">${lbl}</span>`;
@@ -2420,7 +2474,8 @@ ${url}`;
     document.getElementById('btnMobImportCsv').addEventListener('click', () => document.getElementById('btnOpenImportCsv').click());
 
     document.getElementById('btnTogglePipeFilters').addEventListener('click', () => {
-      document.getElementById('pipelineFiltersPanel').classList.toggle('hidden');
+      const targetId = pipelineMode === 'cancelled' ? 'cancelledFiltersPanel' : 'pipelineFiltersPanel';
+      document.getElementById(targetId)?.classList.toggle('hidden');
     });
     document.getElementById('btnToggleRadarFilters').addEventListener('click', () => {
       document.getElementById('radarFiltersPanel').classList.toggle('hidden');
@@ -2515,8 +2570,8 @@ ${url}`;
     });
 
     document.getElementById('pipelineSearch').addEventListener('input', renderPipeline);
-    ['pipelineStatusFilter', 'pipelineTypeFilter', 'pipelineIslandFilter', 'pipelineClientFilter'].forEach(id => {
-      document.getElementById(id).addEventListener('change', renderPipeline);
+    ['pipelineStatusFilter', 'pipelineTypeFilter', 'pipelineIslandFilter', 'pipelineClientFilter', 'cancelRecoveryFilter', 'cancelClientEligFilter', 'cancelServiceFilter', 'cancelIslandFilter'].forEach(id => {
+      document.getElementById(id)?.addEventListener('change', () => { renderPipeline(); lucide.createIcons(); });
     });
     document.getElementById('pipelineWindowFilter').addEventListener('change', e => {
       const box = document.getElementById('pipelineCustomDateBox');
@@ -3988,11 +4043,55 @@ TryTrabby Team`;
     });
 
 
-    document.getElementById('btnFilterCancelledTrips')?.addEventListener('click', () => {
-      document.getElementById('pipelineStatusFilter').value = 'cancelled';
+    document.getElementById('btnPipeTabActive')?.addEventListener('click', () => {
+      pipelineMode = 'active';
       renderPipeline();
       lucide.createIcons();
     });
+    document.getElementById('btnPipeTabCancelled')?.addEventListener('click', () => {
+      pipelineMode = 'cancelled';
+      renderPipeline();
+      lucide.createIcons();
+    });
+
+    function syncCancelClientEligibleUI() {
+      const isElig = document.getElementById('cancelClientEligible').value === 'eligible';
+      document.getElementById('cancelClientRefundFields').classList.toggle('hidden', !isElig);
+    }
+    document.getElementById('cancelClientEligible')?.addEventListener('change', () => {
+      syncCancelClientEligibleUI();
+      updateCancelLiveSummary();
+    });
+
+    function syncCancelVendorRowUI(rowEl) {
+      if (!rowEl) return;
+      const typ = rowEl.querySelector('.cv-type').value;
+      const detailsWrap = rowEl.querySelector('.cv-details');
+      const amtWrap = rowEl.querySelector('.cv-amt-wrap');
+      const refWrap = rowEl.querySelector('.cv-ref-wrap');
+      const expWrap = rowEl.querySelector('.cv-exp-wrap');
+      const amtLbl = rowEl.querySelector('.cv-amt-lbl');
+      const refInp = rowEl.querySelector('.cv-ref');
+
+      const showDetails = typ === 'cash_refund' || typ === 'credit_note' || typ === 'wallet_refund';
+      detailsWrap.classList.toggle('hidden', !showDetails);
+      if (!showDetails) return;
+
+      amtWrap.classList.remove('hidden');
+      refWrap.classList.remove('hidden');
+      expWrap.classList.toggle('hidden', typ !== 'credit_note');
+
+      if (typ === 'wallet_refund') {
+        amtLbl.textContent = 'Amount Credited to Wallet (₹)';
+        refInp.placeholder = 'Wallet Ref / Txn ID (Optional)';
+      } else if (typ === 'credit_note') {
+        amtLbl.textContent = 'Credit Note Value (₹)';
+        refInp.placeholder = 'Credit Note #';
+      } else {
+        amtLbl.textContent = 'Bank Refund Amount (₹)';
+        refInp.placeholder = 'Bank / UTR Ref';
+      }
+    }
 
     function openCancelTripModal(bookingId) {
       const b = state.bookings.find(x => x.id === bookingId);
@@ -4000,48 +4099,71 @@ TryTrabby Team`;
       modalContext = { bookingId, vendorId: null, payStage: null };
       const c = b.cancellation || {};
       const isAlreadyCancelled = b.status === 'cancelled';
+      const isElig = c.clientEligible ? c.clientEligible === 'eligible' : (Number(c.clientRefunded) || 0) > 0;
+
       document.getElementById('cancelModalTitle').textContent = isAlreadyCancelled ? 'Manage Cancellation, Credit Notes & Refunds' : 'Cancel Trip & Track Refunds';
       document.getElementById('cancelBookingLabel').textContent = `${b.id} • ${b.clientName} (${b.packageTitle || 'Package'})`;
       document.getElementById('cancelDate').value = c.cancelledAt || TODAY;
       document.getElementById('cancelReason').value = c.reason || '';
       document.getElementById('cancelClientPaidDisplay').textContent = formatINR(b.clientPaid || 0);
+      document.getElementById('cancelClientEligible').value = isElig ? 'eligible' : 'ineligible';
       document.getElementById('cancelClientRefund').value = c.clientRefunded || 0;
       document.getElementById('cancelClientRefundMode').value = c.clientRefundMode || b.receivedIn || 'Savings Account';
       document.getElementById('cancelClientRefundRef').value = c.clientRefundRef || '';
       document.getElementById('btnRestoreCancelledTrip').classList.toggle('hidden', !isAlreadyCancelled);
+      syncCancelClientEligibleUI();
 
       const existingRecs = Array.isArray(c.vendorRecoveries) ? c.vendorRecoveries : [];
       const rowsEl = document.getElementById('cancelVendorRows');
-      const vendors = b.vendors || [];
-      if (!vendors.length) {
-        rowsEl.innerHTML = '<div class="text-xs text-slate-500 p-3 rounded-xl bg-slate-50 border border-slate-200">No vendor payouts logged on this trip.</div>';
+      const eligibleVendors = (b.vendors || []).filter(v => (v.type === 'hotel' || v.type === 'ferry') && (Number(v.paidAmount) || 0) > 0);
+      if (!eligibleVendors.length) {
+        rowsEl.innerHTML = '<div class="text-xs text-slate-500 p-3 rounded-xl bg-slate-50 border border-slate-200">No paid hotel or ferry advances to recover on this trip. (Cabs &amp; extra services are not paid in advance.)</div>';
       } else {
-        rowsEl.innerHTML = vendors.map(v => {
+        rowsEl.innerHTML = eligibleVendors.map(v => {
           const prev = existingRecs.find(r => r.vendorId === v.id) || {};
           const paid = Number(v.paidAmount) || 0;
-          const defaultType = prev.recoveryType || (paid > 0 ? 'pending' : 'forfeited');
+          const defaultType = prev.recoveryType || 'pending';
           const defaultAmt = prev.recoveredAmount !== undefined ? prev.recoveredAmount : 0;
+          const opts = v.type === 'ferry'
+            ? `
+              <option value="pending" ${defaultType === 'pending' ? 'selected' : ''}>Pending / Mailed</option>
+              <option value="wallet_refund" ${defaultType === 'wallet_refund' ? 'selected' : ''}>Credited to Wallet</option>
+              <option value="cash_refund" ${defaultType === 'cash_refund' ? 'selected' : ''}>Cash / Bank Refund</option>
+              <option value="forfeited" ${defaultType === 'forfeited' ? 'selected' : ''}>Non-Refundable / Forfeited</option>
+            `
+            : `
+              <option value="pending" ${defaultType === 'pending' ? 'selected' : ''}>Pending / Mailed</option>
+              <option value="credit_note" ${defaultType === 'credit_note' ? 'selected' : ''}>Hotel Credit Note</option>
+              <option value="cash_refund" ${defaultType === 'cash_refund' ? 'selected' : ''}>Cash / Bank Refund</option>
+              <option value="forfeited" ${defaultType === 'forfeited' ? 'selected' : ''}>Non-Refundable / Forfeited</option>
+            `;
           return `
-            <div class="cancel-vendor-row p-3 rounded-xl border border-slate-200 bg-white space-y-2" data-vendor-id="${v.id}" data-vendor-name="${v.name.replace(/"/g, '&quot;')}" data-vendor-type="${v.type}" data-paid="${paid}">
+            <div class="cancel-vendor-row p-3 rounded-xl border border-slate-200 bg-white space-y-2.5" data-vendor-id="${v.id}" data-vendor-name="${v.name.replace(/"/g, '&quot;')}" data-vendor-type="${v.type}" data-paid="${paid}">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="text-xs font-bold text-slate-900"><span class="uppercase text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 mr-1">${v.type}</span>${v.name}</div>
-                <div class="text-xs text-slate-600">Paid to Vendor: <b class="text-slate-900">${formatINR(paid)}</b></div>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs text-slate-600">Paid: <b class="text-slate-900">${formatINR(paid)}</b></span>
+                  <select class="cv-type px-2.5 py-1.5 text-xs font-medium border border-slate-300 rounded-lg bg-white">${opts}</select>
+                </div>
               </div>
-              <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
-                <select class="cv-type px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
-                  <option value="pending" ${defaultType === 'pending' ? 'selected' : ''}>Pending / Mailed</option>
-                  <option value="cash_refund" ${defaultType === 'cash_refund' ? 'selected' : ''}>Cash / Bank Refund</option>
-                  <option value="credit_note" ${defaultType === 'credit_note' ? 'selected' : ''}>Hotel Credit Note</option>
-                  <option value="wallet_refund" ${defaultType === 'wallet_refund' ? 'selected' : ''}>Ferry Wallet Refund</option>
-                  <option value="forfeited" ${defaultType === 'forfeited' ? 'selected' : ''}>Non-Refundable / Forfeited</option>
-                </select>
-                <input type="number" min="0" value="${defaultAmt}" placeholder="Amount (₹)" class="cv-amt px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg" />
-                <input type="text" value="${(prev.ref || '').replace(/"/g, '&quot;')}" placeholder="Credit Note # / Wallet Ref" class="cv-ref px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg" />
-                <input type="date" value="${prev.expiryDate || ''}" title="Credit Note Expiry (optional)" class="cv-exp px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg" />
+              <div class="cv-details hidden grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 border-t border-slate-100">
+                <div class="cv-amt-wrap">
+                  <label class="cv-amt-lbl block text-[10px] font-semibold text-slate-600 mb-1">Amount (₹)</label>
+                  <input type="number" min="0" value="${defaultAmt}" class="cv-amt w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg" />
+                </div>
+                <div class="cv-ref-wrap">
+                  <label class="block text-[10px] font-semibold text-slate-600 mb-1">Reference</label>
+                  <input type="text" value="${(prev.ref || '').replace(/"/g, '&quot;')}" placeholder="Ref #" class="cv-ref w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg" />
+                </div>
+                <div class="cv-exp-wrap hidden">
+                  <label class="block text-[10px] font-semibold text-slate-600 mb-1">Credit Expiry (Optional)</label>
+                  <input type="date" value="${prev.expiryDate || ''}" class="cv-exp w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg" />
+                </div>
               </div>
             </div>
           `;
         }).join('');
+        rowsEl.querySelectorAll('.cancel-vendor-row').forEach(syncCancelVendorRowUI);
       }
       updateCancelLiveSummary();
       document.getElementById('modalCancelTrip').classList.remove('hidden');
@@ -4049,22 +4171,30 @@ TryTrabby Team`;
     }
 
     function readCancelModalPayload(b) {
-      const vendorRecoveries = Array.from(document.querySelectorAll('#cancelVendorRows .cancel-vendor-row')).map(r => ({
-        vendorId: r.dataset.vendorId,
-        vendorName: r.dataset.vendorName,
-        vendorType: r.dataset.vendorType,
-        paidToVendor: Number(r.dataset.paid) || 0,
-        recoveryType: r.querySelector('.cv-type').value,
-        recoveredAmount: Number(r.querySelector('.cv-amt').value) || 0,
-        ref: r.querySelector('.cv-ref').value.trim(),
-        expiryDate: r.querySelector('.cv-exp').value || ''
-      }));
+      const eligible = document.getElementById('cancelClientEligible').value;
+      const isElig = eligible === 'eligible';
+      const vendorRecoveries = Array.from(document.querySelectorAll('#cancelVendorRows .cancel-vendor-row')).map(r => {
+        const typ = r.querySelector('.cv-type').value;
+        const paid = Number(r.dataset.paid) || 0;
+        const amt = (typ === 'pending') ? 0 : (typ === 'forfeited' ? paid : (Number(r.querySelector('.cv-amt').value) || 0));
+        return {
+          vendorId: r.dataset.vendorId,
+          vendorName: r.dataset.vendorName,
+          vendorType: r.dataset.vendorType,
+          paidToVendor: paid,
+          recoveryType: typ,
+          recoveredAmount: amt,
+          ref: typ === 'pending' || typ === 'forfeited' ? '' : r.querySelector('.cv-ref').value.trim(),
+          expiryDate: typ === 'credit_note' ? (r.querySelector('.cv-exp').value || '') : ''
+        };
+      });
       return {
         cancelledAt: document.getElementById('cancelDate').value || TODAY,
         reason: document.getElementById('cancelReason').value.trim(),
-        clientRefunded: Number(document.getElementById('cancelClientRefund').value) || 0,
-        clientRefundMode: document.getElementById('cancelClientRefundMode').value,
-        clientRefundRef: document.getElementById('cancelClientRefundRef').value.trim(),
+        clientEligible: eligible,
+        clientRefunded: isElig ? (Number(document.getElementById('cancelClientRefund').value) || 0) : 0,
+        clientRefundMode: isElig ? document.getElementById('cancelClientRefundMode').value : '',
+        clientRefundRef: isElig ? document.getElementById('cancelClientRefundRef').value.trim() : '',
         vendorRecoveries
       };
     }
@@ -4077,7 +4207,7 @@ TryTrabby Team`;
       document.getElementById('cancelLiveSummary').innerHTML = `
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
           <div><span class="text-slate-500">Client Paid:</span> <b>${formatINR(t.clientPaid)}</b></div>
-          <div><span class="text-slate-500">Client Refunded:</span> <b class="text-rose-700">${formatINR(t.clientRefunded)}</b></div>
+          <div><span class="text-slate-500">Client Refund:</span> <b class="${t.clientEligible ? 'text-rose-700' : 'text-slate-600'}">${t.clientEligible ? formatINR(t.clientRefunded) : 'Ineligible (₹0)'}</b></div>
           <div><span class="text-slate-500">Paid to Vendors:</span> <b>${formatINR(t.paidToVendors)}</b></div>
           <div><span class="text-slate-500">Bank Refund Rec'd:</span> <b class="text-emerald-700">${formatINR(t.bankRefunds)}</b></div>
           <div><span class="text-slate-500">Hotel Credit Notes:</span> <b class="text-indigo-700">${formatINR(t.creditNotes)}</b></div>
@@ -4096,8 +4226,9 @@ TryTrabby Team`;
     document.getElementById('modalCancelTrip').addEventListener('change', e => {
       if (e.target.classList.contains('cv-type')) {
         const row = e.target.closest('.cancel-vendor-row');
+        syncCancelVendorRowUI(row);
         const amtEl = row?.querySelector('.cv-amt');
-        if (amtEl && Number(amtEl.value) === 0 && e.target.value !== 'pending') {
+        if (amtEl && Number(amtEl.value) === 0 && ['cash_refund', 'credit_note', 'wallet_refund'].includes(e.target.value)) {
           amtEl.value = row.dataset.paid || 0;
         }
       }
