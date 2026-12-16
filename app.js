@@ -254,6 +254,7 @@ function getLocalTodayStr() {
     }
 
     let _cloudPullInFlight = false;
+    let _cloudPullPending = false;
     let _cloudSyncInFlight = false;
     let _cloudSyncPending = false;
     const _lastSyncedHashes = new Map();
@@ -323,11 +324,11 @@ function getLocalTodayStr() {
           return;
         }
         let payload = state;
+        const deletedCabs = Array.from(new Set([...(state.deletedCabIds || []), ...((existing?.data?.deletedCabIds) || [])]));
+        const delCabSet = new Set(deletedCabs);
+        const deletedLedger = Array.from(new Set([...(state.deletedLedgerIds || []), ...((existing?.data?.deletedLedgerIds) || [])]));
+        const delLedgerSet = new Set(deletedLedger);
         if (existing && existing.data && Array.isArray(existing.data.bookings)) {
-          const deletedCabs = Array.from(new Set([...(state.deletedCabIds || []), ...(existing.data.deletedCabIds || [])]));
-          const delCabSet = new Set(deletedCabs);
-          const deletedLedger = Array.from(new Set([...(state.deletedLedgerIds || []), ...(existing.data.deletedLedgerIds || [])]));
-          const delLedgerSet = new Set(deletedLedger);
           payload = {
             bookings: mergeById(state.bookings, existing.data.bookings, false),
             cabSheets: mergeById(state.cabSheets, existing.data.cabSheets, false).filter(c => !delCabSet.has(c.id)),
@@ -336,9 +337,34 @@ function getLocalTodayStr() {
             deletedCabIds: deletedCabs,
             deletedLedgerIds: deletedLedger
           };
-          state = payload;
-          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
         }
+        try {
+          const { data: cabRows } = await sbClient.from('trytrabby_cab_forms').select('id, data');
+          if (Array.isArray(cabRows) && cabRows.length) {
+            const cabList = payload.cabSheets || [];
+            let cabMerged = false;
+            cabRows.forEach(r => {
+              if (!r.data || delCabSet.has(r.id)) return;
+              const idx = cabList.findIndex(x => x.id === r.id);
+              if (idx >= 0) {
+                if ((Number(r.data.updatedAt) || 0) > (Number(cabList[idx].updatedAt) || 0)) {
+                  cabList[idx] = r.data;
+                  cabMerged = true;
+                }
+              } else {
+                cabList.unshift(r.data);
+                cabMerged = true;
+              }
+            });
+            payload.cabSheets = cabList;
+            if (cabMerged && typeof syncCabSheetsToVendors === 'function') {
+              state = payload;
+              syncCabSheetsToVendors();
+            }
+          }
+        } catch (err) {}
+        state = payload;
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
         const { error } = await sbClient.from('trytrabby_app_state').upsert({ id: 'main', data: payload, updated_at: new Date().toISOString() });
         if (error) {
           showToast('Cloud sync error: ' + error.message);
@@ -356,12 +382,19 @@ function getLocalTodayStr() {
         if (_cloudSyncPending) {
           _cloudSyncPending = false;
           syncStateToCloud();
+        } else if (_cloudPullPending) {
+          _cloudPullPending = false;
+          setTimeout(() => { pullStateFromCloud(); }, 100);
         }
       }
     }
 
     async function pullStateFromCloud() {
-      if (!sbClient || _cloudPullInFlight || _cloudSyncInFlight) return false;
+      if (!sbClient) return false;
+      if (_cloudPullInFlight || _cloudSyncInFlight) {
+        _cloudPullPending = true;
+        return false;
+      }
       _cloudPullInFlight = true;
       try {
         const { data, error } = await sbClient.from('trytrabby_app_state').select('data').eq('id', 'main').maybeSingle();
@@ -434,6 +467,10 @@ function getLocalTodayStr() {
         return false;
       } finally {
         _cloudPullInFlight = false;
+        if (_cloudPullPending) {
+          _cloudPullPending = false;
+          setTimeout(() => { pullStateFromCloud(); }, 100);
+        }
       }
     }
 
