@@ -2221,6 +2221,10 @@ M/S Winking Brain LLP, Sri Vijaya Puram`;
     let activeCabPortalId = null;
     let pendingDeleteCabId = null;
 
+    function escapeAttr(s) {
+      return String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
     function formatTime12h(raw) {
       const s = String(raw || '').trim();
       if (!s) return '';
