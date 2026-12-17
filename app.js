@@ -1599,7 +1599,7 @@ function getLocalTodayStr() {
       row.querySelector('.sv-remove').addEventListener('click', () => { row.remove(); updateSaleCostingSummary(); });
       container.appendChild(row);
       updateSaleCostingSummary();
-      lucide.createIcons();
+      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
     }
 
 
@@ -1916,6 +1916,9 @@ function getLocalTodayStr() {
         if (cat === 'all' || cat === 'cab') {
           (state.cabSheets || []).forEach(c => vendorSet.add(`${c.vendorName} (Cab Logistics)`));
         }
+        if (cat === 'all' || cat === 'petty') {
+          (state.pettyExpenses || []).filter(p => !p.linkedVendorId).forEach(p => vendorSet.add(`${p.opsName} (Ops Petty Refund)`));
+        }
       }
 
       const sortedVendors = Array.from(vendorSet).sort((a, b) => a.localeCompare(b));
@@ -1996,47 +1999,141 @@ function getLocalTodayStr() {
     }
 
     function downloadVendorReportCsv(vendorOverride) {
-      const txns = getFilteredVendorOutflows(vendorOverride ? 'all' : undefined, vendorOverride || undefined);
-      const dFrom = document.getElementById('reportDateFrom').value || 'Start';
-      const dTo = document.getElementById('reportDateTo').value || 'End';
-      const headers = ['Date', 'Vendor Type', 'Vendor Name', 'Booking ID', 'Guest Name', 'Payment Description', 'Mode', 'UTR / Ref', 'Price Charged (INR)', 'Vendor Cost (INR)', 'Amount Paid (INR)', 'Item Margin (INR)'];
-      const lines = [headers.join(',')];
-      let sum = 0;
+      const cat = vendorOverride ? 'all' : document.getElementById('reportCategorySelect').value;
+      const vendor = vendorOverride || document.getElementById('reportVendorSelect').value;
+      const dFrom = document.getElementById('reportDateFrom').value || '';
+      const dTo = document.getElementById('reportDateTo').value || '';
+      const esc = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+
+      const txns = getFilteredVendorOutflows(cat, vendor);
+      const headers = ['Date', 'Status', 'Vendor Type', 'Vendor Name', 'Booking ID', 'Guest Name', 'Payment Description', 'Mode', 'UTR / Ref', 'Price Charged (INR)', 'Vendor Cost (INR)', 'Amount Paid (INR)', 'Item Margin (INR)'];
+      const exportRows = [];
+      const paidVendorKeys = new Set();
+
+      // 1. All actual outflow payments in ledger within date range
       txns.forEach(t => {
         const b = state.bookings.find(x => x.id === t.bookingId);
         const guest = b ? b.clientName : '';
         const vt = inferVendorType(t);
-        const mv = b?.vendors?.find(v => v.name === t.party || normalizeReportVendorName(v.name, v.type) === normalizeReportVendorName(t.party, vt));
-        const ch = mv ? (Number(mv.chargedAmount) || 0) : 0;
-        const vc = mv ? (Number(mv.totalCost) || 0) : t.amount;
-        sum += t.amount;
-        lines.push([
-          t.date,
-          vt.toUpperCase(),
-          `"${(t.party || '').replace(/"/g, '""')}"`,
-          t.bookingId,
-          `"${guest.replace(/"/g, '""')}"`,
-          `"${(t.description || '').replace(/"/g, '""')}"`,
-          t.mode,
-          t.ref,
-          ch,
-          vc,
-          t.amount,
-          ch - vc
-        ].join(','));
+        const normName = normalizeReportVendorName(t.party, vt);
+        const mv = b?.vendors?.find(v =>
+          (t.vendorId && v.id === t.vendorId) ||
+          v.name === t.party ||
+          normalizeReportVendorName(v.name, v.type) === normName
+        );
+        const mp = vt === 'petty'
+          ? (state.pettyExpenses || []).find(p => !p.linkedVendorId && p.bookingId === t.bookingId && `${p.opsName} (Ops Petty Refund)` === t.party)
+          : null;
+        if (mv) paidVendorKeys.add(`V:${b.id}:${mv.id}`);
+        if (mp) paidVendorKeys.add(`P:${mp.id}`);
+        const ch = mv ? (Number(mv.chargedAmount) || 0) : (mp ? (Number(mp.chargedAmount) || 0) : 0);
+        const vc = mv ? (Number(mv.totalCost) || 0) : (mp ? (Number(mp.amount) || 0) : (Number(t.amount) || 0));
+        const amt = Number(t.amount) || 0;
+        exportRows.push({
+          date: t.date || '',
+          status: 'Paid',
+          vtype: vt.toUpperCase(),
+          party: t.party || normName || '',
+          bookingId: t.bookingId || '',
+          guest,
+          desc: (vt === 'ferry' && (!t.description || t.description === '50% Advance Payment')) ? 'Full Payment (100%)' : (t.description || 'Vendor Payment'),
+          mode: t.mode || '',
+          ref: t.ref || '',
+          charged: ch,
+          cost: vc,
+          paid: amt,
+          margin: ch - vc
+        });
       });
-      lines.push(['', '', 'TOTAL', '', '', `${dFrom} to ${dTo}`, '', '', '', '', sum, ''].join(','));
-      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+
+      // 2. Unpaid / pending booking vendor items matching category, vendor & date range
+      state.bookings.forEach(b => {
+        (b.vendors || []).forEach(v => {
+          if (cat !== 'all' && v.type !== cat) return;
+          const normName = normalizeReportVendorName(v.name, v.type);
+          if (vendor !== 'all' && normName !== vendor && v.name !== vendor) return;
+          if (dFrom && v.checkIn < dFrom) return;
+          if (dTo && v.checkIn > dTo) return;
+          if (paidVendorKeys.has(`V:${b.id}:${v.id}`)) return;
+          const ch = Number(v.chargedAmount) || 0;
+          const vc = Number(v.totalCost) || 0;
+          const pd = Number(v.paidAmount) || 0;
+          exportRows.push({
+            date: v.checkIn || '',
+            status: pd >= vc && vc > 0 ? 'Settled' : (pd > 0 ? 'Partially Paid' : 'Pending / Unpaid'),
+            vtype: (v.type || '').toUpperCase(),
+            party: normName || v.name || '',
+            bookingId: b.id || '',
+            guest: b.clientName || '',
+            desc: v.nightsOrRoute || 'Service Booking',
+            mode: '',
+            ref: '',
+            charged: ch,
+            cost: vc,
+            paid: pd,
+            margin: ch - vc
+          });
+        });
+      });
+
+      // 3. Unpaid / pending Ops Petty Refund records matching category, vendor & date range
+      if (cat === 'all' || cat === 'petty') {
+        (state.pettyExpenses || []).filter(p => !p.linkedVendorId).forEach(p => {
+          const key = `${p.opsName} (Ops Petty Refund)`;
+          if (vendor !== 'all' && vendor !== key) return;
+          if (dFrom && p.date < dFrom) return;
+          if (dTo && p.date > dTo) return;
+          if (paidVendorKeys.has(`P:${p.id}`)) return;
+          const b = state.bookings.find(x => x.id === p.bookingId);
+          const ch = Number(p.chargedAmount) || 0;
+          const vc = Number(p.amount) || 0;
+          const isRefunded = p.status === 'refunded';
+          exportRows.push({
+            date: p.date || '',
+            status: isRefunded ? 'Refunded' : 'Pending / Unpaid',
+            vtype: 'PETTY',
+            party: key,
+            bookingId: p.bookingId || '',
+            guest: b ? b.clientName : '',
+            desc: p.category || p.description || 'Ops Petty Expense',
+            mode: p.mode || '',
+            ref: p.refundRef || '',
+            charged: ch,
+            cost: vc,
+            paid: isRefunded ? vc : 0,
+            margin: ch - vc
+          });
+        });
+      }
+
+      exportRows.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+
+      let sumCharged = 0, sumCost = 0, sumPaid = 0, sumMargin = 0;
+      const lines = [headers.map(esc).join(',')];
+      exportRows.forEach(r => {
+        sumCharged += r.charged;
+        sumCost += r.cost;
+        sumPaid += r.paid;
+        sumMargin += r.margin;
+        lines.push([
+          r.date, r.status, r.vtype, r.party, r.bookingId, r.guest,
+          r.desc, r.mode, r.ref, r.charged, r.cost, r.paid, r.margin
+        ].map(esc).join(','));
+      });
+      const rangeLabel = `${dFrom || 'Start'} to ${dTo || 'End'}`;
+      lines.push(['', '', '', 'TOTAL', '', '', rangeLabel, '', '', sumCharged, sumCost, sumPaid, sumMargin].map(esc).join(','));
+
+      const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      const label = (vendorOverride || document.getElementById('reportCategorySelect').value).replace(/[^a-z0-9]/gi, '_');
+      const label = (vendorOverride || cat).replace(/[^a-z0-9]/gi, '_');
       a.href = url;
-      a.download = `TryTrabby_Payment_Report_${label}_${dFrom}_to_${dTo}.csv`;
+      a.download = `TryTrabby_Payment_Report_${label}_${dFrom || 'Start'}_to_${dTo || 'End'}.csv`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      showToast('Vendor payment report CSV downloaded!');
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast(`Vendor report CSV downloaded (${exportRows.length} row${exportRows.length === 1 ? '' : 's'})!`);
     }
 
     let activePettyClearId = null;
@@ -2495,7 +2592,7 @@ M/S Winking Brain LLP, Sri Vijaya Puram`;
       if (timeInp) timeInp.addEventListener('blur', () => { timeInp.value = formatTime12h(timeInp.value); });
       div.querySelector('.cd-del').addEventListener('click', () => div.remove());
       box.appendChild(div);
-      lucide.createIcons();
+      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
     }
 
     function getCabShareUrl(sheet, baseOverride) {
@@ -2530,7 +2627,7 @@ ${url}`;
       document.getElementById('btnOpenShareCabWa').href = `https://wa.me/${phoneClean}?text=${encodeURIComponent(waText)}`;
       document.getElementById('modalShareCabLink').classList.remove('hidden');
       copyTextSafely(url, urlInp);
-      lucide.createIcons();
+      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
     }
 
     function recalcCabPortalTotal() {
@@ -2575,7 +2672,7 @@ ${url}`;
       div.querySelector('.cab-extra-del').addEventListener('click', () => { div.remove(); recalcCabPortalTotal(); });
       list.appendChild(div);
       recalcCabPortalTotal();
-      lucide.createIcons();
+      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
     }
 
     function openCabPortalModal(sheetId) {
@@ -2617,7 +2714,7 @@ ${url}`;
 
       recalcCabPortalTotal();
       document.getElementById('modalCabPortal').classList.remove('hidden');
-      lucide.createIcons();
+      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
     }
 
     function syncCabSheetsToVendors() {
@@ -2971,7 +3068,7 @@ ${url}`;
       renderPipeline();
       renderCabs();
       renderAccounting();
-      lucide.createIcons();
+      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
     }
 
     // Event Listeners
@@ -2999,9 +3096,9 @@ ${url}`;
 
 
     ['radarFilterSelect', 'radarTypeFilter', 'radarIslandFilter', 'radarSortSelect'].forEach(id => {
-      document.getElementById(id).addEventListener('change', () => { renderRadar(); lucide.createIcons(); });
+      document.getElementById(id).addEventListener('change', () => { renderRadar(); if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} }; });
     });
-    document.getElementById('radarSearchInput').addEventListener('input', () => { renderRadar(); lucide.createIcons(); });
+    document.getElementById('radarSearchInput').addEventListener('input', () => { renderRadar(); if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} }; });
     document.getElementById('btnClearRadarFilters').addEventListener('click', () => {
       document.getElementById('radarSearchInput').value = '';
       document.getElementById('radarFilterSelect').value = 'all';
@@ -3009,7 +3106,7 @@ ${url}`;
       document.getElementById('radarIslandFilter').value = 'all';
       document.getElementById('radarSortSelect').value = 'urgency';
       renderRadar();
-      lucide.createIcons();
+      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
     });
 
     document.querySelectorAll('.kpi-card').forEach(card => {
@@ -3018,7 +3115,7 @@ ${url}`;
         const key = card.dataset.kpiFilter;
         sel.value = sel.value === key ? 'all' : key;
         renderRadar();
-        lucide.createIcons();
+        if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
       });
     });
 
@@ -3073,7 +3170,7 @@ ${url}`;
       document.getElementById('btnOpenDigestWa').href = 'https://wa.me/?text=' + encodeURIComponent(text);
       document.getElementById('modalDigest').classList.remove('hidden');
       copyTextSafely(text, ta);
-      lucide.createIcons();
+      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
       showToast('WhatsApp Ops Digest ready & copied!');
     });
 
@@ -3085,7 +3182,7 @@ ${url}`;
 
     document.getElementById('pipelineSearch').addEventListener('input', renderPipeline);
     ['pipelineStatusFilter', 'pipelineTypeFilter', 'pipelineIslandFilter', 'pipelineClientFilter', 'cancelRecoveryFilter', 'cancelClientEligFilter', 'cancelServiceFilter', 'cancelIslandFilter'].forEach(id => {
-      document.getElementById(id)?.addEventListener('change', () => { renderPipeline(); lucide.createIcons(); });
+      document.getElementById(id)?.addEventListener('change', () => { renderPipeline(); if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} }; });
     });
     document.getElementById('pipelineWindowFilter').addEventListener('change', e => {
       const box = document.getElementById('pipelineCustomDateBox');
@@ -3099,7 +3196,7 @@ ${url}`;
     document.getElementById('btnCloseAcctDrilldown').addEventListener('click', () => {
       activeAcctCard = null;
       renderAccounting();
-      lucide.createIcons();
+      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
     });
     document.querySelectorAll('.acct-kpi-card').forEach(card => {
       card.addEventListener('click', () => {
@@ -3121,7 +3218,7 @@ ${url}`;
           }
         }
         renderAccounting();
-        lucide.createIcons();
+        if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
       });
     });
     document.getElementById('ledgerTypeFilter').addEventListener('change', renderAccounting);
@@ -3129,7 +3226,7 @@ ${url}`;
     document.getElementById('btnExportCsv').addEventListener('click', exportLedgerCsv);
     document.getElementById('btnDownloadVendorReport').addEventListener('click', () => downloadVendorReportCsv());
     ['reportCategorySelect', 'reportVendorSelect', 'reportDateFrom', 'reportDateTo'].forEach(id => {
-      document.getElementById(id).addEventListener('change', () => { renderVendorReport(); lucide.createIcons(); });
+      document.getElementById(id).addEventListener('change', () => { renderVendorReport(); if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} }; });
     });
     document.getElementById('btnLogClientPayment').addEventListener('click', openClientReceiptModal);
 
@@ -3169,7 +3266,7 @@ ${url}`;
         document.getElementById('btnOpenDigestWa').href = 'https://wa.me/?text=' + encodeURIComponent(text);
         document.getElementById('modalDigest').classList.remove('hidden');
         copyTextSafely(text, ta);
-        lucide.createIcons();
+        if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
         showToast(`Group WhatsApp message ready for ${b.id}!`);
       } else if (action === 'dl-vendor-csv') {
         downloadVendorReportCsv(btn.dataset.vendorName);
@@ -3457,7 +3554,7 @@ TryTrabby Team`;
         bookingId: b.id,
         vendorId: v.id,
         party: v.name,
-        description: modalContext.payStage === 'advance' ? '50% Advance Payment' : 'Pre-Check-in Balance Payment',
+        description: v.type === 'ferry' ? 'Full Payment (100%)' : (modalContext.payStage === 'advance' ? '50% Advance Payment' : 'Pre-Check-in Balance Payment'),
         mode,
         ref: utr,
         amount: amt
@@ -3676,7 +3773,7 @@ TryTrabby Team`;
       });
       box.appendChild(row);
       updateInstallmentSummary();
-      lucide.createIcons();
+      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
     }
 
     function loadSaleInstallments(list) {
@@ -3785,7 +3882,7 @@ TryTrabby Team`;
       document.getElementById('btnOpenDigestWa').href = 'https://wa.me/?text=' + encodeURIComponent(text);
       document.getElementById('modalDigest').classList.remove('hidden');
       copyTextSafely(text, ta);
-      lucide.createIcons();
+      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
       showToast('Group WhatsApp handover message ready & copied!');
     });
 
@@ -4183,10 +4280,10 @@ TryTrabby Team`;
       vCust.required = isCust;
     });
     document.getElementById('btnAddCabDutyRow').addEventListener('click', () => addCabDutyRow(TODAY, '', 'Cab 4 / Cab 7 Seater'));
-    document.getElementById('cabStatusFilter').addEventListener('change', () => { renderCabs(); lucide.createIcons(); });
-    document.getElementById('cabIslandFilter').addEventListener('change', () => { renderCabs(); lucide.createIcons(); });
+    document.getElementById('cabStatusFilter').addEventListener('change', () => { renderCabs(); if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} }; });
+    document.getElementById('cabIslandFilter').addEventListener('change', () => { renderCabs(); if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} }; });
     ['dailyCabDate', 'dailyCabVendorFilter', 'dailyCabIslandFilter'].forEach(id => {
-      document.getElementById(id)?.addEventListener('change', () => { renderDailyCabMovement(); lucide.createIcons(); });
+      document.getElementById(id)?.addEventListener('change', () => { renderDailyCabMovement(); if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} }; });
     });
     document.getElementById('btnDailyCabToday')?.addEventListener('click', () => {
       const el = document.getElementById('dailyCabDate');
@@ -4473,7 +4570,7 @@ TryTrabby Team`;
         div.querySelector('.vp-del').addEventListener('click', () => { div.remove(); recalcVp(); });
         list.appendChild(div);
         recalcVp();
-        lucide.createIcons();
+        if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
       }
 
       list.innerHTML = '';
@@ -4560,7 +4657,7 @@ TryTrabby Team`;
         document.getElementById('vpFormBody').classList.add('hidden');
         document.getElementById('vpSubmittedBody').classList.remove('hidden');
       });
-      lucide.createIcons();
+      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
     }
 
     async function loadVendorCabForm(cabFormId, cabDataRaw) {
@@ -4642,7 +4739,7 @@ TryTrabby Team`;
       }
     } catch (e) {}
 
-    document.getElementById('pettyStatusFilter').addEventListener('change', () => { renderPettyAccounting(); lucide.createIcons(); });
+    document.getElementById('pettyStatusFilter').addEventListener('change', () => { renderPettyAccounting(); if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} }; });
     document.getElementById('pettyCategory').addEventListener('change', e => {
       const cust = document.getElementById('pettyCategoryCustom');
       const isCust = e.target.value === '__custom__';
@@ -4708,7 +4805,7 @@ TryTrabby Team`;
       document.getElementById('pettyDate').value = TODAY;
       document.getElementById('pettySubmitNow').checked = true;
       document.getElementById('modalPettyExpense').classList.remove('hidden');
-      lucide.createIcons();
+      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
     });
 
     document.getElementById('formPettyExpense').addEventListener('submit', e => {
@@ -4752,12 +4849,12 @@ TryTrabby Team`;
     document.getElementById('btnPipeTabActive')?.addEventListener('click', () => {
       pipelineMode = 'active';
       renderPipeline();
-      lucide.createIcons();
+      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
     });
     document.getElementById('btnPipeTabCancelled')?.addEventListener('click', () => {
       pipelineMode = 'cancelled';
       renderPipeline();
-      lucide.createIcons();
+      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
     });
 
     function syncCancelClientEligibleUI() {
@@ -4873,7 +4970,7 @@ TryTrabby Team`;
       }
       updateCancelLiveSummary();
       document.getElementById('modalCancelTrip').classList.remove('hidden');
-      lucide.createIcons();
+      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
     }
 
     function readCancelModalPayload(b) {
