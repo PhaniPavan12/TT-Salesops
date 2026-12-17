@@ -3214,6 +3214,8 @@ ${url}`;
         document.getElementById('editVendorDate').onchange = ev => {
           document.getElementById('editVendorBalDate').value = v.type === 'ferry' ? v.advanceDueDate : addDays(ev.target.value, -1);
         };
+        pendingReverseTxnKey = null;
+        renderEditVendorPayments(b, v);
         document.getElementById('modalEditVendor').classList.remove('hidden');
       } else if (action === 'cab-open-portal') {
         openCabPortalModal(btn.dataset.cabId);
@@ -3453,6 +3455,7 @@ TryTrabby Team`;
         type: 'outflow',
         vendorType: v.type,
         bookingId: b.id,
+        vendorId: v.id,
         party: v.name,
         description: modalContext.payStage === 'advance' ? '50% Advance Payment' : 'Pre-Check-in Balance Payment',
         mode,
@@ -4031,6 +4034,106 @@ TryTrabby Team`;
         ? `On-Trip Add-On saved & added to Petty Accounting for ${opsName} (${formatINR(cost)})!`
         : `On-Trip Add-On saved! Charged ${formatINR(charged)} • Vendor Cost ${formatINR(cost)}`);
     });
+
+    let pendingReverseTxnKey = null;
+
+    function getVendorLedgerOutflows(booking, vendor) {
+      if (!booking || !vendor) return [];
+      return (state.ledger || []).filter(t =>
+        t && t.type === 'outflow' && t.bookingId === booking.id &&
+        (t.vendorId === vendor.id || (!t.vendorId && t.party === vendor.name))
+      );
+    }
+
+    function recomputeVendorStatusAfterReversal(v) {
+      const paid = Math.max(0, Number(v.paidAmount) || 0);
+      const cost = Math.max(0, Number(v.totalCost) || 0);
+      v.paidAmount = paid;
+      if (cost > 0 && paid >= cost) {
+        v.status = 'settled';
+      } else if (paid > 0) {
+        v.status = 'balance_due';
+        if (v.type === 'hotel' && v.checkIn) v.balanceDueDate = addDays(v.checkIn, -1);
+      } else {
+        v.status = 'advance_due';
+        if (v.type === 'hotel' && v.checkIn) v.balanceDueDate = addDays(v.checkIn, -1);
+      }
+    }
+
+    function reverseVendorPayment(bookingId, vendorId, txnId) {
+      const b = state.bookings.find(x => x.id === bookingId);
+      const v = b?.vendors.find(x => x.id === vendorId);
+      if (!b || !v) return false;
+      if (txnId === '__reset_zero__') {
+        v.paidAmount = 0;
+        recomputeVendorStatusAfterReversal(v);
+      } else {
+        const txn = (state.ledger || []).find(t => t.id === txnId);
+        if (!txn) return false;
+        const amt = Number(txn.amount) || 0;
+        v.paidAmount = Math.max(0, (Number(v.paidAmount) || 0) - amt);
+        recomputeVendorStatusAfterReversal(v);
+        state.deletedLedgerIds = Array.from(new Set([...(state.deletedLedgerIds || []), txn.id]));
+        state.ledger = (state.ledger || []).filter(t => t.id !== txn.id);
+      }
+      pendingReverseTxnKey = null;
+      saveState();
+      renderAll();
+      renderEditVendorPayments(b, v);
+      showToast(`Reversed payment for ${v.name}. Status: ${v.status.replace('_', ' ')}`);
+      return true;
+    }
+
+    function renderEditVendorPayments(b, v) {
+      const sec = document.getElementById('editVendorPaymentsSection');
+      const list = document.getElementById('editVendorPaymentsList');
+      const sum = document.getElementById('editVendorPaidSummary');
+      if (!sec || !list || !sum) return;
+      const txns = getVendorLedgerOutflows(b, v);
+      const paid = Number(v.paidAmount) || 0;
+      if (paid <= 0 && !txns.length) {
+        sec.classList.add('hidden');
+        list.innerHTML = '';
+        return;
+      }
+      sec.classList.remove('hidden');
+      sum.textContent = `Paid: ${formatINR(paid)} / ${formatINR(Number(v.totalCost) || 0)}`;
+      if (txns.length) {
+        list.innerHTML = txns.map(t => {
+          const armed = pendingReverseTxnKey === t.id;
+          return `
+            <div class="flex items-center justify-between gap-2 bg-white rounded-lg border border-rose-200/80 px-2.5 py-2 text-xs">
+              <div class="min-w-0">
+                <div class="font-bold text-slate-900">${formatINR(t.amount)} <span class="font-normal text-slate-500">• ${escapeAttr(formatDateShort(t.date || ''))}${t.mode ? ' • ' + escapeAttr(t.mode) : ''}</span></div>
+                <div class="text-[11px] text-slate-500 truncate">${escapeAttr(t.description || 'Vendor Payment')}${t.ref ? ' • Ref: ' + escapeAttr(t.ref) : ''}</div>
+              </div>
+              <button type="button" data-rev-txn="${escapeAttr(t.id)}" class="shrink-0 px-2.5 py-1 rounded-md text-[11px] font-semibold border transition ${armed ? 'bg-rose-600 text-white border-rose-600' : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'}">
+                ${armed ? 'Confirm Reverse?' : 'Reverse'}
+              </button>
+            </div>`;
+        }).join('');
+      } else {
+        const armed = pendingReverseTxnKey === '__reset_zero__';
+        list.innerHTML = `
+          <div class="flex items-center justify-between gap-2 bg-white rounded-lg border border-rose-200/80 px-2.5 py-2 text-xs">
+            <div class="text-[11px] text-slate-600">No linked ledger row found for this paid amount.</div>
+            <button type="button" data-rev-txn="__reset_zero__" class="shrink-0 px-2.5 py-1 rounded-md text-[11px] font-semibold border transition ${armed ? 'bg-rose-600 text-white border-rose-600' : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'}">
+              ${armed ? 'Confirm Reset?' : 'Reset Paid to ₹0'}
+            </button>
+          </div>`;
+      }
+      list.querySelectorAll('[data-rev-txn]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const txnId = btn.dataset.revTxn;
+          if (pendingReverseTxnKey !== txnId) {
+            pendingReverseTxnKey = txnId;
+            renderEditVendorPayments(b, v);
+            return;
+          }
+          reverseVendorPayment(b.id, v.id, txnId);
+        });
+      });
+    }
 
     document.getElementById('formEditVendor').addEventListener('submit', e => {
       e.preventDefault();

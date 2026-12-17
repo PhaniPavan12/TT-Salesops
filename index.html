@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TryTrabby — SalesOps &amp; Daily Accounting Hub</title>
-  <link rel="icon" type="image/png" href="favicon.png?v=1797492532" />
-  <link rel="apple-touch-icon" href="favicon.png?v=1797492532" />
+  <link rel="icon" type="image/png" href="favicon.png?v=1797495395" />
+  <link rel="apple-touch-icon" href="favicon.png?v=1797495395" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -36,7 +36,7 @@
       }
     };
   </script>
-  <link rel="stylesheet" href="styles.css?v=1797492532" />
+  <link rel="stylesheet" href="styles.css?v=1797495395" />
 </head>
 <body class="min-h-screen flex flex-col overflow-x-hidden">
   <!-- Top Header -->
@@ -1320,6 +1320,13 @@
             <input id="editVendorBalDate" type="date" readonly class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-slate-50 text-slate-700 cursor-not-allowed" />
           </div>
         </div>
+        <div id="editVendorPaymentsSection" class="hidden rounded-xl border border-rose-200 bg-rose-50/50 p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-rose-800">Recorded Payments (Reverse Mistake)</span>
+            <span id="editVendorPaidSummary" class="text-[11px] font-semibold text-slate-700"></span>
+          </div>
+          <div id="editVendorPaymentsList" class="space-y-1.5"></div>
+        </div>
         <div class="flex justify-end gap-2 pt-2">
           <button data-close-modal="modalEditVendor" type="button" class="px-3.5 py-2 text-xs font-semibold rounded-lg border border-slate-300 text-slate-700">Cancel</button>
           <button type="submit" class="px-4 py-2 text-xs font-semibold rounded-lg bg-brand-600 hover:bg-brand-700 text-white">Update Item</button>
@@ -1720,6 +1727,6 @@
     <span id="toastMsg">Saved</span>
   </div>
 
-  <script src="app.js?v=1797492532"></script>
+  <script src="app.js?v=1797495395"></script>
 </body>
 </html>
