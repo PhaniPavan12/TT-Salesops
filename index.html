@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TryTrabby — SalesOps &amp; Daily Accounting Hub</title>
-  <link rel="icon" type="image/png" href="favicon.png?v=1797440632" />
-  <link rel="apple-touch-icon" href="favicon.png?v=1797440632" />
+  <link rel="icon" type="image/png" href="favicon.png?v=1797492532" />
+  <link rel="apple-touch-icon" href="favicon.png?v=1797492532" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -36,7 +36,7 @@
       }
     };
   </script>
-  <link rel="stylesheet" href="styles.css?v=1797440632" />
+  <link rel="stylesheet" href="styles.css?v=1797492532" />
 </head>
 <body class="min-h-screen flex flex-col overflow-x-hidden">
   <!-- Top Header -->
@@ -575,6 +575,48 @@
 
     <!-- TAB: CAB LOGISTICS & VENDOR BILLING -->
     <section id="view-cabs" class="hidden space-y-6">
+      <!-- Daily Movement Cab Sheet (Read-only live view synced from cabSheets) -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-4 sm:px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-base font-bold text-slate-900">Daily Movement Cab Sheet</h2>
+              <span id="dailyCabCountBadge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-brand-50 text-brand-700 border border-brand-200">0 movements</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">Auto-synced from all active cab duty sheets — filter by date &amp; vendor to download or send.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btnDailyCabWa" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold transition">
+              <i data-lucide="message-square" class="w-3.5 h-3.5"></i> Copy WhatsApp
+            </button>
+            <button id="btnDailyCabCsv" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold transition">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i> Download CSV
+            </button>
+            <button id="btnDailyCabPrint" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+              <i data-lucide="printer" class="w-3.5 h-3.5"></i> Print / Save PDF
+            </button>
+          </div>
+        </div>
+        <div class="px-4 sm:px-5 py-3 border-b border-slate-100 flex flex-wrap items-center gap-2">
+          <div class="flex items-center gap-1.5">
+            <input id="dailyCabDate" type="date" class="text-xs sm:text-sm font-medium border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            <button id="btnDailyCabToday" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700">Today</button>
+            <button id="btnDailyCabTomorrow" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700">Tomorrow</button>
+          </div>
+          <select id="dailyCabVendorFilter" class="text-xs sm:text-sm border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <option value="all">All Vendors</option>
+          </select>
+          <select id="dailyCabIslandFilter" class="text-xs sm:text-sm border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <option value="all">All Islands</option>
+            <option value="Port Blair">Port Blair</option>
+            <option value="Havelock">Havelock</option>
+            <option value="Neil">Neil</option>
+            <option value="Multi-Island">Multi-Island</option>
+          </select>
+        </div>
+        <div id="dailyCabMovementWrap" class="overflow-x-auto"></div>
+      </div>
+
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <!-- Create Cab Duty Sheet -->
         <div class="lg:col-span-5 bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
@@ -1678,6 +1720,6 @@
     <span id="toastMsg">Saved</span>
   </div>
 
-  <script src="app.js?v=1797440632"></script>
+  <script src="app.js?v=1797492532"></script>
 </body>
 </html>

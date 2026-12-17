@@ -2660,7 +2660,243 @@ ${url}`;
       });
     }
 
+    function parseTime12hToMinutes(raw) {
+      const s = formatTime12h(raw);
+      if (!s) return 9999;
+      const m = s.match(/^(\d{2}):(\d{2})\s+(AM|PM)$/i);
+      if (!m) return 9998;
+      let h = parseInt(m[1], 10);
+      const min = parseInt(m[2], 10);
+      const ap = m[3].toUpperCase();
+      if (ap === 'AM') {
+        if (h === 12) h = 0;
+      } else {
+        if (h !== 12) h += 12;
+      }
+      return h * 60 + min;
+    }
+
+    function getDailyCabMovements(dateStr, vendorFilter = 'all', islandFilter = 'all') {
+      const bookingsById = new Map((state.bookings || []).map(b => [b.id, b]));
+      const rows = [];
+      (state.cabSheets || []).forEach(sheet => {
+        if (!sheet) return;
+        const bk = bookingsById.get(sheet.bookingId);
+        if (bk && bk.status === 'cancelled') return;
+        const island = sheet.island || 'Port Blair';
+        if (vendorFilter !== 'all' && (sheet.vendorName || '') !== vendorFilter) return;
+        if (islandFilter !== 'all' && island !== islandFilter) return;
+        (sheet.duties || []).forEach(d => {
+          if (!d || d.date !== dateStr) return;
+          const timeFormatted = formatTime12h(d.pickupTime || '');
+          rows.push({
+            sheetId: sheet.id,
+            bookingId: sheet.bookingId || '',
+            vendorName: sheet.vendorName || 'Unassigned',
+            island,
+            clientName: sheet.clientName || (bk ? bk.clientName : 'Guest'),
+            clientPhone: (bk && bk.clientPhone && bk.clientPhone !== 'N/A') ? bk.clientPhone : '',
+            pax: (bk && bk.pax && bk.pax !== 'Legacy Pkg') ? bk.pax : '',
+            pickupTime: timeFormatted,
+            sortMin: parseTime12hToMinutes(timeFormatted),
+            route: d.route || '',
+            vehicle: d.vehicle || '',
+            driverInfo: sheet.driverInfo || '',
+            isAdditional: Boolean(d.isAdditional)
+          });
+        });
+      });
+      rows.sort((a, b) => {
+        if (a.sortMin !== b.sortMin) return a.sortMin - b.sortMin;
+        if (a.vendorName !== b.vendorName) return a.vendorName.localeCompare(b.vendorName);
+        return a.clientName.localeCompare(b.clientName);
+      });
+      return rows;
+    }
+
+    function renderDailyCabMovement() {
+      const dateInp = document.getElementById('dailyCabDate');
+      const vSel = document.getElementById('dailyCabVendorFilter');
+      const iSel = document.getElementById('dailyCabIslandFilter');
+      const wrap = document.getElementById('dailyCabMovementWrap');
+      const badge = document.getElementById('dailyCabCountBadge');
+      if (!dateInp || !vSel || !iSel || !wrap) return;
+
+      if (!dateInp.value) dateInp.value = TODAY;
+      const selectedVendor = vSel.value || 'all';
+      const vendors = Array.from(new Set((state.cabSheets || []).map(c => c.vendorName).filter(Boolean))).sort((a, b) => a.localeCompare(b));
+      vSel.innerHTML = '<option value="all">All Vendors</option>' + vendors.map(v => `<option value="${escapeAttr(v)}">${escapeAttr(v)}</option>`).join('');
+      vSel.value = vendors.includes(selectedVendor) ? selectedVendor : 'all';
+
+      const rows = getDailyCabMovements(dateInp.value, vSel.value, iSel.value);
+      if (badge) badge.textContent = `${rows.length} movement${rows.length === 1 ? '' : 's'}`;
+
+      if (!rows.length) {
+        wrap.innerHTML = `<div class="p-6 text-center text-xs sm:text-sm text-slate-500">No cab movements scheduled for <b>${formatDateShort(dateInp.value)}</b> with the current filters.</div>`;
+        return;
+      }
+
+      const showVendorCol = vSel.value === 'all';
+      wrap.innerHTML = `
+        <table class="min-w-full divide-y divide-slate-200 text-xs">
+          <thead class="bg-slate-50 text-slate-500 uppercase tracking-wider text-[10px] font-bold">
+            <tr>
+              <th class="px-3 py-2.5 text-left w-8">#</th>
+              <th class="px-3 py-2.5 text-left whitespace-nowrap">Pickup Time</th>
+              <th class="px-3 py-2.5 text-left">Guest</th>
+              <th class="px-3 py-2.5 text-left">Route / Service</th>
+              <th class="px-3 py-2.5 text-left whitespace-nowrap">Vehicle</th>
+              ${showVendorCol ? '<th class="px-3 py-2.5 text-left whitespace-nowrap">Vendor / Island</th>' : '<th class="px-3 py-2.5 text-left whitespace-nowrap">Island</th>'}
+              <th class="px-3 py-2.5 text-left whitespace-nowrap">Driver</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 bg-white">
+            ${rows.map((r, idx) => `
+              <tr class="hover:bg-slate-50/70">
+                <td class="px-3 py-2.5 font-semibold text-slate-400">${idx + 1}</td>
+                <td class="px-3 py-2.5 font-bold text-slate-900 whitespace-nowrap">${r.pickupTime ? escapeAttr(r.pickupTime) : '<span class="text-slate-400 font-normal">TBD</span>'}</td>
+                <td class="px-3 py-2.5">
+                  <div class="font-semibold text-slate-900">${escapeAttr(r.clientName)}</div>
+                  <div class="text-[11px] text-slate-500">${escapeAttr(r.bookingId)}${r.pax ? ' • ' + escapeAttr(r.pax) : ''}${r.clientPhone ? ' • ' + escapeAttr(r.clientPhone) : ''}</div>
+                </td>
+                <td class="px-3 py-2.5 text-slate-700">${escapeAttr(r.route)}${r.isAdditional ? ' <span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">Extra</span>' : ''}</td>
+                <td class="px-3 py-2.5 text-slate-700 whitespace-nowrap">${escapeAttr(r.vehicle)}</td>
+                <td class="px-3 py-2.5 whitespace-nowrap">
+                  ${showVendorCol ? `<div class="font-semibold text-slate-800">${escapeAttr(r.vendorName)}</div><div class="text-[11px] text-slate-500">${escapeAttr(r.island)}</div>` : `<span class="text-slate-700">${escapeAttr(r.island)}</span>`}
+                </td>
+                <td class="px-3 py-2.5 text-slate-600 whitespace-nowrap">${r.driverInfo ? escapeAttr(r.driverInfo) : '<span class="text-slate-300">—</span>'}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function buildDailyCabWhatsAppText(dateStr, vendorFilter, islandFilter, rows) {
+      const titleVendor = vendorFilter === 'all' ? 'All Vendors' : vendorFilter;
+      const titleIsland = islandFilter === 'all' ? 'All Islands' : islandFilter;
+      const header = `*TryTrabby Daily Cab Movement Sheet*\nDate: *${formatDateShort(dateStr)}*\nVendor: *${titleVendor}* | Island: *${titleIsland}*\nTotal Movements: *${rows.length}*`;
+      const byVendor = new Map();
+      rows.forEach(r => {
+        if (!byVendor.has(r.vendorName)) byVendor.set(r.vendorName, []);
+        byVendor.get(r.vendorName).push(r);
+      });
+      const sections = [];
+      byVendor.forEach((items, vName) => {
+        const lines = items.map((r, i) => {
+          const t = r.pickupTime || 'Time TBD';
+          const guestMeta = [r.pax, r.clientPhone].filter(Boolean).join(', ');
+          return `${i + 1}. *${t}* — *${r.clientName}*${guestMeta ? ' (' + guestMeta + ')' : ''}\n   Route: ${r.route}${r.isAdditional ? ' [Extra]' : ''}\n   Vehicle: ${r.vehicle} | ${r.island}${r.driverInfo ? ' | Driver: ' + r.driverInfo : ''}`;
+        }).join('\n');
+        sections.push((vendorFilter === 'all' ? `\n*--- ${vName} ---*\n` : '\n') + lines);
+      });
+      return header + '\n' + sections.join('\n');
+    }
+
+    function downloadDailyCabCsv() {
+      const dateStr = document.getElementById('dailyCabDate')?.value || TODAY;
+      const vFilter = document.getElementById('dailyCabVendorFilter')?.value || 'all';
+      const iFilter = document.getElementById('dailyCabIslandFilter')?.value || 'all';
+      const rows = getDailyCabMovements(dateStr, vFilter, iFilter);
+      if (!rows.length) { showToast('No cab movements to export for this date.'); return; }
+      const escCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const header = ['#', 'Date', 'Pickup Time', 'Vendor', 'Island', 'Booking ID', 'Guest Name', 'Pax', 'Phone', 'Route / Service', 'Vehicle', 'Driver / Notes', 'Type'];
+      const body = rows.map((r, i) => [
+        i + 1, formatDateShort(dateStr), r.pickupTime || 'TBD', r.vendorName, r.island,
+        r.bookingId, r.clientName, r.pax, r.clientPhone, r.route, r.vehicle, r.driverInfo,
+        r.isAdditional ? 'Extra' : 'Scheduled'
+      ].map(escCsv).join(','));
+      const csv = '\uFEFF' + [header.map(escCsv).join(','), ...body].join('\n');
+      const slugV = vFilter === 'all' ? 'All_Vendors' : vFilter.replace(/[^A-Za-z0-9]+/g, '_');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `TryTrabby_Cab_Movements_${dateStr}_${slugV}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast(`Downloaded CSV (${rows.length} movements)`);
+    }
+
+    function printDailyCabSheet() {
+      const dateStr = document.getElementById('dailyCabDate')?.value || TODAY;
+      const vFilter = document.getElementById('dailyCabVendorFilter')?.value || 'all';
+      const iFilter = document.getElementById('dailyCabIslandFilter')?.value || 'all';
+      const rows = getDailyCabMovements(dateStr, vFilter, iFilter);
+      if (!rows.length) { showToast('No cab movements to print for this date.'); return; }
+      const titleVendor = vFilter === 'all' ? 'All Vendors' : vFilter;
+      const titleIsland = iFilter === 'all' ? 'All Islands' : iFilter;
+      const logoSrc = document.getElementById('appBrandLogo')?.src || '';
+      const tableRows = rows.map((r, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td style="font-weight:700;white-space:nowrap;">${escapeAttr(r.pickupTime || 'TBD')}</td>
+          <td><strong>${escapeAttr(r.clientName)}</strong><br><span style="color:#64748b;font-size:11px;">${escapeAttr(r.bookingId)}${r.pax ? ' • ' + escapeAttr(r.pax) : ''}${r.clientPhone ? ' • ' + escapeAttr(r.clientPhone) : ''}</span></td>
+          <td>${escapeAttr(r.route)}${r.isAdditional ? ' <strong>[Extra]</strong>' : ''}</td>
+          <td style="white-space:nowrap;">${escapeAttr(r.vehicle)}</td>
+          <td style="white-space:nowrap;">${escapeAttr(vFilter === 'all' ? r.vendorName + ' (' + r.island + ')' : r.island)}</td>
+          <td>${escapeAttr(r.driverInfo || '—')}</td>
+        </tr>`).join('');
+      const docHtml = `<!doctype html><html><head><meta charset="utf-8"><title>TryTrabby Daily Cab Sheet - ${dateStr}</title>
+        <style>
+          body{font-family:Inter,Arial,sans-serif;color:#0f172a;margin:24px;font-size:12px;}
+          .hdr{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #0f172a;padding-bottom:12px;margin-bottom:16px;}
+          .brand{display:flex;align-items:center;gap:10px;}
+          .brand img{height:38px;width:auto;}
+          h1{margin:0;font-size:18px;}
+          .meta{text-align:right;font-size:12px;color:#334155;}
+          table{width:100%;border-collapse:collapse;margin-top:8px;}
+          th,td{border:1px solid #cbd5e1;padding:7px 8px;text-align:left;vertical-align:top;}
+          th{background:#f1f5f9;font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:#475569;}
+          .footer{margin-top:16px;font-size:10px;color:#64748b;display:flex;justify-content:space-between;}
+          .noprint{margin-bottom:14px;display:flex;justify-content:flex-end;gap:8px;}
+          @media print{.noprint{display:none;}body{margin:12px;}}
+        </style></head><body>
+        <div class="noprint"><button onclick="window.print()" style="padding:7px 14px;background:#0f172a;color:#fff;border:none;border-radius:6px;font-weight:600;cursor:pointer;">Print / Save PDF</button></div>
+        <div class="hdr">
+          <div class="brand">${logoSrc ? `<img src="${logoSrc}" alt="TryTrabby">` : ''}<div><h1>Daily Cab Movement Sheet</h1><div style="color:#475569;font-size:11px;">TryTrabby SalesOps • Andaman &amp; Nicobar Islands</div></div></div>
+          <div class="meta"><div><strong>Date:</strong> ${escapeAttr(formatDateShort(dateStr))}</div><div><strong>Vendor:</strong> ${escapeAttr(titleVendor)} | <strong>Island:</strong> ${escapeAttr(titleIsland)}</div><div><strong>Total Movements:</strong> ${rows.length}</div></div>
+        </div>
+        <table><thead><tr><th>#</th><th>Time</th><th>Guest</th><th>Route / Service</th><th>Vehicle</th><th>${vFilter === 'all' ? 'Vendor / Island' : 'Island'}</th><th>Driver / Notes</th></tr></thead><tbody>${tableRows}</tbody></table>
+        <div class="footer"><span>Generated from TryTrabby SalesOps</span><span>Please confirm driver &amp; vehicle details for each pickup.</span></div>
+        </body></html>`;
+
+      const win = window.open('', '_blank');
+      if (win) {
+        win.document.open();
+        win.document.write(docHtml);
+        win.document.close();
+        setTimeout(() => { try { win.focus(); win.print(); } catch (e) {} }, 250);
+      } else {
+        const slugV = vFilter === 'all' ? 'All_Vendors' : vFilter.replace(/[^A-Za-z0-9]+/g, '_');
+        const blob = new Blob([docHtml], { type: 'text/html;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `TryTrabby_Cab_Movements_${dateStr}_${slugV}.html`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('Pop-up blocked — downloaded printable HTML sheet instead.');
+      }
+    }
+
+    function copyDailyCabWhatsApp() {
+      const dateStr = document.getElementById('dailyCabDate')?.value || TODAY;
+      const vFilter = document.getElementById('dailyCabVendorFilter')?.value || 'all';
+      const iFilter = document.getElementById('dailyCabIslandFilter')?.value || 'all';
+      const rows = getDailyCabMovements(dateStr, vFilter, iFilter);
+      if (!rows.length) { showToast('No cab movements to copy for this date.'); return; }
+      const text = buildDailyCabWhatsAppText(dateStr, vFilter, iFilter, rows);
+      copyTextSafely(text);
+      showToast(`Copied WhatsApp sheet (${rows.length} movements)!`);
+    }
+
     function renderCabs() {
+      renderDailyCabMovement();
       const hid = document.getElementById('cabBookingSelect');
       const inp = document.getElementById('cabBookingSearch');
       if (hid && !hid.value && state.bookings[0]) {
@@ -3846,6 +4082,22 @@ TryTrabby Team`;
     document.getElementById('btnAddCabDutyRow').addEventListener('click', () => addCabDutyRow(TODAY, '', 'Cab 4 / Cab 7 Seater'));
     document.getElementById('cabStatusFilter').addEventListener('change', () => { renderCabs(); lucide.createIcons(); });
     document.getElementById('cabIslandFilter').addEventListener('change', () => { renderCabs(); lucide.createIcons(); });
+    ['dailyCabDate', 'dailyCabVendorFilter', 'dailyCabIslandFilter'].forEach(id => {
+      document.getElementById(id)?.addEventListener('change', () => { renderDailyCabMovement(); lucide.createIcons(); });
+    });
+    document.getElementById('btnDailyCabToday')?.addEventListener('click', () => {
+      const el = document.getElementById('dailyCabDate');
+      if (el) el.value = TODAY;
+      renderDailyCabMovement();
+    });
+    document.getElementById('btnDailyCabTomorrow')?.addEventListener('click', () => {
+      const el = document.getElementById('dailyCabDate');
+      if (el) el.value = addDays(TODAY, 1);
+      renderDailyCabMovement();
+    });
+    document.getElementById('btnDailyCabCsv')?.addEventListener('click', downloadDailyCabCsv);
+    document.getElementById('btnDailyCabPrint')?.addEventListener('click', printDailyCabSheet);
+    document.getElementById('btnDailyCabWa')?.addEventListener('click', copyDailyCabWhatsApp);
 
     function syncCabLegacyUI() {
       const isLegacy = Boolean(document.getElementById('cabLegacyGuestChk')?.checked);
