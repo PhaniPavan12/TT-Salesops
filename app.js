@@ -6117,6 +6117,7 @@ TryTrabby Team`;
       const padMin = minDate ? addDays(minDate, -2) : '';
       const padMax = maxDate ? addDays(maxDate, 2) : '';
       const ledgerList = (state.ledger || [])
+        .filter(t => t.mode !== 'Credit Note / Wallet')
         .filter(t => (!padMin || !t.date || t.date >= padMin) && (!padMax || !t.date || t.date <= padMax))
         .map(t => ({
           id: t.id,
@@ -6192,7 +6193,7 @@ TryTrabby Team`;
       box.innerHTML = `
         <div>
           <span class="font-bold">Credit Available: ${formatINR(rem)}</span>
-          <span class="text-emerald-800 ml-1">(${escapeHtml(best.vendorName)}${best.bookingId ? ' • ' + escapeHtml(best.bookingId) : ''})</span>
+          <span class="text-emerald-800 ml-1">(${escapeHtml(best.vendorName)}${best.bookingId ? ' • ' + escapeHtml(best.bookingId) : ''}${matches.length > 1 ? ` • +${matches.length - 1} more` : ''})</span>
         </div>
         <button id="btnApplyVendorCredit" type="button" class="px-2.5 py-1 rounded-md bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[10px] transition">
           Apply ${formatINR(applyAmt)}
@@ -6267,7 +6268,13 @@ TryTrabby Team`;
             btn.addEventListener('click', () => {
               const it = (state.vendorCredits || []).find(x => x.id === btn.dataset.vcToggle);
               if (!it) return;
-              it.status = it.status === 'used' ? 'open' : 'used';
+              if (it.status === 'used') {
+                it.status = 'open';
+                if (!it.remainingAmount || Number(it.remainingAmount) <= 0) it.remainingAmount = Number(it.amount) || 0;
+              } else {
+                it.status = 'used';
+                it.remainingAmount = 0;
+              }
               it.updatedAt = Date.now();
               recordAudit('Credit Note Updated', `${it.vendorName} (${formatINR(it.amount)}) marked ${it.status}`, it.bookingId || '');
               saveState();
@@ -6367,6 +6374,7 @@ TryTrabby Team`;
         type: document.getElementById('vcType').value,
         vendorName,
         amount,
+        remainingAmount: amount,
         bookingId: document.getElementById('vcBookingId').value.trim(),
         note: document.getElementById('vcNote').value.trim(),
         status: 'open',
