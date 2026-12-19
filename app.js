@@ -3815,7 +3815,7 @@ TryTrabby Team`;
         </div>
         <div class="sm:col-span-2">
           <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">% of Total</label>
-          <input type="number" min="0" max="100" step="0.5" placeholder="%" value="${pctVal}" class="si-pct w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" />
+          <input type="number" min="0" max="100" step="any" placeholder="%" value="${pctVal}" class="si-pct w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" />
         </div>
         <div class="sm:col-span-2">
           <label class="block text-[10px] font-semibold text-slate-700 mb-0.5">Amount (₹) *</label>
@@ -5429,8 +5429,19 @@ TryTrabby Team`;
       try {
         const { data, error } = await sbClient.functions.invoke('Salesops-ai', { body: payload });
         if (error) {
-          console.warn('Salesops-ai invoke error:', error);
-          return { _error: error.message || 'Edge Function request failed (check Verify JWT setting).' };
+          let detail = error.message || 'Edge Function request failed';
+          try {
+            if (error.context && typeof error.context.json === 'function') {
+              const errBody = await error.context.json();
+              if (errBody && errBody.error) detail = `${error.context.status || ''} ${errBody.error}`.trim();
+              else if (error.context.status) detail = `HTTP ${error.context.status}: ${detail}`;
+            } else if (error.context && typeof error.context.text === 'function') {
+              const txt = await error.context.text();
+              if (txt) detail = txt.slice(0, 200);
+            }
+          } catch (e2) { console.warn('SalesOps:', e2?.message || e2); }
+          console.warn('Salesops-ai invoke error:', detail, error);
+          return { _error: detail };
         }
         if (data && data.error) {
           console.warn('Salesops-ai response error:', data.error);
