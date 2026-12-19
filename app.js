@@ -5425,7 +5425,7 @@ TryTrabby Team`;
     async function callSalesOpsAiEdge(payload) {
       if (!sbClient || !sbClient.functions || typeof sbClient.functions.invoke !== 'function') return null;
       try {
-        const { data, error } = await sbClient.functions.invoke('salesops-ai', { body: payload });
+        const { data, error } = await sbClient.functions.invoke('Salesops-ai', { body: payload });
         if (error || !data || data.error) return null;
         return data;
       } catch (e) {
