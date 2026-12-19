@@ -99,7 +99,7 @@ function getLocalTodayStr() {
     try {
       const savedUser = localStorage.getItem(ACTIVE_USER_KEY);
       if (savedUser && TEAM_DIRECTORY[savedUser]) currentUser = TEAM_DIRECTORY[savedUser];
-    } catch (e) {}
+    } catch (e) { console.warn('SalesOps:', e?.message || e); }
 
     // One-time deployment config (set supabaseKey once in repo; sync & login are automatic for all staff)
     const APP_CLOUD_CONFIG = {
@@ -139,7 +139,7 @@ function getLocalTodayStr() {
             auth: { persistSession: true, autoRefreshToken: true, storage: authStorage }
           });
           return true;
-        } catch (e) {}
+        } catch (e) { console.warn('SalesOps:', e?.message || e); }
       }
       sbClient = null;
       return false;
@@ -210,7 +210,7 @@ function getLocalTodayStr() {
             });
           });
         });
-      } catch (e) {}
+      } catch (e) { console.warn('SalesOps:', e?.message || e); }
     }
     function saveCustomCatalogEntry(island, hotel, roomCat) {
       if (!island || !hotel || !roomCat) return;
@@ -228,7 +228,7 @@ function getLocalTodayStr() {
           custom[island][hotel].push(roomCat);
         }
         localStorage.setItem(CUSTOM_CATALOG_KEY, JSON.stringify(custom));
-      } catch (e) {}
+      } catch (e) { console.warn('SalesOps:', e?.message || e); }
     }
     mergeCustomCatalog();
 
@@ -249,7 +249,7 @@ function getLocalTodayStr() {
             return parsed;
           }
         }
-      } catch (e) {}
+      } catch (e) { console.warn('SalesOps:', e?.message || e); }
       return getSeedState();
     }
 
@@ -263,7 +263,7 @@ function getLocalTodayStr() {
       ['bookings', 'cabSheets', 'pettyExpenses', 'ledger'].forEach(col => {
         (st[col] || []).forEach(item => {
           if (item && item.id) {
-            try { _lastSyncedHashes.set(col + ':' + item.id, JSON.stringify(item)); } catch (e) {}
+            try { _lastSyncedHashes.set(col + ':' + item.id, JSON.stringify(item)); } catch (e) { console.warn('SalesOps:', e?.message || e); }
           }
         });
       });
@@ -277,11 +277,11 @@ function getLocalTodayStr() {
           if (!item || !item.id) return;
           const key = col + ':' + item.id;
           let ser = '';
-          try { ser = JSON.stringify(item); } catch (e) {}
+          try { ser = JSON.stringify(item); } catch (e) { console.warn('SalesOps:', e?.message || e); }
           const prev = _lastSyncedHashes.get(key);
           if (prev !== ser || !item.updatedAt) {
             item.updatedAt = now;
-            try { _lastSyncedHashes.set(key, JSON.stringify(item)); } catch (e) {}
+            try { _lastSyncedHashes.set(key, JSON.stringify(item)); } catch (e) { console.warn('SalesOps:', e?.message || e); }
           }
         });
       });
@@ -324,18 +324,35 @@ function getLocalTodayStr() {
           return;
         }
         let payload = state;
+        setSyncStatus('syncing', 'Syncing...');
         const deletedCabs = Array.from(new Set([...(state.deletedCabIds || []), ...((existing?.data?.deletedCabIds) || [])]));
         const delCabSet = new Set(deletedCabs);
         const deletedLedger = Array.from(new Set([...(state.deletedLedgerIds || []), ...((existing?.data?.deletedLedgerIds) || [])]));
         const delLedgerSet = new Set(deletedLedger);
+        const deletedBookings = Array.from(new Set([...(state.deletedBookingIds || []), ...((existing?.data?.deletedBookingIds) || [])]));
+        const delBookingSet = new Set(deletedBookings);
+        const deletedPetty = Array.from(new Set([...(state.deletedPettyIds || []), ...((existing?.data?.deletedPettyIds) || [])]));
+        const delPettySet = new Set(deletedPetty);
+        const mergedAudit = mergeAuditLogs(state.auditLog || [], existing?.data?.auditLog || []);
+        const deletedCredits = Array.from(new Set([...(state.deletedCreditIds || []), ...((existing?.data?.deletedCreditIds) || [])]));
+        const delCreditSet = new Set(deletedCredits);
+        const mergedLockState = mergeLockedMonthsMeta(state, existing?.data || {});
+        const mergedCredits = mergeById(state.vendorCredits || [], existing?.data?.vendorCredits || [], false).filter(c => !delCreditSet.has(c.id));
         if (existing && existing.data && Array.isArray(existing.data.bookings)) {
           payload = {
-            bookings: mergeById(state.bookings, existing.data.bookings, false),
+            bookings: mergeById(state.bookings, existing.data.bookings, false).filter(b => !delBookingSet.has(b.id)),
             cabSheets: mergeById(state.cabSheets, existing.data.cabSheets, false).filter(c => !delCabSet.has(c.id)),
-            pettyExpenses: mergeById(state.pettyExpenses, existing.data.pettyExpenses, false),
+            pettyExpenses: mergeById(state.pettyExpenses, existing.data.pettyExpenses, false).filter(p => !delPettySet.has(p.id)),
             ledger: mergeById(state.ledger, existing.data.ledger, false).filter(t => !delLedgerSet.has(t.id)),
             deletedCabIds: deletedCabs,
-            deletedLedgerIds: deletedLedger
+            deletedLedgerIds: deletedLedger,
+            deletedBookingIds: deletedBookings,
+            deletedPettyIds: deletedPetty,
+            deletedCreditIds: deletedCredits,
+            auditLog: mergedAudit,
+            lockedMonths: mergedLockState.lockedMonths,
+            lockedMonthsMeta: mergedLockState.lockedMonthsMeta,
+            vendorCredits: mergedCredits
           };
         }
         try {
@@ -362,20 +379,23 @@ function getLocalTodayStr() {
               syncCabSheetsToVendors();
             }
           }
-        } catch (err) {}
+        } catch (err) { console.warn('SalesOps:', err?.message || err); }
         state = payload;
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { console.warn('SalesOps:', e?.message || e); }
         const { error } = await sbClient.from('trytrabby_app_state').upsert({ id: 'main', data: payload, updated_at: new Date().toISOString() });
         if (error) {
+          setSyncStatus('error', 'Sync Error');
           showToast('Cloud sync error: ' + error.message);
           return;
         }
+        setSyncStatus('synced', 'Synced');
         snapshotHashes(state);
         if (Array.isArray(state.cabSheets) && state.cabSheets.length) {
           const rows = state.cabSheets.map(c => ({ id: c.id, booking_id: c.bookingId, data: c, updated_at: new Date().toISOString() }));
           await sbClient.from('trytrabby_cab_forms').upsert(rows);
         }
       } catch (e) {
+        setSyncStatus(navigator.onLine ? 'error' : 'offline', navigator.onLine ? 'Sync Error' : 'Offline');
         showToast('Cloud sync failed');
       } finally {
         _cloudSyncInFlight = false;
@@ -408,6 +428,10 @@ function getLocalTodayStr() {
           const delCabSet = new Set(deletedCabs);
           const deletedLedger = Array.from(new Set([...(state.deletedLedgerIds || []), ...(data.data.deletedLedgerIds || [])]));
           const delLedgerSet = new Set(deletedLedger);
+          const deletedBookings = Array.from(new Set([...(state.deletedBookingIds || []), ...(data.data.deletedBookingIds || [])]));
+          const delBookingSet = new Set(deletedBookings);
+          const deletedPetty = Array.from(new Set([...(state.deletedPettyIds || []), ...(data.data.deletedPettyIds || [])]));
+          const delPettySet = new Set(deletedPetty);
           const cloudMap = new Map();
           ['bookings', 'cabSheets', 'pettyExpenses', 'ledger'].forEach(col => {
             (data.data[col] || []).forEach(it => { if (it && it.id) cloudMap.set(col + ':' + it.id, Number(it.updatedAt) || 0); });
@@ -417,20 +441,29 @@ function getLocalTodayStr() {
               if (!it || !it.id) return;
               if (col === 'cabSheets' && delCabSet.has(it.id)) return;
               if (col === 'ledger' && delLedgerSet.has(it.id)) return;
+              if (col === 'bookings' && delBookingSet.has(it.id)) return;
+              if (col === 'pettyExpenses' && delPettySet.has(it.id)) return;
               const k = col + ':' + it.id;
               if (!cloudMap.has(k) || (Number(it.updatedAt) || 0) > cloudMap.get(k)) needsPush = true;
             });
           });
           state = {
-            bookings: mergeById(state.bookings, data.data.bookings, true),
+            bookings: mergeById(state.bookings, data.data.bookings, true).filter(b => !delBookingSet.has(b.id)),
             cabSheets: mergeById(state.cabSheets, data.data.cabSheets, true).filter(c => !delCabSet.has(c.id)),
-            pettyExpenses: mergeById(state.pettyExpenses, data.data.pettyExpenses, true),
+            pettyExpenses: mergeById(state.pettyExpenses, data.data.pettyExpenses, true).filter(p => !delPettySet.has(p.id)),
             ledger: mergeById(state.ledger, data.data.ledger, true).filter(t => !delLedgerSet.has(t.id)),
             deletedCabIds: deletedCabs,
-            deletedLedgerIds: deletedLedger
+            deletedLedgerIds: deletedLedger,
+            deletedBookingIds: deletedBookings,
+            deletedPettyIds: deletedPetty,
+            deletedCreditIds: Array.from(new Set([...(state.deletedCreditIds || []), ...(data.data.deletedCreditIds || [])])),
+            auditLog: mergeAuditLogs(state.auditLog || [], data.data.auditLog || []),
+            ...mergeLockedMonthsMeta(state, data.data || {}),
+            vendorCredits: mergeById(state.vendorCredits || [], data.data.vendorCredits || [], true).filter(c => !new Set([...(state.deletedCreditIds || []), ...(data.data.deletedCreditIds || [])]).has(c.id))
           };
+          setSyncStatus('synced', 'Synced');
           snapshotHashes(state);
-          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { console.warn('SalesOps:', e?.message || e); }
         } else if ((state.bookings || []).length > 0 || (state.cabSheets || []).length > 0 || (state.pettyExpenses || []).length > 0 || (state.ledger || []).length > 0) {
           needsPush = true;
         }
@@ -457,7 +490,7 @@ function getLocalTodayStr() {
         if (cabUpdated) {
           if (typeof syncCabSheetsToVendors === 'function') syncCabSheetsToVendors();
           snapshotHashes(state);
-          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { console.warn('SalesOps:', e?.message || e); }
           needsPush = true;
         }
         renderAll();
@@ -478,7 +511,7 @@ function getLocalTodayStr() {
       stampDirtyRecords(state);
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (e) {}
+      } catch (e) { console.warn('SalesOps:', e?.message || e); }
       syncStateToCloud();
     }
 
@@ -1071,7 +1104,7 @@ function getLocalTodayStr() {
                     <div class="space-y-1">
                       <div class="flex flex-wrap items-center gap-1.5">
                         <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase ${v.type === 'hotel' ? 'bg-purple-50 text-purple-700' : v.type === 'ferry' ? 'bg-cyan-50 text-cyan-700' : v.type === 'cab' ? 'bg-indigo-50 text-indigo-700' : 'bg-amber-50 text-amber-800'}">${v.type}</span>
-                        <span class="text-sm font-bold text-slate-900">${v.name}</span>
+                        <span class="text-sm font-bold text-slate-900">${escapeHtml(v.name)}</span>
                       </div>
                       <div class="flex flex-wrap items-center gap-2">
                         ${statusBadgeHTML(v.status, v.type)}
@@ -1114,7 +1147,7 @@ function getLocalTodayStr() {
                     <div class="space-y-1">
                       <div class="flex flex-wrap items-center gap-1.5">
                         <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-rose-50 text-rose-700 border border-rose-200">PETTY</span>
-                        <span class="text-sm font-bold text-slate-900">${p.category} (${p.opsName})</span>
+                        <span class="text-sm font-bold text-slate-900">${p.category} (${escapeHtml(p.opsName)})</span>
                         ${pBadge}
                       </div>
                       <p class="text-xs text-slate-600">${p.notes || 'On-ground expense'} • Date: ${formatDateShort(p.date)} ${p.status === 'claimed' && p.dueBy ? `• Refund Due: ${formatDateShort(p.dueBy)}` : ''}</p>
@@ -1599,7 +1632,7 @@ function getLocalTodayStr() {
       row.querySelector('.sv-remove').addEventListener('click', () => { row.remove(); updateSaleCostingSummary(); });
       container.appendChild(row);
       updateSaleCostingSummary();
-      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
+      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } };
     }
 
 
@@ -1748,8 +1781,8 @@ function getLocalTodayStr() {
               <div class="font-semibold text-slate-900 text-xs">${t.bookingId}</div>
               <div class="text-[11px] text-slate-500">${(state.bookings.find(b => b.id === t.bookingId)?.clientName) || t.party}</div>
             </td>
-            <td class="px-4 py-3 text-slate-700">${t.party} — <span class="text-slate-500">${t.description}</span></td>
-            <td class="px-4 py-3 text-xs text-slate-600 font-mono">${t.mode} (${t.ref})</td>
+            <td class="px-4 py-3 text-slate-700">${escapeHtml(t.party)} — <span class="text-slate-500">${escapeHtml(t.description)}</span></td>
+            <td class="px-4 py-3 text-xs text-slate-600 font-mono">${t.mode} (${escapeHtml(t.ref)})</td>
             <td class="px-4 py-3 text-right font-bold whitespace-nowrap ${t.type === 'inflow' ? 'text-emerald-600' : 'text-rose-600'}">
               ${t.type === 'inflow' ? '+' : '-'}${formatINR(t.amount)}
             </td>
@@ -1808,7 +1841,7 @@ function getLocalTodayStr() {
             <div>
               <div class="flex flex-wrap items-center gap-2">
                 <span class="text-xs font-bold text-slate-500">${p.bookingId}</span>
-                <span class="text-sm font-semibold text-slate-900">${p.category} (${p.opsName})</span>
+                <span class="text-sm font-semibold text-slate-900">${p.category} (${escapeHtml(p.opsName)})</span>
                 <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">Ops Petty Refund</span>
               </div>
               <p class="text-xs text-slate-500">Guest: ${p.clientName} • ${p.notes || 'On-ground expense'}</p>
@@ -1983,7 +2016,7 @@ function getLocalTodayStr() {
           <td class="px-4 py-2.5">
             <span class="px-2 py-0.5 rounded text-[11px] font-semibold uppercase ${r.vtype === 'hotel' ? 'bg-purple-50 text-purple-700' : r.vtype === 'ferry' ? 'bg-cyan-50 text-cyan-700' : r.vtype === 'cab' ? 'bg-indigo-50 text-indigo-700' : 'bg-amber-50 text-amber-800'}">${r.vtype}</span>
           </td>
-          <td class="px-4 py-2.5 font-semibold text-slate-900">${r.party}</td>
+          <td class="px-4 py-2.5 font-semibold text-slate-900">${escapeHtml(r.party)}</td>
           <td class="px-4 py-2.5 text-slate-600">${r.count} payment${r.count === 1 ? '' : 's'}</td>
           <td class="px-4 py-2.5 text-right font-semibold text-brand-700 tabular-nums">${formatINR(r.charged)}</td>
           <td class="px-4 py-2.5 text-right font-semibold text-slate-800 tabular-nums">${formatINR(r.cost)}</td>
@@ -2009,26 +2042,45 @@ function getLocalTodayStr() {
       const headers = ['Date', 'Status', 'Vendor Type', 'Vendor Name', 'Booking ID', 'Guest Name', 'Payment Description', 'Mode', 'UTR / Ref', 'Price Charged (INR)', 'Vendor Cost (INR)', 'Amount Paid (INR)', 'Item Margin (INR)'];
       const exportRows = [];
       const paidVendorKeys = new Set();
+      const matchedLegsByBooking = {};
 
-      // 1. All actual outflow payments in ledger within date range
+      // 1. All actual outflow payments in ledger within date range (multi-leg aware)
       txns.forEach(t => {
         const b = state.bookings.find(x => x.id === t.bookingId);
         const guest = b ? b.clientName : '';
         const vt = inferVendorType(t);
         const normName = normalizeReportVendorName(t.party, vt);
-        const mv = b?.vendors?.find(v =>
-          (t.vendorId && v.id === t.vendorId) ||
-          v.name === t.party ||
-          normalizeReportVendorName(v.name, v.type) === normName
-        );
+        const amt = Number(t.amount) || 0;
+        let mv = null;
+        if (b && Array.isArray(b.vendors)) {
+          if (!matchedLegsByBooking[b.id]) matchedLegsByBooking[b.id] = new Set();
+          const usedSet = matchedLegsByBooking[b.id];
+          const sameVendor = v => (v.name === t.party || normalizeReportVendorName(v.name, v.type) === normName);
+          if (t.vendorId) {
+            mv = b.vendors.find(v => v.id === t.vendorId) || null;
+          }
+          if (!mv) {
+            mv = b.vendors.find(v => sameVendor(v) && !usedSet.has(v.id) && Number(v.totalCost) === amt) || null;
+          }
+          if (!mv) {
+            mv = b.vendors.find(v => sameVendor(v) && !usedSet.has(v.id)) || null;
+          }
+          if (!mv) {
+            mv = b.vendors.find(v => sameVendor(v)) || null;
+          }
+          if (mv) usedSet.add(mv.id);
+        }
         const mp = vt === 'petty'
           ? (state.pettyExpenses || []).find(p => !p.linkedVendorId && p.bookingId === t.bookingId && `${p.opsName} (Ops Petty Refund)` === t.party)
           : null;
-        if (mv) paidVendorKeys.add(`V:${b.id}:${mv.id}`);
-        if (mp) paidVendorKeys.add(`P:${mp.id}`);
-        const ch = mv ? (Number(mv.chargedAmount) || 0) : (mp ? (Number(mp.chargedAmount) || 0) : 0);
-        const vc = mv ? (Number(mv.totalCost) || 0) : (mp ? (Number(mp.amount) || 0) : (Number(t.amount) || 0));
-        const amt = Number(t.amount) || 0;
+        const vKey = mv ? `V:${b.id}:${mv.id}` : null;
+        const pKey = mp ? `P:${mp.id}` : null;
+        const isRepeatPaymentOnSameLeg = (vKey && paidVendorKeys.has(vKey)) || (pKey && paidVendorKeys.has(pKey));
+        if (vKey) paidVendorKeys.add(vKey);
+        if (pKey) paidVendorKeys.add(pKey);
+        // Only count Charged & Vendor Cost once per vendor leg so split payments don't inflate TOTAL row
+        const ch = isRepeatPaymentOnSameLeg ? 0 : (mv ? (Number(mv.chargedAmount) || 0) : (mp ? (Number(mp.chargedAmount) || 0) : 0));
+        const vc = isRepeatPaymentOnSameLeg ? 0 : (mv ? (Number(mv.totalCost) || 0) : (mp ? (Number(mp.amount) || 0) : amt));
         exportRows.push({
           date: t.date || '',
           status: 'Paid',
@@ -2178,7 +2230,7 @@ function getLocalTodayStr() {
                 ${badgeMap[p.status] || p.status}
                 ${isOverdue ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-700">OVERDUE</span>' : ''}
               </div>
-              <p class="text-xs text-slate-600">${p.bookingId} • Guest: <b>${p.clientName}</b> • Ops: <b>${p.opsName}</b></p>
+              <p class="text-xs text-slate-600">${p.bookingId} • Guest: <b>${p.clientName}</b> • Ops: <b>${escapeHtml(p.opsName)}</b></p>
               <p class="text-[11px] text-slate-500">${p.notes || 'On-ground expense'} • Date: ${formatDateShort(p.date)} ${p.status === 'claimed' && p.dueBy ? `• <span class="font-semibold ${isOverdue ? 'text-rose-600' : 'text-amber-700'}">Refund Due By: ${formatDateShort(p.dueBy)}</span>` : ''}</p>
             </div>
             <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0">
@@ -2231,7 +2283,7 @@ M/S Winking Brain LLP, Sri Vijaya Puram`;
       const isHotelHostedExtra = !isHotel && !isFerry && /candle|flower|bed|decor|cake|honeymoon/i.test(`${v.name} ${v.nightsOrRoute}`);
       const dateLbl = isHotel ? 'Check-in' : (isFerry ? 'Travel Date' : 'Service Date');
 
-      document.getElementById('quoteVendorLabel').innerHTML = `<strong>${b.id} • ${b.clientName}</strong><br>${v.name} — ${v.nightsOrRoute} (${dateLbl}: ${formatDateShort(v.checkIn)})`;
+      document.getElementById('quoteVendorLabel').innerHTML = `<strong>${b.id} • ${b.clientName}</strong><br>${escapeHtml(v.name)} — ${v.nightsOrRoute} (${dateLbl}: ${formatDateShort(v.checkIn)})`;
 
       const origTxtEl = document.getElementById('verifyOrigQuoteText');
       const secTxtEl = document.getElementById('verifySecondText');
@@ -2284,7 +2336,7 @@ M/S Winking Brain LLP, Sri Vijaya Puram`;
         v.type === 'extra' ? 'Pay Extra Service / Add-On' :
         (stage === 'advance' ? 'Pay 50% Hotel Advance (24h Rule)' : 'Pay 50% Pre-Check-in Balance (T-1 Rule)');
       document.getElementById('payVendorSummary').innerHTML = `
-        <div class="font-bold text-slate-900">${v.name} (${b.id})</div>
+        <div class="font-bold text-slate-900">${escapeHtml(v.name)} (${b.id})</div>
         <div>Guest: ${b.clientName} • Check-in: ${formatDateShort(v.checkIn)}</div>
         <div>Total Vendor Cost: <b>${formatINR(v.totalCost)}</b> • Already Paid: <b>${formatINR(v.paidAmount)}</b> • Remaining: <b class="text-rose-600">${formatINR(rem)}</b></div>
       `;
@@ -2355,6 +2407,22 @@ M/S Winking Brain LLP, Sri Vijaya Puram`;
     let activeCabPortalId = null;
     let pendingDeleteCabId = null;
 
+    function generateId(prefix) {
+      try {
+        if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+          return `${prefix}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+        }
+        if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+          const buf = new Uint32Array(2);
+          crypto.getRandomValues(buf);
+          return `${prefix}-${buf[0].toString(36).slice(0, 4).toUpperCase()}${buf[1].toString(36).slice(0, 4).toUpperCase()}`;
+        }
+      } catch (e) { console.warn('SalesOps:', e?.message || e); }
+      return `${prefix}-${Date.now().toString(36).slice(-5).toUpperCase()}${Math.floor(100 + Math.random() * 900)}`;
+    }
+    function escapeHtml(s) {
+      return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
     function escapeAttr(s) {
       return String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
@@ -2536,7 +2604,7 @@ M/S Winking Brain LLP, Sri Vijaya Puram`;
         e.preventDefault();
         dragRow = row;
         activePointerId = e.pointerId;
-        try { handle.setPointerCapture(e.pointerId); } catch (err) {}
+        try { handle.setPointerCapture(e.pointerId); } catch (err) { console.warn('SalesOps:', err?.message || err); }
         dragRow.classList.remove('bg-slate-50');
         dragRow.classList.add('ring-2', 'ring-brand-500', 'bg-brand-50/60', 'shadow-md', 'relative', 'z-10');
       });
@@ -2592,7 +2660,7 @@ M/S Winking Brain LLP, Sri Vijaya Puram`;
       if (timeInp) timeInp.addEventListener('blur', () => { timeInp.value = formatTime12h(timeInp.value); });
       div.querySelector('.cd-del').addEventListener('click', () => div.remove());
       box.appendChild(div);
-      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
+      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } };
     }
 
     function getCabShareUrl(sheet, baseOverride) {
@@ -2606,7 +2674,7 @@ M/S Winking Brain LLP, Sri Vijaya Puram`;
       const isLocalOrBlob = window.location.protocol === 'blob:' || window.location.protocol === 'file:';
       document.getElementById('shareCabBlobNotice').classList.toggle('hidden', !isLocalOrBlob);
       let savedBase = '';
-      try { savedBase = localStorage.getItem('trytrabby_base_url') || ''; } catch (e) {}
+      try { savedBase = localStorage.getItem('trytrabby_base_url') || ''; } catch (e) { console.warn('SalesOps:', e?.message || e); }
       const baseInp = document.getElementById('shareBaseUrlOverride');
       if (baseInp) baseInp.value = savedBase;
       const url = getCabShareUrl(sheet, savedBase);
@@ -2627,7 +2695,7 @@ ${url}`;
       document.getElementById('btnOpenShareCabWa').href = `https://wa.me/${phoneClean}?text=${encodeURIComponent(waText)}`;
       document.getElementById('modalShareCabLink').classList.remove('hidden');
       copyTextSafely(url, urlInp);
-      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
+      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } };
     }
 
     function recalcCabPortalTotal() {
@@ -2672,7 +2740,7 @@ ${url}`;
       div.querySelector('.cab-extra-del').addEventListener('click', () => { div.remove(); recalcCabPortalTotal(); });
       list.appendChild(div);
       recalcCabPortalTotal();
-      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
+      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } };
     }
 
     function openCabPortalModal(sheetId) {
@@ -2714,7 +2782,7 @@ ${url}`;
 
       recalcCabPortalTotal();
       document.getElementById('modalCabPortal').classList.remove('hidden');
-      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
+      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } };
     }
 
     function syncCabSheetsToVendors() {
@@ -2965,7 +3033,7 @@ ${url}`;
         win.document.open();
         win.document.write(docHtml);
         win.document.close();
-        setTimeout(() => { try { win.focus(); win.print(); } catch (e) {} }, 250);
+        setTimeout(() => { try { win.focus(); win.print(); } catch (e) { console.warn('SalesOps:', e?.message || e); } }, 250);
       } else {
         const slugV = vFilter === 'all' ? 'All_Vendors' : vFilter.replace(/[^A-Za-z0-9]+/g, '_');
         const blob = new Blob([docHtml], { type: 'text/html;charset=utf-8;' });
@@ -3068,7 +3136,8 @@ ${url}`;
       renderPipeline();
       renderCabs();
       renderAccounting();
-      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
+      if (typeof renderDataSafetyAndControls === 'function') renderDataSafetyAndControls();
+      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } };
     }
 
     // Event Listeners
@@ -3096,9 +3165,9 @@ ${url}`;
 
 
     ['radarFilterSelect', 'radarTypeFilter', 'radarIslandFilter', 'radarSortSelect'].forEach(id => {
-      document.getElementById(id).addEventListener('change', () => { renderRadar(); if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} }; });
+      document.getElementById(id).addEventListener('change', () => { renderRadar(); if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } }; });
     });
-    document.getElementById('radarSearchInput').addEventListener('input', () => { renderRadar(); if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} }; });
+    document.getElementById('radarSearchInput').addEventListener('input', () => { renderRadar(); if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } }; });
     document.getElementById('btnClearRadarFilters').addEventListener('click', () => {
       document.getElementById('radarSearchInput').value = '';
       document.getElementById('radarFilterSelect').value = 'all';
@@ -3106,7 +3175,7 @@ ${url}`;
       document.getElementById('radarIslandFilter').value = 'all';
       document.getElementById('radarSortSelect').value = 'urgency';
       renderRadar();
-      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
+      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } };
     });
 
     document.querySelectorAll('.kpi-card').forEach(card => {
@@ -3115,7 +3184,7 @@ ${url}`;
         const key = card.dataset.kpiFilter;
         sel.value = sel.value === key ? 'all' : key;
         renderRadar();
-        if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
+        if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } };
       });
     });
 
@@ -3139,7 +3208,7 @@ ${url}`;
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(text).catch(() => {});
         }
-      } catch (err) {}
+      } catch (err) { console.warn('SalesOps:', err?.message || err); }
     }
 
     document.getElementById('btnCopyOpsDigest').addEventListener('click', () => {
@@ -3170,7 +3239,7 @@ ${url}`;
       document.getElementById('btnOpenDigestWa').href = 'https://wa.me/?text=' + encodeURIComponent(text);
       document.getElementById('modalDigest').classList.remove('hidden');
       copyTextSafely(text, ta);
-      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
+      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } };
       showToast('WhatsApp Ops Digest ready & copied!');
     });
 
@@ -3182,7 +3251,7 @@ ${url}`;
 
     document.getElementById('pipelineSearch').addEventListener('input', renderPipeline);
     ['pipelineStatusFilter', 'pipelineTypeFilter', 'pipelineIslandFilter', 'pipelineClientFilter', 'cancelRecoveryFilter', 'cancelClientEligFilter', 'cancelServiceFilter', 'cancelIslandFilter'].forEach(id => {
-      document.getElementById(id)?.addEventListener('change', () => { renderPipeline(); if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} }; });
+      document.getElementById(id)?.addEventListener('change', () => { renderPipeline(); if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } }; });
     });
     document.getElementById('pipelineWindowFilter').addEventListener('change', e => {
       const box = document.getElementById('pipelineCustomDateBox');
@@ -3196,7 +3265,7 @@ ${url}`;
     document.getElementById('btnCloseAcctDrilldown').addEventListener('click', () => {
       activeAcctCard = null;
       renderAccounting();
-      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
+      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } };
     });
     document.querySelectorAll('.acct-kpi-card').forEach(card => {
       card.addEventListener('click', () => {
@@ -3218,7 +3287,7 @@ ${url}`;
           }
         }
         renderAccounting();
-        if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
+        if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } };
       });
     });
     document.getElementById('ledgerTypeFilter').addEventListener('change', renderAccounting);
@@ -3226,7 +3295,7 @@ ${url}`;
     document.getElementById('btnExportCsv').addEventListener('click', exportLedgerCsv);
     document.getElementById('btnDownloadVendorReport').addEventListener('click', () => downloadVendorReportCsv());
     ['reportCategorySelect', 'reportVendorSelect', 'reportDateFrom', 'reportDateTo'].forEach(id => {
-      document.getElementById(id).addEventListener('change', () => { renderVendorReport(); if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} }; });
+      document.getElementById(id).addEventListener('change', () => { renderVendorReport(); if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } }; });
     });
     document.getElementById('btnLogClientPayment').addEventListener('click', openClientReceiptModal);
 
@@ -3266,7 +3335,7 @@ ${url}`;
         document.getElementById('btnOpenDigestWa').href = 'https://wa.me/?text=' + encodeURIComponent(text);
         document.getElementById('modalDigest').classList.remove('hidden');
         copyTextSafely(text, ta);
-        if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
+        if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } };
         showToast(`Group WhatsApp message ready for ${b.id}!`);
       } else if (action === 'dl-vendor-csv') {
         downloadVendorReportCsv(btn.dataset.vendorName);
@@ -3359,6 +3428,7 @@ ${url}`;
         if (cardEl) cardEl.remove();
         state.cabSheets = (state.cabSheets || []).filter(x => x.id !== cabId);
         state.deletedCabIds = Array.from(new Set([...(state.deletedCabIds || []), cabId]));
+        recordAudit('Cab Sheet Deleted', `Deleted cab sheet ${cabId} (${sheet.vendorName || 'Cab'})`, sheet.bookingId || '');
         const parentB = (state.bookings || []).find(b => b.id === sheet.bookingId);
         if (parentB) {
           parentB.vendors = (parentB.vendors || []).filter(v => v.cabSheetId !== cabId);
@@ -3377,7 +3447,7 @@ ${url}`;
         // Defer cloud sync & off-screen tab re-renders so UI responds in 0ms
         setTimeout(() => {
           if (sbClient) {
-            try { sbClient.from('trytrabby_cab_forms').delete().eq('id', cabId).then(() => {}, () => {}); } catch (err) {}
+            try { sbClient.from('trytrabby_cab_forms').delete().eq('id', cabId).then(() => {}, () => {}); } catch (err) { console.warn('SalesOps:', err?.message || err); }
           }
           saveState();
           syncCabSheetsToVendors();
@@ -3428,7 +3498,7 @@ ${url}`;
         activePettyClearId = p.id;
         document.getElementById('clearPettySummary').innerHTML = `
           <div class="font-bold text-slate-900">${p.category} — ${formatINR(p.amount)}</div>
-          <div>Ops Executive: <b>${p.opsName}</b> • Guest: ${p.clientName} (${p.bookingId})</div>
+          <div>Ops Executive: <b>${escapeHtml(p.opsName)}</b> • Guest: ${p.clientName} (${p.bookingId})</div>
           <div>${p.notes || ''}</div>`;
         document.getElementById('clearPettyDate').value = TODAY;
         document.getElementById('clearPettyRef').value = '';
@@ -3536,10 +3606,15 @@ TryTrabby Team`;
       if (!b || !v) return;
       const amt = Number(document.getElementById('payAmountInput').value);
       const pDate = document.getElementById('payDateInput').value;
+      if (isMonthLocked(pDate)) {
+        showToast(`Month ${(pDate || '').slice(0, 7)} is locked. Unlock it in Reports first.`);
+        return;
+      }
       const mode = document.getElementById('payModeSelect').value;
       const utr = document.getElementById('payUtrInput').value.trim();
 
       v.paidAmount += amt;
+      recordAudit('Vendor Payment', `Paid ${formatINR(amt)} to ${v.name} (${mode}${utr ? ', ' + utr : ''})`, b.id);
       if (v.paidAmount >= v.totalCost) {
         v.status = 'settled';
       } else {
@@ -3547,7 +3622,7 @@ TryTrabby Team`;
       }
 
       state.ledger.unshift({
-        id: 'TXN-' + Math.floor(1000 + Math.random() * 9000),
+        id: generateId('TXN'),
         date: pDate,
         type: 'outflow',
         vendorType: v.type,
@@ -3576,11 +3651,16 @@ TryTrabby Team`;
       if (!b) return;
       const net = Number(document.getElementById('clientReceiptAmt').value);
       const dt = document.getElementById('clientReceiptDate').value;
+      if (isMonthLocked(dt)) {
+        showToast(`Month ${(dt || '').slice(0, 7)} is locked. Unlock it in Reports first.`);
+        return;
+      }
       const mode = document.getElementById('clientReceiptMode').value;
       const ref = document.getElementById('clientReceiptRef').value.trim();
       const { gst, gross, isGst } = computeGstBreakdown(net, mode);
 
       b.clientPaid += gross;
+      recordAudit('Client Receipt', `Received ${formatINR(gross)} from ${b.clientName} (${mode}${ref ? ', ' + ref : ''})`, b.id);
       if (Array.isArray(b.installments) && b.installments.length) {
         let toApply = gross;
         b.installments.forEach(inst => {
@@ -3594,7 +3674,7 @@ TryTrabby Team`;
         });
       }
       state.ledger.unshift({
-        id: 'TXN-' + Math.floor(1000 + Math.random() * 9000),
+        id: generateId('TXN'),
         date: dt,
         type: 'inflow',
         bookingId: b.id,
@@ -3773,7 +3853,7 @@ TryTrabby Team`;
       });
       box.appendChild(row);
       updateInstallmentSummary();
-      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
+      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } };
     }
 
     function loadSaleInstallments(list) {
@@ -3882,7 +3962,7 @@ TryTrabby Team`;
       document.getElementById('btnOpenDigestWa').href = 'https://wa.me/?text=' + encodeURIComponent(text);
       document.getElementById('modalDigest').classList.remove('hidden');
       copyTextSafely(text, ta);
-      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
+      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } };
       showToast('Group WhatsApp handover message ready & copied!');
     });
 
@@ -4017,7 +4097,7 @@ TryTrabby Team`;
         state.bookings.unshift(bookingPayload);
         if (gross > 0) {
           state.ledger.unshift({
-            id: 'TXN-' + Math.floor(1000 + Math.random() * 9000),
+            id: generateId('TXN'),
             date: TODAY,
             type: 'inflow',
             bookingId: bId,
@@ -4094,7 +4174,7 @@ TryTrabby Team`;
 
       if (paidNow && !isOpsPaid) {
         state.ledger.unshift({
-          id: 'TXN-' + Math.floor(1000 + Math.random() * 9000),
+          id: generateId('TXN'),
           date: dt,
           type: 'outflow',
           vendorType: 'extra',
@@ -4108,7 +4188,7 @@ TryTrabby Team`;
       } else if (isOpsPaid && cost > 0) {
         if (!state.pettyExpenses) state.pettyExpenses = [];
         state.pettyExpenses.unshift({
-          id: 'PET-' + Math.floor(100 + Math.random() * 900),
+          id: generateId('PET'),
           bookingId: b.id,
           clientName: b.clientName,
           opsName,
@@ -4167,11 +4247,19 @@ TryTrabby Team`;
       } else {
         const txn = (state.ledger || []).find(t => t.id === txnId);
         if (!txn) return false;
+        if (isMonthLocked(txn.date)) {
+          showToast(`Month ${(txn.date || '').slice(0, 7)} is locked. Unlock it in Reports first.`);
+          return false;
+        }
         const amt = Number(txn.amount) || 0;
         v.paidAmount = Math.max(0, (Number(v.paidAmount) || 0) - amt);
         recomputeVendorStatusAfterReversal(v);
         state.deletedLedgerIds = Array.from(new Set([...(state.deletedLedgerIds || []), txn.id]));
         state.ledger = (state.ledger || []).filter(t => t.id !== txn.id);
+        recordAudit('Payment Reversed', `Reversed ${formatINR(amt)} for ${v.name} (${txn.date || 'no date'})`, bookingId);
+      }
+      if (txnId === '__reset_zero__') {
+        recordAudit('Vendor Reset', `Reset paid amount to ₹0 for ${v.name}`, bookingId);
       }
       pendingReverseTxnKey = null;
       saveState();
@@ -4257,6 +4345,7 @@ TryTrabby Team`;
       }
       v.balanceDueDate = v.type === 'ferry' ? v.advanceDueDate : addDays(v.checkIn, -1);
       if (v.paidAmount >= v.totalCost && v.totalCost > 0) v.status = 'settled';
+      recordAudit('Vendor Edited', `Updated ${v.name} (Cost: ${formatINR(v.totalCost)}, Charged: ${formatINR(v.chargedAmount)})`, b.id);
       saveState();
       document.getElementById('modalEditVendor').classList.add('hidden');
       renderAll();
@@ -4280,10 +4369,10 @@ TryTrabby Team`;
       vCust.required = isCust;
     });
     document.getElementById('btnAddCabDutyRow').addEventListener('click', () => addCabDutyRow(TODAY, '', 'Cab 4 / Cab 7 Seater'));
-    document.getElementById('cabStatusFilter').addEventListener('change', () => { renderCabs(); if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} }; });
-    document.getElementById('cabIslandFilter').addEventListener('change', () => { renderCabs(); if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} }; });
+    document.getElementById('cabStatusFilter').addEventListener('change', () => { renderCabs(); if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } }; });
+    document.getElementById('cabIslandFilter').addEventListener('change', () => { renderCabs(); if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } }; });
     ['dailyCabDate', 'dailyCabVendorFilter', 'dailyCabIslandFilter'].forEach(id => {
-      document.getElementById(id)?.addEventListener('change', () => { renderDailyCabMovement(); if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} }; });
+      document.getElementById(id)?.addEventListener('change', () => { renderDailyCabMovement(); if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } }; });
     });
     document.getElementById('btnDailyCabToday')?.addEventListener('click', () => {
       const el = document.getElementById('dailyCabDate');
@@ -4392,7 +4481,7 @@ TryTrabby Team`;
       state.cabSheets.unshift(sheet);
       saveState();
       if (sbClient) {
-        try { sbClient.from('trytrabby_cab_forms').upsert({ id: sheet.id, booking_id: sheet.bookingId, data: sheet, updated_at: new Date().toISOString() }).then(() => {}, () => {}); } catch (err) {}
+        try { sbClient.from('trytrabby_cab_forms').upsert({ id: sheet.id, booking_id: sheet.bookingId, data: sheet, updated_at: new Date().toISOString() }).then(() => {}, () => {}); } catch (err) { console.warn('SalesOps:', err?.message || err); }
       }
       e.target.reset();
       syncCabLegacyUI();
@@ -4477,7 +4566,7 @@ TryTrabby Team`;
 
     document.getElementById('shareBaseUrlOverride').addEventListener('input', e => {
       const val = e.target.value.trim();
-      try { localStorage.setItem('trytrabby_base_url', val); } catch (err) {}
+      try { localStorage.setItem('trytrabby_base_url', val); } catch (err) { console.warn('SalesOps:', err?.message || err); }
       const sheet = state.cabSheets.find(x => x.id === activeShareSheetId);
       if (sheet) openShareCabModal(sheet);
     });
@@ -4570,7 +4659,7 @@ TryTrabby Team`;
         div.querySelector('.vp-del').addEventListener('click', () => { div.remove(); recalcVp(); });
         list.appendChild(div);
         recalcVp();
-        if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
+        if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } };
       }
 
       list.innerHTML = '';
@@ -4623,7 +4712,7 @@ TryTrabby Team`;
           sheet.submittedAt = TODAY;
           sheet.dueBy = addDays(TODAY, 3);
         }
-        try { localStorage.setItem('trytrabby_vendor_draft_' + sheet.id, JSON.stringify(sheet)); } catch (e) {}
+        try { localStorage.setItem('trytrabby_vendor_draft_' + sheet.id, JSON.stringify(sheet)); } catch (e) { console.warn('SalesOps:', e?.message || e); }
         return sheet;
       }
 
@@ -4631,7 +4720,7 @@ TryTrabby Team`;
       document.getElementById('btnVpSaveDraft').addEventListener('click', () => {
         const updated = collectVpSheet(false);
         if (sbClient) {
-          try { sbClient.from('trytrabby_cab_forms').upsert({ id: updated.id, booking_id: updated.bookingId, data: updated, updated_at: new Date().toISOString() }).then(() => {}, () => {}); } catch (err) {}
+          try { sbClient.from('trytrabby_cab_forms').upsert({ id: updated.id, booking_id: updated.bookingId, data: updated, updated_at: new Date().toISOString() }).then(() => {}, () => {}); } catch (err) { console.warn('SalesOps:', err?.message || err); }
         }
         const resumeUrl = getCabShareUrl(updated);
         document.getElementById('vpResumeLinkInput').value = resumeUrl;
@@ -4646,7 +4735,7 @@ TryTrabby Team`;
       document.getElementById('btnVpSubmitPay').addEventListener('click', () => {
         const updated = collectVpSheet(true);
         if (sbClient) {
-          try { sbClient.from('trytrabby_cab_forms').upsert({ id: updated.id, booking_id: updated.bookingId, data: updated, updated_at: new Date().toISOString() }).then(() => {}, () => {}); } catch (err) {}
+          try { sbClient.from('trytrabby_cab_forms').upsert({ id: updated.id, booking_id: updated.bookingId, data: updated, updated_at: new Date().toISOString() }).then(() => {}, () => {}); } catch (err) { console.warn('SalesOps:', err?.message || err); }
         }
         const base = window.location.href.split('?')[0].split('#')[0];
         const payload = btoa(unescape(encodeURIComponent(JSON.stringify(updated))));
@@ -4657,13 +4746,13 @@ TryTrabby Team`;
         document.getElementById('vpFormBody').classList.add('hidden');
         document.getElementById('vpSubmittedBody').classList.remove('hidden');
       });
-      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
+      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } };
     }
 
     async function loadVendorCabForm(cabFormId, cabDataRaw) {
       let sheet = null;
       if (cabDataRaw) {
-        try { sheet = JSON.parse(decodeURIComponent(escape(atob(cabDataRaw)))); } catch (e) {}
+        try { sheet = JSON.parse(decodeURIComponent(escape(atob(cabDataRaw)))); } catch (e) { console.warn('SalesOps:', e?.message || e); }
       }
       if (!sheet) {
         sheet = (state.cabSheets || []).find(x => x.id === cabFormId) || null;
@@ -4672,7 +4761,7 @@ TryTrabby Team`;
         try {
           const savedDraft = localStorage.getItem('trytrabby_vendor_draft_' + cabFormId);
           if (savedDraft) sheet = JSON.parse(savedDraft);
-        } catch (e) {}
+        } catch (e) { console.warn('SalesOps:', e?.message || e); }
       }
       if (sheet && cabDataRaw) {
         try {
@@ -4681,7 +4770,7 @@ TryTrabby Team`;
             const draftObj = JSON.parse(savedDraft);
             if ((Number(draftObj.updatedAt) || 0) >= (Number(sheet.updatedAt) || 0)) sheet = draftObj;
           }
-        } catch (e) {}
+        } catch (e) { console.warn('SalesOps:', e?.message || e); }
         launchVendorOnlyPage(sheet);
         return;
       }
@@ -4701,13 +4790,13 @@ TryTrabby Team`;
         try {
           const { data } = await sbClient.from('trytrabby_cab_forms').select('data').eq('id', cabFormId).maybeSingle();
           if (data && data.data) sheet = data.data;
-        } catch (e) {}
+        } catch (e) { console.warn('SalesOps:', e?.message || e); }
         if (!sheet) {
           try {
             const { data } = await sbClient.from('trytrabby_app_state').select('data').eq('id', 'main').maybeSingle();
             const list = data?.data?.cabSheets || [];
             sheet = list.find(x => x.id === cabFormId) || null;
-          } catch (e) {}
+          } catch (e) { console.warn('SalesOps:', e?.message || e); }
         }
       }
 
@@ -4737,9 +4826,9 @@ TryTrabby Team`;
         switchTab('cabs');
         showToast(`Imported vendor bill ${submitted.id} (${formatINR(submitted.totalCost)})!`);
       }
-    } catch (e) {}
+    } catch (e) { console.warn('SalesOps:', e?.message || e); }
 
-    document.getElementById('pettyStatusFilter').addEventListener('change', () => { renderPettyAccounting(); if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} }; });
+    document.getElementById('pettyStatusFilter').addEventListener('change', () => { renderPettyAccounting(); if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } }; });
     document.getElementById('pettyCategory').addEventListener('change', e => {
       const cust = document.getElementById('pettyCategoryCustom');
       const isCust = e.target.value === '__custom__';
@@ -4805,7 +4894,7 @@ TryTrabby Team`;
       document.getElementById('pettyDate').value = TODAY;
       document.getElementById('pettySubmitNow').checked = true;
       document.getElementById('modalPettyExpense').classList.remove('hidden');
-      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
+      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } };
     });
 
     document.getElementById('formPettyExpense').addEventListener('submit', e => {
@@ -4820,7 +4909,7 @@ TryTrabby Team`;
       const charged = Number(document.getElementById('pettyCharged')?.value) || 0;
 
       const entry = {
-        id: 'PET-' + Math.floor(100 + Math.random() * 900),
+        id: generateId('PET'),
         bookingId: b.id,
         clientName: b.clientName,
         opsName: document.getElementById('pettyOpsName').value.trim(),
@@ -4849,12 +4938,12 @@ TryTrabby Team`;
     document.getElementById('btnPipeTabActive')?.addEventListener('click', () => {
       pipelineMode = 'active';
       renderPipeline();
-      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
+      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } };
     });
     document.getElementById('btnPipeTabCancelled')?.addEventListener('click', () => {
       pipelineMode = 'cancelled';
       renderPipeline();
-      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
+      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } };
     });
 
     function syncCancelClientEligibleUI() {
@@ -4943,7 +5032,7 @@ TryTrabby Team`;
           return `
             <div class="cancel-vendor-row p-3 rounded-xl border border-slate-200 bg-white space-y-2.5" data-vendor-id="${v.id}" data-vendor-name="${v.name.replace(/"/g, '&quot;')}" data-vendor-type="${v.type}" data-paid="${paid}">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="text-xs font-bold text-slate-900"><span class="uppercase text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 mr-1">${v.type}</span>${v.name}</div>
+                <div class="text-xs font-bold text-slate-900"><span class="uppercase text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 mr-1">${v.type}</span>${escapeHtml(v.name)}</div>
                 <div class="flex items-center gap-2">
                   <span class="text-xs text-slate-600">Paid: <b class="text-slate-900">${formatINR(paid)}</b></span>
                   <select class="cv-type px-2.5 py-1.5 text-xs font-medium border border-slate-300 rounded-lg bg-white">${opts}</select>
@@ -4970,7 +5059,7 @@ TryTrabby Team`;
       }
       updateCancelLiveSummary();
       document.getElementById('modalCancelTrip').classList.remove('hidden');
-      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) {} };
+      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } };
     }
 
     function readCancelModalPayload(b) {
@@ -5046,6 +5135,7 @@ TryTrabby Team`;
       const removedIds1 = (state.ledger || []).filter(t => t.ref === 'CANCEL_CLIENT_' + b.id || String(t.ref || '').startsWith('CANCEL_VND_' + b.id + '_')).map(t => t.id);
       if (removedIds1.length) state.deletedLedgerIds = Array.from(new Set([...(state.deletedLedgerIds || []), ...removedIds1]));
       state.ledger = (state.ledger || []).filter(t => t.ref !== 'CANCEL_CLIENT_' + b.id && !String(t.ref || '').startsWith('CANCEL_VND_' + b.id + '_'));
+      recordAudit('Trip Restored', `Restored ${b.id} (${b.clientName}) to active pipeline`, b.id);
       saveState();
       document.getElementById('modalCancelTrip').classList.add('hidden');
       renderAll();
@@ -5059,6 +5149,7 @@ TryTrabby Team`;
       const payload = readCancelModalPayload(b);
       b.status = 'cancelled';
       b.cancellation = payload;
+      recordAudit('Trip Cancelled', `Cancelled ${b.id} (${b.clientName}), client refund: ${formatINR(payload.clientRefunded || 0)}`, b.id);
 
       const clientRefKey = 'CANCEL_CLIENT_' + b.id;
       const removedIds2 = (state.ledger || []).filter(t => t.ref === clientRefKey || String(t.ref || '').startsWith('CANCEL_VND_' + b.id + '_')).map(t => t.id);
@@ -5111,7 +5202,7 @@ TryTrabby Team`;
       p.status = 'refunded';
       p.refundRef = ref;
       state.ledger.unshift({
-        id: 'TXN-' + Math.floor(1000 + Math.random() * 9000),
+        id: generateId('TXN'),
         date: dt,
         type: 'outflow',
         vendorType: 'petty',
@@ -5200,7 +5291,7 @@ TryTrabby Team`;
     function completeUserLogin(name) {
       if (!TEAM_DIRECTORY[name]) return;
       currentUser = TEAM_DIRECTORY[name];
-      try { localStorage.setItem(ACTIVE_USER_KEY, currentUser.name); } catch (e) {}
+      try { localStorage.setItem(ACTIVE_USER_KEY, currentUser.name); } catch (e) { console.warn('SalesOps:', e?.message || e); }
       document.getElementById('modalStaffLogin').classList.add('hidden');
       applyRolePermissions();
       switchTab(currentUser.allowedTabs[0]);
@@ -5258,7 +5349,7 @@ TryTrabby Team`;
       }
       const matched = resolveStaffFromSupabaseUser(data.user, email);
       if (!matched) {
-        try { await sbClient.auth.signOut(); } catch (err) {}
+        try { await sbClient.auth.signOut(); } catch (err) { console.warn('SalesOps:', err?.message || err); }
         errEl.textContent = 'Account not authorized for TryTrabby SalesOps';
         errEl.classList.remove('hidden');
         return;
@@ -5269,9 +5360,9 @@ TryTrabby Team`;
 
     ['btnLogoutUser', 'btnMobLogout'].forEach(id => {
       document.getElementById(id)?.addEventListener('click', async () => {
-        if (sbClient) { try { await sbClient.auth.signOut(); } catch (e) {} }
+        if (sbClient) { try { await sbClient.auth.signOut(); } catch (e) { console.warn('SalesOps:', e?.message || e); } }
         currentUser = null;
-        try { localStorage.removeItem(ACTIVE_USER_KEY); } catch (e) {}
+        try { localStorage.removeItem(ACTIVE_USER_KEY); } catch (e) { console.warn('SalesOps:', e?.message || e); }
         openStaffLoginModal();
       });
     });
@@ -5283,7 +5374,7 @@ TryTrabby Team`;
           .on('postgres_changes', { event: '*', schema: 'public', table: 'trytrabby_app_state' }, () => { pullStateFromCloud(); })
           .on('postgres_changes', { event: '*', schema: 'public', table: 'trytrabby_cab_forms' }, () => { pullStateFromCloud(); })
           .subscribe();
-      } catch (e) {}
+      } catch (e) { console.warn('SalesOps:', e?.message || e); }
       window.addEventListener('focus', () => { pullStateFromCloud(); });
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden) pullStateFromCloud();
@@ -5301,7 +5392,7 @@ TryTrabby Team`;
           const { data } = await sbClient.auth.getSession();
           if (!data?.session?.user) {
             currentUser = null;
-            try { localStorage.removeItem(ACTIVE_USER_KEY); } catch (e) {}
+            try { localStorage.removeItem(ACTIVE_USER_KEY); } catch (e) { console.warn('SalesOps:', e?.message || e); }
             openStaffLoginModal();
             return;
           }
@@ -5313,7 +5404,7 @@ TryTrabby Team`;
             return;
           }
           currentUser = TEAM_DIRECTORY[matched];
-          try { localStorage.setItem(ACTIVE_USER_KEY, currentUser.name); } catch (e) {}
+          try { localStorage.setItem(ACTIVE_USER_KEY, currentUser.name); } catch (e) { console.warn('SalesOps:', e?.message || e); }
         } catch (err) {
           currentUser = null;
           openStaffLoginModal();
@@ -5329,7 +5420,794 @@ TryTrabby Team`;
     })();
 
 
+    // ==================== SMART AI SUITE (Zero DB Image Storage) ====================
+    // Calls Supabase Edge Function 'salesops-ai' when deployed; falls back seamlessly to local deterministic engines.
+    async function callSalesOpsAiEdge(payload) {
+      if (!sbClient || !sbClient.functions || typeof sbClient.functions.invoke !== 'function') return null;
+      try {
+        const { data, error } = await sbClient.functions.invoke('salesops-ai', { body: payload });
+        if (error || !data || data.error) return null;
+        return data;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function parseReceiptTextLocal(raw) {
+      const text = String(raw || '');
+      const amtMatch = text.match(/(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d{1,2})?)/i) || text.match(/\b(\d{3,6}(?:\.\d{1,2})?)\b/);
+      const amount = amtMatch ? Math.round(Number(String(amtMatch[1]).replace(/,/g, '')) || 0) : 0;
+      const utrMatch = text.match(/(?:utr|ref(?:erence)?|txn|imps|neft|rrn)[:#\s-]*([A-Za-z0-9]{6,22})/i) || text.match(/\b(\d{12})\b/);
+      const ref = utrMatch ? utrMatch[1] : '';
+      const lower = text.toLowerCase();
+      let mode = '';
+      if (lower.includes('current')) mode = 'Current Account';
+      else if (lower.includes('savings')) mode = 'Savings Account';
+      else if (lower.includes('cash')) mode = 'Cash';
+      const dateIso = text.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
+      const dateDmy = text.match(/\b(\d{1,2})[-\/](\d{1,2})[-\/](20\d{2})\b/);
+      let date = '';
+      if (dateIso) date = dateIso[1];
+      else if (dateDmy) date = `${dateDmy[3]}-${String(dateDmy[2]).padStart(2, '0')}-${String(dateDmy[1]).padStart(2, '0')}`;
+      return { amount, ref, mode, date };
+    }
+
+    function parseQuoteTextLocal(raw) {
+      const text = String(raw || '');
+      const lower = text.toLowerCase();
+      const nameMatch = text.match(/(?:guest|client|name)\s*[:=-]\s*([^\n,|]+)/i);
+      const phoneMatch = text.match(/(?:\+91[\s-]?)?([6-9]\d{4}[\s-]?\d{5})/);
+      const nightsMatch = text.match(/(\d{1,2})\s*(?:n|nights?)\b/i);
+      const sellingMatch = text.match(/(?:total|package|selling|quote|price)\s*(?:price|cost|amount)?\s*[:=-]?\s*(?:₹|rs\.?|inr)?\s*([\d,]+)/i);
+      const advMatch = text.match(/(?:advance|paid|token|received)\s*[:=-]?\s*(?:₹|rs\.?|inr)?\s*([\d,]+)/i);
+      const dateIso = text.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
+      const dateDmy = text.match(/\b(\d{1,2})[-\/](\d{1,2})[-\/](20\d{2})\b/);
+      let startDate = '';
+      if (dateIso) startDate = dateIso[1];
+      else if (dateDmy) startDate = `${dateDmy[3]}-${String(dateDmy[2]).padStart(2, '0')}-${String(dateDmy[1]).padStart(2, '0')}`;
+      else {
+        const monMatch = text.match(/\b(\d{1,2})\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s*(20\d{2})?\b/i);
+        if (monMatch) {
+          const months = { jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06', jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12' };
+          const yr = monMatch[3] || TODAY.slice(0, 4);
+          startDate = `${yr}-${months[monMatch[2].slice(0, 3).toLowerCase()]}-${String(monMatch[1]).padStart(2, '0')}`;
+        }
+      }
+      const hotels = [];
+      if (typeof HOTEL_CATALOG === 'object' && HOTEL_CATALOG) {
+        Object.entries(HOTEL_CATALOG).forEach(([island, map]) => {
+          Object.keys(map || {}).forEach(hName => {
+            if (lower.includes(hName.toLowerCase())) {
+              hotels.push({ island, name: hName, checkIn: startDate || TODAY });
+            }
+          });
+        });
+      }
+      const ferries = [];
+      ['Green Ocean', 'Makruzz', 'Nautika'].forEach(f => {
+        if (lower.includes(f.toLowerCase())) {
+          ferries.push({ name: f, checkIn: startDate || TODAY });
+        }
+      });
+      return {
+        clientName: nameMatch ? nameMatch[1].trim() : '',
+        clientPhone: phoneMatch ? phoneMatch[0].trim() : '',
+        nights: nightsMatch ? Math.min(30, Math.max(1, parseInt(nightsMatch[1], 10))) : null,
+        startDate,
+        sellingPrice: sellingMatch ? Number(String(sellingMatch[1]).replace(/,/g, '')) || 0 : 0,
+        advancePaid: advMatch ? Number(String(advMatch[1]).replace(/,/g, '')) || 0 : 0,
+        hotels,
+        ferries
+      };
+    }
+
+    function applyParsedQuoteToSalesForm(parsed, sourceLabel) {
+      const filled = [];
+      const checkNotes = [];
+      if (parsed.clientName && document.getElementById('saleClientName')) {
+        document.getElementById('saleClientName').value = parsed.clientName;
+        filled.push(`Guest: ${parsed.clientName}`);
+      } else checkNotes.push('Guest name');
+      if (parsed.clientPhone && document.getElementById('saleClientPhone')) {
+        document.getElementById('saleClientPhone').value = parsed.clientPhone;
+        filled.push(`Phone: ${parsed.clientPhone}`);
+      } else checkNotes.push('Phone');
+      if (parsed.startDate && document.getElementById('saleStartDate')) {
+        document.getElementById('saleStartDate').value = parsed.startDate;
+        filled.push(`Start: ${parsed.startDate}`);
+      } else checkNotes.push('Start date');
+      if (parsed.nights && document.getElementById('saleDurationSelect')) {
+        const durSel = document.getElementById('saleDurationSelect');
+        const customInp = document.getElementById('saleCustomNights');
+        const preset = ['2', '3', '4', '5', '6', '7', '8'].includes(String(parsed.nights));
+        durSel.value = preset ? String(parsed.nights) : 'custom';
+        if (customInp) {
+          customInp.classList.toggle('hidden', preset);
+          customInp.value = String(parsed.nights);
+        }
+        filled.push(`${parsed.nights}N`);
+      }
+      if (typeof updateTripDatesAndBounds === 'function') updateTripDatesAndBounds();
+      if (parsed.sellingPrice > 0 && document.getElementById('saleSellingPrice')) {
+        document.getElementById('saleSellingPrice').value = parsed.sellingPrice;
+        filled.push(`Selling: ${formatINR(parsed.sellingPrice)}`);
+      }
+      if (Array.isArray(parsed.hotels) && parsed.hotels.length) {
+        const hc = document.getElementById('saleHotelRows');
+        if (hc) {
+          hc.innerHTML = '';
+          parsed.hotels.forEach(h => addSalesVendorRow('hotel', {
+            island: h.island || 'Port Blair',
+            name: h.name || '',
+            checkIn: h.checkIn || document.getElementById('saleStartDate')?.value || TODAY,
+            nights: h.nights || 1,
+            cost: h.cost || '',
+            charged: h.charged || ''
+          }));
+          filled.push(`${parsed.hotels.length} hotel${parsed.hotels.length === 1 ? '' : 's'}`);
+        }
+      }
+      if (Array.isArray(parsed.ferries) && parsed.ferries.length) {
+        const fc = document.getElementById('saleFerryRows');
+        if (fc) {
+          fc.innerHTML = '';
+          parsed.ferries.forEach(f => addSalesVendorRow('ferry', {
+            name: f.name || 'Green Ocean',
+            loc: f.loc || 'Port Blair → Havelock',
+            checkIn: f.checkIn || document.getElementById('saleStartDate')?.value || TODAY,
+            cost: f.cost || '',
+            charged: f.charged || ''
+          }));
+          filled.push(`${parsed.ferries.length} ferr${parsed.ferries.length === 1 ? 'y' : 'ies'}`);
+        }
+      }
+      const note = document.getElementById('aiQuoteReviewNote');
+      if (note) {
+        note.classList.remove('hidden');
+        note.innerHTML = `<strong>${escapeAttr(sourceLabel)}:</strong> Filled ${escapeAttr(filled.join(', ') || 'basic fields')}.` +
+          (checkNotes.length ? ` Please verify: <strong>${escapeAttr(checkNotes.join(', '))}</strong>.` : ' Review all amounts before handing over.');
+      }
+    }
+
+    function fileToBase64NoStore(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const res = String(reader.result || '');
+          resolve(res.includes(',') ? res.split(',')[1] : res);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function checkPayVendorDuplicateWarning() {
+      const banner = document.getElementById('payAnomalyBanner');
+      if (!banner) return;
+      const b = state.bookings.find(x => x.id === modalContext.bookingId);
+      const v = b?.vendors?.find(x => x.id === modalContext.vendorId);
+      if (!b || !v) { banner.classList.add('hidden'); return; }
+      const amt = Number(document.getElementById('payAmountInput')?.value) || 0;
+      const dt = document.getElementById('payDateInput')?.value || '';
+      const due = Math.max(0, (Number(v.totalCost) || 0) - (Number(v.paidAmount) || 0));
+      const dup = amt > 0 && (state.ledger || []).find(t =>
+        t.type === 'outflow' && t.bookingId === b.id &&
+        (t.vendorId === v.id || t.party === v.name) &&
+        Number(t.amount) === amt && (!dt || t.date === dt)
+      );
+      const warnings = [];
+      if (dup) warnings.push(`Possible duplicate payout: ${formatINR(amt)} to ${v.name} is already logged on ${formatDateShort(dup.date)}.`);
+      if (amt > due && due > 0) warnings.push(`Amount (${formatINR(amt)}) exceeds remaining vendor balance (${formatINR(due)}).`);
+      if (warnings.length) {
+        banner.textContent = warnings.join(' ');
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    function runSalesOpsAnomalies() {
+      const issues = [];
+      const seenOutflows = new Map();
+      (state.ledger || []).filter(t => t && t.type === 'outflow').forEach(t => {
+        const key = `${t.bookingId}|${t.party}|${t.amount}|${t.date}`;
+        if (seenOutflows.has(key)) issues.push(`Duplicate payout: ${formatINR(t.amount)} to ${t.party} (${t.bookingId}, ${formatDateShort(t.date)})`);
+        seenOutflows.set(key, true);
+      });
+      (state.bookings || []).filter(b => b.status !== 'cancelled').forEach(b => {
+        (b.vendors || []).forEach(v => {
+          const ch = Number(v.chargedAmount) || 0;
+          const vc = Number(v.totalCost) || 0;
+          if (vc > 0 && ch > 0 && ch < vc) {
+            issues.push(`Negative margin (${formatINR(ch - vc)}): ${v.name} on ${b.id}`);
+          }
+        });
+      });
+      const tomorrow = addDays(TODAY, 1);
+      const missingTime = [];
+      (state.cabSheets || []).forEach(s => {
+        (s.duties || []).forEach(d => {
+          if ((d.date === TODAY || d.date === tomorrow) && !d.pickupTime) {
+            missingTime.push(`${s.clientName} (${formatDateShort(d.date)})`);
+          }
+        });
+      });
+      if (missingTime.length) issues.push(`Missing pickup time on ${missingTime.length} upcoming cab dut${missingTime.length === 1 ? 'y' : 'ies'}: ${missingTime.slice(0, 3).join(', ')}`);
+      const pendingCancels = (state.bookings || []).filter(b => b.status === 'cancelled' && computeCancellationTotals(b).pendingCount > 0);
+      if (pendingCancels.length) issues.push(`${pendingCancels.length} cancelled trip${pendingCancels.length === 1 ? '' : 's'} still have Pending / Mailed vendor recoveries.`);
+      return issues;
+    }
+
+    function answerSalesOpsQueryLocal(query) {
+      const q = String(query || '').trim().toLowerCase();
+      if (q.includes('anomal') || q.includes('mistake') || q.includes('check') || q.includes('duplicate')) {
+        const issues = runSalesOpsAnomalies();
+        return issues.length
+          ? `Found ${issues.length} item${issues.length === 1 ? '' : 's'} to review:\n• ` + issues.join('\n• ')
+          : 'No anomalies found — no duplicate payouts, negative margins, or missing upcoming cab pickup times.';
+      }
+      if (q.includes('t-1') || q.includes('tomorrow') || q.includes('due')) {
+        const tomorrow = addDays(TODAY, 1);
+        const dueItems = [];
+        (state.bookings || []).filter(b => b.status !== 'cancelled').forEach(b => {
+          (b.vendors || []).forEach(v => {
+            if (v.type === 'hotel' && v.status === 'balance_due' && effectiveBalanceDueDate(v) <= tomorrow) {
+              const bal = Math.max(0, (Number(v.totalCost) || 0) - (Number(v.paidAmount) || 0));
+              if (bal > 0) dueItems.push({ bId: b.id, name: v.name, bal, due: effectiveBalanceDueDate(v) });
+            }
+          });
+        });
+        if (!dueItems.length) return `No hotel T-1 balances are due on or before ${formatDateShort(tomorrow)}.`;
+        const total = dueItems.reduce((s, x) => s + x.bal, 0);
+        return `T-1 hotel balances due by ${formatDateShort(tomorrow)}: ${formatINR(total)} total\n• ` +
+          dueItems.map(x => `${x.name} (${x.bId}): ${formatINR(x.bal)} — due ${formatDateShort(x.due)}`).join('\n• ');
+      }
+      if (q.includes('cancel') || q.includes('refund')) {
+        const canc = (state.bookings || []).filter(b => b.status === 'cancelled');
+        if (!canc.length) return 'No cancelled bookings found.';
+        let pending = 0, cashLeft = 0;
+        const lines = canc.map(b => {
+          const t = computeCancellationTotals(b);
+          pending += t.pendingCount;
+          cashLeft += t.cashLeftWithUs;
+          return `${b.id} (${b.clientName}): Cash left ${formatINR(t.cashLeftWithUs)}, Credits ${formatINR(t.creditNotes + t.walletRefunds)}, Pending recoveries: ${t.pendingCount}`;
+        });
+        if (q.includes('draft') || q.includes('whatsapp')) {
+          const first = canc[0];
+          return `Hi Team,\n\nGentle follow-up on the cancellation refund / credit note for *${first.clientName}* (${first.id}). Please share the credit note or refund confirmation at the earliest.\n\nThanks,\nTryTrabby Ops`;
+        }
+        return `${canc.length} cancelled trip(s) • Cash left: ${formatINR(cashLeft)} • Pending recoveries: ${pending}\n• ` + lines.join('\n• ');
+      }
+      for (const vName of ['green ocean', 'makruzz', 'nautika']) {
+        if (q.includes(vName)) {
+          const txns = (state.ledger || []).filter(t => t.type === 'outflow' && String(t.party || '').toLowerCase().includes(vName));
+          const sum = txns.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+          return `Total paid to ${vName.replace(/\b\w/g, c => c.toUpperCase())}: ${formatINR(sum)} across ${txns.length} payout${txns.length === 1 ? '' : 's'}.`;
+        }
+      }
+      const activeCnt = (state.bookings || []).filter(b => b.status !== 'cancelled').length;
+      const totalPaid = (state.ledger || []).filter(t => t.type === 'outflow').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const totalCollected = (state.ledger || []).filter(t => t.type === 'inflow').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      return `Live snapshot: ${activeCnt} active bookings • Collected: ${formatINR(totalCollected)} • Vendor payouts: ${formatINR(totalPaid)}. Try asking about "T-1 due tomorrow", "Green Ocean spend", "pending refunds", or "anomaly check".`;
+    }
+
+    function appendCopilotMsg(text, isUser = false) {
+      const box = document.getElementById('aiCopilotMessages');
+      if (!box) return;
+      const div = document.createElement('div');
+      div.className = isUser
+        ? 'ml-8 rounded-xl bg-indigo-600 text-white px-3 py-2 whitespace-pre-line'
+        : 'mr-4 rounded-xl bg-slate-100 text-slate-800 px-3 py-2 whitespace-pre-line';
+      div.textContent = text;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    // Wire Paste-to-Handover
+    document.getElementById('btnToggleAiQuote')?.addEventListener('click', () => {
+      document.getElementById('aiQuotePanel')?.classList.toggle('hidden');
+    });
+    document.getElementById('btnAiParseQuote')?.addEventListener('click', async () => {
+      const raw = document.getElementById('aiQuoteInput')?.value.trim() || '';
+      if (!raw) { showToast('Paste a quote or WhatsApp message first.'); return; }
+      const note = document.getElementById('aiQuoteReviewNote');
+      if (note) { note.classList.remove('hidden'); note.textContent = 'Parsing quote...'; }
+      const edgeRes = await callSalesOpsAiEdge({ action: 'parse_quote', text: raw, catalog: HOTEL_CATALOG });
+      if (edgeRes && edgeRes.parsed) {
+        applyParsedQuoteToSalesForm(edgeRes.parsed, 'Gemini AI Extracted');
+        showToast('AI pre-filled the handover form — please review.');
+      } else {
+        applyParsedQuoteToSalesForm(parseQuoteTextLocal(raw), 'Smart Local Parser');
+        showToast('Form pre-filled — please review highlighted fields.');
+      }
+    });
+
+    // Wire Pay Vendor & Client Receipt scanners + duplicate guard
+    async function handleReceiptScan(fileInput, statusEl, target) {
+      const file = fileInput?.files?.[0];
+      if (!file) return;
+      if (statusEl) { statusEl.classList.remove('hidden'); statusEl.textContent = 'Scanning image in memory (not saved to Supabase)...'; }
+      try {
+        const b64 = await fileToBase64NoStore(file);
+        const edgeRes = await callSalesOpsAiEdge({ action: 'scan_receipt', imageBase64: b64, mimeType: file.type || 'image/jpeg' });
+        if (edgeRes && edgeRes.receipt) {
+          const r = edgeRes.receipt;
+          if (target === 'pay') {
+            if (r.amount > 0) document.getElementById('payAmountInput').value = r.amount;
+            if (r.date) document.getElementById('payDateInput').value = r.date;
+            if (r.ref) document.getElementById('payUtrInput').value = r.ref;
+            if (r.mode) document.getElementById('payModeSelect').value = r.mode;
+            checkPayVendorDuplicateWarning();
+          } else {
+            if (r.amount > 0) { document.getElementById('clientReceiptAmt').value = r.amount; if (typeof updateClientReceiptGst === 'function') updateClientReceiptGst(); }
+            if (r.date) document.getElementById('clientReceiptDate').value = r.date;
+            if (r.ref) document.getElementById('clientReceiptRef').value = r.ref;
+            if (r.mode) { document.getElementById('clientReceiptMode').value = r.mode; if (typeof updateClientReceiptGst === 'function') updateClientReceiptGst(); }
+          }
+          if (statusEl) statusEl.textContent = 'Extracted & discarded image from memory. Please verify before saving.';
+        } else {
+          if (statusEl) statusEl.textContent = 'Deploy the salesops-ai Edge Function for image OCR — or paste SMS text below for instant extraction.';
+        }
+      } catch (err) {
+        if (statusEl) statusEl.textContent = 'Could not read image. Try pasting SMS text below.';
+      } finally {
+        fileInput.value = '';
+      }
+    }
+    document.getElementById('payReceiptFile')?.addEventListener('change', (e) => handleReceiptScan(e.target, document.getElementById('payScanStatus'), 'pay'));
+    document.getElementById('crReceiptFile')?.addEventListener('change', (e) => handleReceiptScan(e.target, document.getElementById('crScanStatus'), 'cr'));
+
+    document.getElementById('btnPayParseText')?.addEventListener('click', () => {
+      const r = parseReceiptTextLocal(document.getElementById('payReceiptText')?.value || '');
+      if (r.amount > 0) document.getElementById('payAmountInput').value = r.amount;
+      if (r.date) document.getElementById('payDateInput').value = r.date;
+      if (r.ref) document.getElementById('payUtrInput').value = r.ref;
+      if (r.mode) document.getElementById('payModeSelect').value = r.mode;
+      checkPayVendorDuplicateWarning();
+      const s = document.getElementById('payScanStatus');
+      if (s) { s.classList.remove('hidden'); s.textContent = r.amount || r.ref ? `Extracted ${r.amount ? formatINR(r.amount) : ''}${r.ref ? ' • Ref ' + r.ref : ''}. Please verify.` : 'No amount/UTR found in text.'; }
+    });
+    document.getElementById('btnCrParseText')?.addEventListener('click', () => {
+      const r = parseReceiptTextLocal(document.getElementById('crReceiptText')?.value || '');
+      if (r.amount > 0) { document.getElementById('clientReceiptAmt').value = r.amount; if (typeof updateClientReceiptGst === 'function') updateClientReceiptGst(); }
+      if (r.date) document.getElementById('clientReceiptDate').value = r.date;
+      if (r.ref) document.getElementById('clientReceiptRef').value = r.ref;
+      if (r.mode) { document.getElementById('clientReceiptMode').value = r.mode; if (typeof updateClientReceiptGst === 'function') updateClientReceiptGst(); }
+      const s = document.getElementById('crScanStatus');
+      if (s) { s.classList.remove('hidden'); s.textContent = r.amount || r.ref ? `Extracted ${r.amount ? formatINR(r.amount) : ''}${r.ref ? ' • Ref ' + r.ref : ''}. Please verify.` : 'No amount/UTR found in text.'; }
+    });
+    document.getElementById('payAmountInput')?.addEventListener('input', checkPayVendorDuplicateWarning);
+    document.getElementById('payDateInput')?.addEventListener('change', checkPayVendorDuplicateWarning);
+
+    // Wire Ask SalesOps AI Copilot
+    document.getElementById('btnOpenAiCopilot')?.addEventListener('click', () => {
+      document.getElementById('aiCopilotPanel')?.classList.toggle('hidden');
+    });
+    document.getElementById('btnCloseAiCopilot')?.addEventListener('click', () => {
+      document.getElementById('aiCopilotPanel')?.classList.add('hidden');
+    });
+    document.querySelectorAll('[data-ai-prompt]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const q = btn.dataset.aiPrompt;
+        appendCopilotMsg(q, true);
+        appendCopilotMsg(answerSalesOpsQueryLocal(q), false);
+      });
+    });
+    document.getElementById('formAiCopilot')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const inp = document.getElementById('aiCopilotInput');
+      const q = inp?.value.trim() || '';
+      if (!q) return;
+      inp.value = '';
+      appendCopilotMsg(q, true);
+      appendCopilotMsg(answerSalesOpsQueryLocal(q), false);
+    });
+
+
+    // === PRODUCTION HARDENING: SYNC STATUS, AUDIT LOG, MONTH LOCKS, BACKUP, CREDITS & BANK RECON ===
+    function setSyncStatus(mode, text) {
+      const pill = document.getElementById('syncStatusPill');
+      const dot = document.getElementById('syncStatusDot');
+      const lbl = document.getElementById('syncStatusText');
+      if (!pill || !dot || !lbl) return;
+      lbl.textContent = text || mode;
+      if (mode === 'syncing') {
+        pill.className = 'hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-full bg-amber-50 border border-amber-200 text-[10px] font-bold text-amber-700';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse';
+      } else if (mode === 'offline' || mode === 'error') {
+        pill.className = 'hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-full bg-rose-50 border border-rose-200 text-[10px] font-bold text-rose-700';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-rose-500';
+      } else {
+        pill.className = 'hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-bold text-emerald-700';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+      }
+    }
+
+    window.addEventListener('online', () => {
+      setSyncStatus('syncing', 'Reconnecting...');
+      if (typeof pullStateFromCloud === 'function') pullStateFromCloud();
+    });
+    window.addEventListener('offline', () => {
+      setSyncStatus('offline', 'Offline');
+    });
+    window.addEventListener('unhandledrejection', (ev) => {
+      console.error('Unhandled async error:', ev?.reason);
+      setSyncStatus(navigator.onLine ? 'error' : 'offline', navigator.onLine ? 'Sync Error' : 'Offline');
+    });
+
+    function mergeAuditLogs(a, b) {
+      const map = new Map();
+      [...(a || []), ...(b || [])].forEach(entry => {
+        if (entry && entry.id) map.set(entry.id, entry);
+      });
+      return Array.from(map.values())
+        .sort((x, y) => (y.ts || 0) - (x.ts || 0))
+        .slice(0, 500);
+    }
+
+    function recordAudit(action, detail, bookingId) {
+      try {
+        if (!Array.isArray(state.auditLog)) state.auditLog = [];
+        const userObj = (typeof currentUser !== 'undefined' && currentUser) ? currentUser : { name: 'System', role: 'App' };
+        state.auditLog.unshift({
+          id: generateId('AUD'),
+          ts: Date.now(),
+          when: new Date().toISOString(),
+          who: userObj.name || 'Staff',
+          role: userObj.role || '',
+          action: String(action || ''),
+          detail: String(detail || ''),
+          bookingId: String(bookingId || '')
+        });
+        if (state.auditLog.length > 500) state.auditLog = state.auditLog.slice(0, 500);
+      } catch (e) { console.warn('SalesOps:', e?.message || e); }
+    }
+
+    function mergeLockedMonthsMeta(localObj, cloudObj) {
+      const meta = {};
+      const applyObj = (obj) => {
+        if (!obj) return;
+        const m = obj.lockedMonthsMeta && typeof obj.lockedMonthsMeta === 'object' ? obj.lockedMonthsMeta : {};
+        Object.keys(m).forEach(ym => {
+          const entry = m[ym];
+          if (!entry) return;
+          const ts = Number(entry.updatedAt) || 0;
+          if (!meta[ym] || ts > (Number(meta[ym].updatedAt) || 0)) {
+            meta[ym] = { locked: Boolean(entry.locked), updatedAt: ts };
+          }
+        });
+        // Backward compatibility with legacy lockedMonths array entries that lack meta
+        (Array.isArray(obj.lockedMonths) ? obj.lockedMonths : []).forEach(ym => {
+          if (!meta[ym]) meta[ym] = { locked: true, updatedAt: 1 };
+        });
+      };
+      applyObj(cloudObj);
+      applyObj(localObj);
+      const lockedMonths = Object.keys(meta).filter(ym => meta[ym].locked).sort();
+      return { lockedMonths, lockedMonthsMeta: meta };
+    }
+
+    function isMonthLocked(dateStr) {
+      if (!dateStr || typeof dateStr !== 'string') return false;
+      const ym = dateStr.slice(0, 7);
+      if (state.lockedMonthsMeta && state.lockedMonthsMeta[ym] !== undefined) {
+        return Boolean(state.lockedMonthsMeta[ym].locked);
+      }
+      return Array.isArray(state.lockedMonths) && state.lockedMonths.includes(ym);
+    }
+
+    function exportFullBackupJson() {
+      const d = new Date().toISOString().slice(0, 10);
+      const payload = JSON.stringify({
+        exportedAt: new Date().toISOString(),
+        app: 'TryTrabby SalesOps',
+        version: '2.0',
+        data: state
+      }, null, 2);
+      const blob = new Blob([payload], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `trytrabby_backup_${d}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      recordAudit('Backup Exported', `Exported full JSON backup (${(state.bookings || []).length} bookings, ${(state.ledger || []).length} txns)`, '');
+      saveState();
+      renderDataSafetyAndControls();
+      showToast('Full JSON backup downloaded');
+    }
+
+    function importBackupJsonFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || '{}'));
+          const incoming = parsed.data && Array.isArray(parsed.data.bookings) ? parsed.data : (Array.isArray(parsed.bookings) ? parsed : null);
+          if (!incoming) {
+            showToast('Invalid backup JSON file.');
+            return;
+          }
+          const delCabs = Array.from(new Set([...(state.deletedCabIds || []), ...(incoming.deletedCabIds || [])]));
+          const delLedger = Array.from(new Set([...(state.deletedLedgerIds || []), ...(incoming.deletedLedgerIds || [])]));
+          const delBookings = Array.from(new Set([...(state.deletedBookingIds || []), ...(incoming.deletedBookingIds || [])]));
+          const delPetty = Array.from(new Set([...(state.deletedPettyIds || []), ...(incoming.deletedPettyIds || [])]));
+          state = {
+            bookings: mergeById(state.bookings || [], incoming.bookings || [], false).filter(b => !delBookings.includes(b.id)),
+            cabSheets: mergeById(state.cabSheets || [], incoming.cabSheets || [], false).filter(c => !delCabs.includes(c.id)),
+            pettyExpenses: mergeById(state.pettyExpenses || [], incoming.pettyExpenses || [], false).filter(p => !delPetty.includes(p.id)),
+            ledger: mergeById(state.ledger || [], incoming.ledger || [], false).filter(t => !delLedger.includes(t.id)),
+            deletedCabIds: delCabs,
+            deletedLedgerIds: delLedger,
+            deletedBookingIds: delBookings,
+            deletedPettyIds: delPetty,
+            deletedCreditIds: Array.from(new Set([...(state.deletedCreditIds || []), ...(incoming.deletedCreditIds || [])])),
+            auditLog: mergeAuditLogs(state.auditLog || [], incoming.auditLog || []),
+            ...mergeLockedMonthsMeta(state, incoming),
+            vendorCredits: mergeById(state.vendorCredits || [], incoming.vendorCredits || [], false)
+          };
+          recordAudit('Backup Merged', `Merged backup from ${file.name} (total ${state.bookings.length} bookings)`, '');
+          saveState();
+          renderAll();
+          showToast(`Backup merged safely (${state.bookings.length} bookings).`);
+        } catch (err) {
+          showToast('Could not read JSON backup: ' + (err.message || err));
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function parseSimpleCsv(text) {
+      const rows = [];
+      let cur = [], field = '', inQ = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i], next = text[i + 1];
+        if (inQ) {
+          if (ch === '"' && next === '"') { field += '"'; i++; }
+          else if (ch === '"') inQ = false;
+          else field += ch;
+        } else {
+          if (ch === '"') inQ = true;
+          else if (ch === ',') { cur.push(field.trim()); field = ''; }
+          else if (ch === '\n' || ch === '\r') {
+            if (ch === '\r' && next === '\n') i++;
+            cur.push(field.trim()); field = '';
+            if (cur.some(x => x !== '')) rows.push(cur);
+            cur = [];
+          } else field += ch;
+        }
+      }
+      if (field !== '' || cur.length) { cur.push(field.trim()); rows.push(cur); }
+      return rows;
+    }
+
+    function runBankCsvReconciliation(text) {
+      const box = document.getElementById('bankReconResult');
+      if (!box) return;
+      const rows = parseSimpleCsv(String(text || '').replace(/^\uFEFF/, ''));
+      if (rows.length < 2) {
+        box.innerHTML = '<div class="text-rose-600 font-semibold">CSV looks empty or has no data rows.</div>';
+        return;
+      }
+      // Detect column indices for direction (Debit/Credit) & Date filtering
+      const hdr = rows[0].map(h => String(h || '').toLowerCase());
+      const debitIdx = hdr.findIndex(h => /debit|withdrawal|dr|paid out/.test(h));
+      const creditIdx = hdr.findIndex(h => /credit|deposit|cr|paid in/.test(h));
+      const dateIdx = hdr.findIndex(h => /date|txn dt/.test(h));
+      const parseIsoDate = (raw) => {
+        const s = String(raw || '').trim();
+        let m = s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+        if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+        m = s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);
+        if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+        return '';
+      };
+      const cleanAmt = (raw) => {
+        const n = parseFloat(String(raw || '').replace(/[₹,\s]/g, ''));
+        return Number.isFinite(n) && n > 0 && n < 10000000 ? Math.round(n) : 0;
+      };
+      let minDate = '', maxDate = '';
+      if (dateIdx >= 0) {
+        for (let i = 1; i < rows.length; i++) {
+          const d = parseIsoDate(rows[i][dateIdx]);
+          if (d) {
+            if (!minDate || d < minDate) minDate = d;
+            if (!maxDate || d > maxDate) maxDate = d;
+          }
+        }
+      }
+      const padMin = minDate ? addDays(minDate, -2) : '';
+      const padMax = maxDate ? addDays(maxDate, 2) : '';
+      const ledgerList = (state.ledger || [])
+        .filter(t => (!padMin || !t.date || t.date >= padMin) && (!padMax || !t.date || t.date <= padMax))
+        .map(t => ({
+          id: t.id,
+          date: t.date || '',
+          party: t.party || '',
+          type: t.type || '',
+          amount: Math.round(Number(t.amount) || 0),
+          ref: String(t.ref || '').toLowerCase().replace(/[^a-z0-9]/g, ''),
+          matched: false
+        }));
+      let matched = 0;
+      const unmatchedBank = [];
+      for (let i = 1; i < rows.length; i++) {
+        const line = rows[i].join(' ');
+        const normLine = line.toLowerCase().replace(/[^a-z0-9]/g, '');
+        const drAmt = debitIdx >= 0 ? cleanAmt(rows[i][debitIdx]) : 0;
+        const crAmt = creditIdx >= 0 ? cleanAmt(rows[i][creditIdx]) : 0;
+        const hasDirection = debitIdx >= 0 || creditIdx >= 0;
+        const rowType = hasDirection ? (drAmt > 0 && crAmt === 0 ? 'outflow' : (crAmt > 0 && drAmt === 0 ? 'inflow' : '')) : '';
+        const targetAmt = drAmt > 0 ? drAmt : (crAmt > 0 ? crAmt : 0);
+        const nums = targetAmt > 0 ? [targetAmt] : rows[i].map(cleanAmt).filter(n => n > 0);
+        const found = ledgerList.find(l => {
+          if (l.matched) return false;
+          if (rowType && l.type && l.type !== rowType) return false;
+          return (l.ref.length >= 6 && normLine.includes(l.ref)) ||
+            (l.amount > 0 && nums.some(n => n === l.amount));
+        });
+        if (found) { found.matched = true; matched++; }
+        else if (nums.length) {
+          unmatchedBank.push({ line: line.slice(0, 90), amt: nums[0] });
+        }
+      }
+      const unmatchedLedger = ledgerList.filter(l => !l.matched);
+      box.innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-3">
+          <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200"><div class="text-[10px] font-semibold text-emerald-700 uppercase">Matched</div><div class="text-lg font-bold text-emerald-900">${matched}</div></div>
+          <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200"><div class="text-[10px] font-semibold text-amber-700 uppercase">In Bank, Not in App</div><div class="text-lg font-bold text-amber-900">${unmatchedBank.length}</div></div>
+          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200"><div class="text-[10px] font-semibold text-slate-600 uppercase">In App, Not in Bank</div><div class="text-lg font-bold text-slate-900">${unmatchedLedger.length}</div></div>
+        </div>
+        ${unmatchedBank.length ? `<div class="text-[11px] font-bold text-amber-800 mb-1">Top unmatched bank rows:</div><ul class="space-y-1 text-[11px] text-slate-700 list-disc pl-4">${unmatchedBank.slice(0, 8).map(u => `<li>${escapeHtml(u.line)}</li>`).join('')}</ul>` : '<div class="text-emerald-700 font-semibold">All bank statement rows matched!</div>'}
+      `;
+    }
+
+    function renderDataSafetyAndControls() {
+      const list = document.getElementById('vendorCreditsList');
+      const badge = document.getElementById('vendorCreditsTotalBadge');
+      const credits = Array.isArray(state.vendorCredits) ? state.vendorCredits : [];
+      const avail = credits.filter(c => c.status !== 'used').reduce((s, c) => s + (Number(c.amount) || 0), 0);
+      if (badge) badge.textContent = `Available: ${formatINR(avail)}`;
+      if (list) {
+        if (!credits.length) {
+          list.innerHTML = '<div class="px-4 py-3 text-xs text-slate-500">No hotel credit notes or ferry wallets recorded yet.</div>';
+        } else {
+          list.innerHTML = credits.map(c => `
+            <div class="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs ${c.status === 'used' ? 'bg-slate-50 text-slate-400 line-through' : 'bg-white'}">
+              <div>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${c.type === 'ferry' ? 'bg-cyan-50 text-cyan-700' : 'bg-purple-50 text-purple-700'}">${escapeHtml(c.type || 'hotel')}</span>
+                <span class="font-bold text-slate-800 ml-1">${escapeHtml(c.vendorName || '')}</span>
+                ${c.bookingId ? `<span class="text-slate-500 ml-1">(${escapeHtml(c.bookingId)})</span>` : ''}
+                ${c.note ? `<span class="text-slate-500 ml-1">— ${escapeHtml(c.note)}</span>` : ''}
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-slate-900 tabular-nums">${formatINR(Number(c.amount) || 0)}</span>
+                <button type="button" data-vc-toggle="${escapeAttr(c.id)}" class="px-2 py-1 rounded border text-[10px] font-semibold ${c.status === 'used' ? 'border-slate-300 text-slate-600' : 'border-emerald-300 bg-emerald-50 text-emerald-700'}">${c.status === 'used' ? 'Reopen' : 'Mark Used'}</button>
+                <button type="button" data-vc-delete="${escapeAttr(c.id)}" class="px-2 py-1 rounded border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-semibold">Delete</button>
+              </div>
+            </div>
+          `).join('');
+          list.querySelectorAll('[data-vc-toggle]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const it = (state.vendorCredits || []).find(x => x.id === btn.dataset.vcToggle);
+              if (!it) return;
+              it.status = it.status === 'used' ? 'open' : 'used';
+              it.updatedAt = Date.now();
+              recordAudit('Credit Note Updated', `${it.vendorName} (${formatINR(it.amount)}) marked ${it.status}`, it.bookingId || '');
+              saveState();
+              renderDataSafetyAndControls();
+            });
+          });
+          let _vcPendingDel = null;
+          list.querySelectorAll('[data-vc-delete]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const id = btn.dataset.vcDelete;
+              if (_vcPendingDel !== id) {
+                _vcPendingDel = id;
+                btn.textContent = 'Confirm?';
+                btn.className = 'px-2 py-1 rounded border border-rose-600 bg-rose-600 text-white text-[10px] font-bold';
+                setTimeout(() => { if (_vcPendingDel === id) { _vcPendingDel = null; renderDataSafetyAndControls(); } }, 3500);
+                return;
+              }
+              const target = (state.vendorCredits || []).find(x => x.id === id);
+              state.vendorCredits = (state.vendorCredits || []).filter(x => x.id !== id);
+              state.deletedCreditIds = Array.from(new Set([...(state.deletedCreditIds || []), id]));
+              recordAudit('Credit Note Deleted', `${target?.vendorName || id} (${formatINR(target?.amount || 0)})`, target?.bookingId || '');
+              _vcPendingDel = null;
+              saveState();
+              renderDataSafetyAndControls();
+              showToast('Credit note deleted.');
+            });
+          });
+        }
+      }
+
+      const chips = document.getElementById('lockedMonthsChips');
+      const locked = Array.isArray(state.lockedMonths) ? state.lockedMonths : [];
+      if (chips) {
+        chips.innerHTML = locked.map(m => `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-[10px] font-bold text-amber-800">${escapeHtml(m)} 🔒</span>`).join('');
+      }
+
+      const aBody = document.getElementById('auditLogBody');
+      const aCnt = document.getElementById('auditLogCount');
+      const logs = Array.isArray(state.auditLog) ? state.auditLog : [];
+      if (aCnt) aCnt.textContent = `${logs.length} entr${logs.length === 1 ? 'y' : 'ies'}`;
+      if (aBody) {
+        if (!logs.length) {
+          aBody.innerHTML = '<tr><td colspan="4" class="px-3 py-3 text-slate-500">No audit entries recorded yet. Actions like payments, reversals, cancellations, and backups will appear here automatically.</td></tr>';
+        } else {
+          aBody.innerHTML = logs.slice(0, 60).map(l => `
+            <tr>
+              <td class="px-3 py-2 whitespace-nowrap text-slate-500">${escapeHtml((l.when || '').slice(0, 16).replace('T', ' '))}</td>
+              <td class="px-3 py-2 font-semibold text-slate-800 whitespace-nowrap">${escapeHtml(l.who || '')}</td>
+              <td class="px-3 py-2 whitespace-nowrap"><span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold text-[10px]">${escapeHtml(l.action || '')}</span></td>
+              <td class="px-3 py-2 text-slate-700">${escapeHtml(l.detail || '')}</td>
+            </tr>
+          `).join('');
+        }
+      }
+    }
+
+    document.getElementById('btnExportBackupJson')?.addEventListener('click', exportFullBackupJson);
+    document.getElementById('importBackupJsonInput')?.addEventListener('change', (e) => {
+      const f = e.target.files?.[0];
+      if (f) importBackupJsonFile(f);
+      e.target.value = '';
+    });
+    document.getElementById('bankReconCsvInput')?.addEventListener('change', (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => runBankCsvReconciliation(String(r.result || ''));
+      r.readAsText(f);
+      e.target.value = '';
+    });
+    document.getElementById('btnToggleLockMonth')?.addEventListener('click', () => {
+      const inp = document.getElementById('lockMonthInput');
+      const ym = inp?.value || '';
+      if (!ym) { showToast('Pick a month first (YYYY-MM).'); return; }
+      if (!state.lockedMonthsMeta || typeof state.lockedMonthsMeta !== 'object') state.lockedMonthsMeta = {};
+      const currentlyLocked = isMonthLocked(ym + '-01');
+      state.lockedMonthsMeta[ym] = { locked: !currentlyLocked, updatedAt: Date.now() };
+      state.lockedMonths = Object.keys(state.lockedMonthsMeta).filter(k => state.lockedMonthsMeta[k].locked).sort();
+      if (currentlyLocked) {
+        recordAudit('Month Unlocked', `Unlocked accounting month ${ym}`, '');
+        showToast(`Unlocked ${ym}`);
+      } else {
+        recordAudit('Month Locked', `Locked accounting month ${ym}`, '');
+        showToast(`Locked ${ym} — entries & reversals in this month are now protected.`);
+      }
+      saveState();
+      renderDataSafetyAndControls();
+    });
+    document.getElementById('formAddVendorCredit')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const vendorName = document.getElementById('vcVendorName').value.trim();
+      const amount = Number(document.getElementById('vcAmount').value) || 0;
+      if (!vendorName || amount <= 0) return;
+      if (!Array.isArray(state.vendorCredits)) state.vendorCredits = [];
+      const item = {
+        id: generateId('CRD'),
+        type: document.getElementById('vcType').value,
+        vendorName,
+        amount,
+        bookingId: document.getElementById('vcBookingId').value.trim(),
+        note: document.getElementById('vcNote').value.trim(),
+        status: 'open',
+        updatedAt: Date.now()
+      };
+      state.vendorCredits.unshift(item);
+      recordAudit('Credit Note Added', `${vendorName}: ${formatINR(amount)}`, item.bookingId);
+      e.target.reset();
+      saveState();
+      renderDataSafetyAndControls();
+      showToast(`Saved ${formatINR(amount)} credit for ${vendorName}`);
+    });
+
     // Init
+    if (!navigator.onLine) setSyncStatus('offline', 'Offline');
     updateTripDatesAndBounds();
     updateSaleGstDisplay();
     addSalesVendorRow('hotel');
