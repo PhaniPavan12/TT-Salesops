@@ -2354,6 +2354,8 @@ M/S Winking Brain LLP, Sri Vijaya Puram`;
         ruleBadge.textContent = v.type === 'cab' ? '(Bulk Cab • Any Account)' : '';
       }
       document.getElementById('payUtrInput').value = '';
+      modalContext.appliedCreditId = null;
+      if (typeof renderPayVendorCreditBanner === 'function') renderPayVendorCreditBanner(v);
       document.getElementById('modalPayVendor').classList.remove('hidden');
     }
 
@@ -3621,18 +3623,38 @@ TryTrabby Team`;
         v.status = 'balance_due';
       }
 
+      const newTxnId = generateId('TXN');
+      const appliedCreditId = modalContext.appliedCreditId || (mode === 'Credit Note / Wallet' && utr.startsWith('CREDIT-') ? utr.replace(/^CREDIT-/, '') : null);
+      if (appliedCreditId && Array.isArray(state.vendorCredits)) {
+        const cr = state.vendorCredits.find(c => c.id === appliedCreditId);
+        if (cr) {
+          const prevRem = cr.remainingAmount !== undefined ? Number(cr.remainingAmount) : (Number(cr.amount) || 0);
+          const nextRem = Math.max(0, prevRem - amt);
+          cr.remainingAmount = nextRem;
+          cr.status = nextRem <= 0 ? 'used' : 'open';
+          cr.usedOnBookingId = b.id;
+          cr.usedAt = pDate;
+          cr.updatedAt = Date.now();
+          recordAudit('Credit Note Applied', `Applied ${formatINR(amt)} from ${cr.vendorName} credit (${cr.id}) onto ${b.id}`, b.id);
+        }
+      }
+      modalContext.appliedCreditId = null;
+
       state.ledger.unshift({
-        id: generateId('TXN'),
+        id: newTxnId,
         date: pDate,
         type: 'outflow',
         vendorType: v.type,
         bookingId: b.id,
         vendorId: v.id,
         party: v.name,
-        description: v.type === 'ferry' ? 'Full Payment (100%)' : (modalContext.payStage === 'advance' ? '50% Advance Payment' : 'Pre-Check-in Balance Payment'),
+        description: appliedCreditId
+          ? `Credit Note / Wallet Redemption (${v.type === 'ferry' ? 'Ferry' : 'Vendor'})`
+          : (v.type === 'ferry' ? 'Full Payment (100%)' : (modalContext.payStage === 'advance' ? '50% Advance Payment' : 'Pre-Check-in Balance Payment')),
         mode,
         ref: utr,
-        amount: amt
+        amount: amt,
+        creditNoteId: appliedCreditId || ''
       });
 
       saveState();
@@ -4254,6 +4276,17 @@ TryTrabby Team`;
         const amt = Number(txn.amount) || 0;
         v.paidAmount = Math.max(0, (Number(v.paidAmount) || 0) - amt);
         recomputeVendorStatusAfterReversal(v);
+        if (txn.creditNoteId && Array.isArray(state.vendorCredits)) {
+          const cr = state.vendorCredits.find(c => c.id === txn.creditNoteId);
+          if (cr) {
+            const curRem = cr.remainingAmount !== undefined ? Number(cr.remainingAmount) : 0;
+            const maxAmt = Number(cr.amount) || curRem + amt;
+            cr.remainingAmount = Math.min(maxAmt, curRem + amt);
+            cr.status = 'open';
+            cr.updatedAt = Date.now();
+            recordAudit('Credit Note Restored', `Restored ${formatINR(amt)} to ${cr.vendorName} credit (${cr.id})`, bookingId);
+          }
+        }
         state.deletedLedgerIds = Array.from(new Set([...(state.deletedLedgerIds || []), txn.id]));
         state.ledger = (state.ledger || []).filter(t => t.id !== txn.id);
         recordAudit('Payment Reversed', `Reversed ${formatINR(amt)} for ${v.name} (${txn.date || 'no date'})`, bookingId);
@@ -5135,6 +5168,11 @@ TryTrabby Team`;
       const removedIds1 = (state.ledger || []).filter(t => t.ref === 'CANCEL_CLIENT_' + b.id || String(t.ref || '').startsWith('CANCEL_VND_' + b.id + '_')).map(t => t.id);
       if (removedIds1.length) state.deletedLedgerIds = Array.from(new Set([...(state.deletedLedgerIds || []), ...removedIds1]));
       state.ledger = (state.ledger || []).filter(t => t.ref !== 'CANCEL_CLIENT_' + b.id && !String(t.ref || '').startsWith('CANCEL_VND_' + b.id + '_'));
+      const cancelCrIds = (state.vendorCredits || []).filter(c => String(c.sourceKey || '').startsWith('CANCEL_' + b.id + '_') && c.status !== 'used').map(c => c.id);
+      if (cancelCrIds.length) {
+        state.deletedCreditIds = Array.from(new Set([...(state.deletedCreditIds || []), ...cancelCrIds]));
+        state.vendorCredits = (state.vendorCredits || []).filter(c => !cancelCrIds.includes(c.id));
+      }
       recordAudit('Trip Restored', `Restored ${b.id} (${b.clientName}) to active pipeline`, b.id);
       saveState();
       document.getElementById('modalCancelTrip').classList.add('hidden');
@@ -5168,10 +5206,13 @@ TryTrabby Team`;
           description: `Trip Cancellation Refund to Client${payload.clientRefundRef ? ' (' + payload.clientRefundRef + ')' : ''}`
         });
       }
+      if (!Array.isArray(state.vendorCredits)) state.vendorCredits = [];
+      const activeCancelKeys = new Set();
       payload.vendorRecoveries.forEach((vr, idx) => {
+        const srcKey = 'CANCEL_' + b.id + '_' + vr.vendorId;
         if (vr.recoveryType === 'cash_refund' && vr.recoveredAmount > 0) {
           state.ledger.unshift({
-            id: 'TXN-' + Date.now() + '-CV' + idx,
+            id: generateId('TXN'),
             date: payload.cancelledAt,
             type: 'inflow',
             bookingId: b.id,
@@ -5181,8 +5222,41 @@ TryTrabby Team`;
             ref: 'CANCEL_VND_' + b.id + '_' + vr.vendorId,
             description: `Vendor Cancellation Cash Refund${vr.ref ? ' (' + vr.ref + ')' : ''}`
           });
+        } else if ((vr.recoveryType === 'credit_note' || vr.recoveryType === 'wallet_refund') && vr.recoveredAmount > 0) {
+          activeCancelKeys.add(srcKey);
+          const vObj = (b.vendors || []).find(v => v.id === vr.vendorId);
+          const existingCr = state.vendorCredits.find(c => c.sourceKey === srcKey);
+          if (existingCr) {
+            existingCr.vendorName = vr.vendorName;
+            existingCr.type = vObj?.type || (vr.recoveryType === 'wallet_refund' ? 'ferry' : 'hotel');
+            existingCr.amount = vr.recoveredAmount;
+            if (existingCr.status !== 'used') existingCr.remainingAmount = vr.recoveredAmount;
+            existingCr.note = `Auto from cancelled trip (${b.clientName})${vr.ref ? ' • Ref: ' + vr.ref : ''}`;
+            existingCr.updatedAt = Date.now();
+          } else {
+            state.vendorCredits.unshift({
+              id: generateId('CRD'),
+              sourceKey: srcKey,
+              type: vObj?.type || (vr.recoveryType === 'wallet_refund' ? 'ferry' : 'hotel'),
+              vendorName: vr.vendorName,
+              amount: vr.recoveredAmount,
+              remainingAmount: vr.recoveredAmount,
+              bookingId: b.id,
+              note: `Auto from cancelled trip (${b.clientName})${vr.ref ? ' • Ref: ' + vr.ref : ''}`,
+              status: 'open',
+              updatedAt: Date.now()
+            });
+          }
         }
       });
+      // Remove stale auto-credits for this booking if recovery type was changed away from credit/wallet
+      const staleCrIds = state.vendorCredits
+        .filter(c => String(c.sourceKey || '').startsWith('CANCEL_' + b.id + '_') && !activeCancelKeys.has(c.sourceKey) && c.status !== 'used')
+        .map(c => c.id);
+      if (staleCrIds.length) {
+        state.deletedCreditIds = Array.from(new Set([...(state.deletedCreditIds || []), ...staleCrIds]));
+        state.vendorCredits = state.vendorCredits.filter(c => !staleCrIds.includes(c.id));
+      }
 
       saveState();
       document.getElementById('modalCancelTrip').classList.add('hidden');
@@ -6086,31 +6160,109 @@ TryTrabby Team`;
       `;
     }
 
+    function getCreditRemaining(c) {
+      if (!c || c.status === 'used') return 0;
+      return c.remainingAmount !== undefined ? Math.max(0, Number(c.remainingAmount) || 0) : Math.max(0, Number(c.amount) || 0);
+    }
+
+    function getMatchingOpenCredits(vendorName) {
+      const target = String(vendorName || '').trim().toLowerCase();
+      if (!target) return [];
+      return (Array.isArray(state.vendorCredits) ? state.vendorCredits : []).filter(c => {
+        if (c.status === 'used' || getCreditRemaining(c) <= 0) return false;
+        const vn = String(c.vendorName || '').trim().toLowerCase();
+        return vn === target || vn.includes(target) || target.includes(vn);
+      });
+    }
+
+    function renderPayVendorCreditBanner(v) {
+      const box = document.getElementById('payVendorCreditBanner');
+      if (!box) return;
+      const matches = getMatchingOpenCredits(v?.name || '');
+      if (!matches.length) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+      const best = matches[0];
+      const rem = getCreditRemaining(best);
+      const owed = Math.max(0, (Number(v.totalCost) || 0) - (Number(v.paidAmount) || 0));
+      const applyAmt = owed > 0 ? Math.min(rem, owed) : rem;
+      box.classList.remove('hidden');
+      box.innerHTML = `
+        <div>
+          <span class="font-bold">Credit Available: ${formatINR(rem)}</span>
+          <span class="text-emerald-800 ml-1">(${escapeHtml(best.vendorName)}${best.bookingId ? ' • ' + escapeHtml(best.bookingId) : ''})</span>
+        </div>
+        <button id="btnApplyVendorCredit" type="button" class="px-2.5 py-1 rounded-md bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[10px] transition">
+          Apply ${formatINR(applyAmt)}
+        </button>
+      `;
+      document.getElementById('btnApplyVendorCredit')?.addEventListener('click', () => {
+        const modeSel = document.getElementById('payModeSelect');
+        if (modeSel && !Array.from(modeSel.options).some(o => o.value === 'Credit Note / Wallet')) {
+          const opt = document.createElement('option');
+          opt.value = 'Credit Note / Wallet';
+          opt.textContent = 'Credit Note / Wallet';
+          modeSel.appendChild(opt);
+        }
+        if (modeSel) modeSel.value = 'Credit Note / Wallet';
+        const amtInp = document.getElementById('payAmountInput');
+        if (amtInp) amtInp.value = String(applyAmt);
+        const utrInp = document.getElementById('payUtrInput');
+        if (utrInp) utrInp.value = 'CREDIT-' + best.id;
+        modalContext.appliedCreditId = best.id;
+        showToast(`Applied ${formatINR(applyAmt)} from ${best.vendorName} credit — click Record Payment to save.`);
+      });
+    }
+
     function renderDataSafetyAndControls() {
+      // Populate live vendor & booking datalists for Add Credit form
+      const vDl = document.getElementById('vcVendorDatalist');
+      if (vDl) {
+        const vSet = new Set(['Green Ocean', 'Makruzz', 'Nautika']);
+        if (typeof HOTEL_CATALOG === 'object') {
+          Object.values(HOTEL_CATALOG).forEach(hObj => Object.keys(hObj || {}).forEach(h => vSet.add(h)));
+        }
+        (state.bookings || []).forEach(b => (b.vendors || []).forEach(v => { if (v.name) vSet.add(v.name); }));
+        (state.cabSheets || []).forEach(c => { if (c.vendorName) vSet.add(c.vendorName); });
+        vDl.innerHTML = Array.from(vSet).sort().map(n => `<option value="${escapeAttr(n)}"></option>`).join('');
+      }
+      const bDl = document.getElementById('vcBookingDatalist');
+      if (bDl) {
+        bDl.innerHTML = (state.bookings || []).map(b => `<option value="${escapeAttr(b.id)}">${escapeHtml(b.clientName || '')}</option>`).join('');
+      }
+
       const list = document.getElementById('vendorCreditsList');
       const badge = document.getElementById('vendorCreditsTotalBadge');
       const credits = Array.isArray(state.vendorCredits) ? state.vendorCredits : [];
-      const avail = credits.filter(c => c.status !== 'used').reduce((s, c) => s + (Number(c.amount) || 0), 0);
+      const avail = credits.reduce((s, c) => s + getCreditRemaining(c), 0);
       if (badge) badge.textContent = `Available: ${formatINR(avail)}`;
       if (list) {
         if (!credits.length) {
-          list.innerHTML = '<div class="px-4 py-3 text-xs text-slate-500">No hotel credit notes or ferry wallets recorded yet.</div>';
+          list.innerHTML = '<div class="px-4 py-3 text-xs text-slate-500">No hotel credit notes or ferry wallets recorded yet. Cancelled trip credit notes and wallet refunds also appear here automatically.</div>';
         } else {
-          list.innerHTML = credits.map(c => `
+          list.innerHTML = credits.map(c => {
+            const rem = getCreditRemaining(c);
+            const orig = Number(c.amount) || 0;
+            const amtLabel = (c.status !== 'used' && rem < orig) ? `${formatINR(rem)} left / ${formatINR(orig)}` : formatINR(orig);
+            return `
             <div class="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs ${c.status === 'used' ? 'bg-slate-50 text-slate-400 line-through' : 'bg-white'}">
               <div>
-                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${c.type === 'ferry' ? 'bg-cyan-50 text-cyan-700' : 'bg-purple-50 text-purple-700'}">${escapeHtml(c.type || 'hotel')}</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${c.type === 'ferry' ? 'bg-cyan-50 text-cyan-700' : c.type === 'cab' ? 'bg-indigo-50 text-indigo-700' : 'bg-purple-50 text-purple-700'}">${escapeHtml(c.type || 'hotel')}</span>
                 <span class="font-bold text-slate-800 ml-1">${escapeHtml(c.vendorName || '')}</span>
                 ${c.bookingId ? `<span class="text-slate-500 ml-1">(${escapeHtml(c.bookingId)})</span>` : ''}
+                ${c.sourceKey ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[9px] font-semibold">Auto</span>` : ''}
+                ${c.usedOnBookingId ? `<span class="ml-1 text-[10px] text-emerald-700 font-semibold">• Used on ${escapeHtml(c.usedOnBookingId)}</span>` : ''}
                 ${c.note ? `<span class="text-slate-500 ml-1">— ${escapeHtml(c.note)}</span>` : ''}
               </div>
               <div class="flex items-center gap-2">
-                <span class="font-bold text-slate-900 tabular-nums">${formatINR(Number(c.amount) || 0)}</span>
+                <span class="font-bold text-slate-900 tabular-nums">${amtLabel}</span>
                 <button type="button" data-vc-toggle="${escapeAttr(c.id)}" class="px-2 py-1 rounded border text-[10px] font-semibold ${c.status === 'used' ? 'border-slate-300 text-slate-600' : 'border-emerald-300 bg-emerald-50 text-emerald-700'}">${c.status === 'used' ? 'Reopen' : 'Mark Used'}</button>
                 <button type="button" data-vc-delete="${escapeAttr(c.id)}" class="px-2 py-1 rounded border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-semibold">Delete</button>
               </div>
             </div>
-          `).join('');
+          `; }).join('');
           list.querySelectorAll('[data-vc-toggle]').forEach(btn => {
             btn.addEventListener('click', () => {
               const it = (state.vendorCredits || []).find(x => x.id === btn.dataset.vcToggle);

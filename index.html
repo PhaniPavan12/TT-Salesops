@@ -36,7 +36,7 @@
       }
     };
   </script>
-  <link rel="stylesheet" href="styles.css?v=1797679284" />
+  <link rel="stylesheet" href="styles.css?v=1797681593" />
 </head>
 <body class="min-h-screen flex flex-col overflow-x-hidden">
   <!-- Top Header -->
@@ -946,7 +946,8 @@
             </div>
             <div>
               <label class="block text-[11px] font-semibold text-slate-600 mb-1">Vendor Name</label>
-              <input id="vcVendorName" type="text" required placeholder="e.g. Green Ocean" class="w-full text-xs border border-slate-300 rounded-lg px-2.5 py-2" />
+              <input id="vcVendorName" list="vcVendorDatalist" type="text" required placeholder="Select or type vendor..." class="w-full text-xs border border-slate-300 rounded-lg px-2.5 py-2" />
+              <datalist id="vcVendorDatalist"></datalist>
             </div>
             <div>
               <label class="block text-[11px] font-semibold text-slate-600 mb-1">Amount (₹)</label>
@@ -954,7 +955,8 @@
             </div>
             <div>
               <label class="block text-[11px] font-semibold text-slate-600 mb-1">Source Booking ID</label>
-              <input id="vcBookingId" type="text" placeholder="Optional" class="w-full text-xs border border-slate-300 rounded-lg px-2.5 py-2" />
+              <input id="vcBookingId" list="vcBookingDatalist" type="text" placeholder="Optional / legacy ID" class="w-full text-xs border border-slate-300 rounded-lg px-2.5 py-2" />
+              <datalist id="vcBookingDatalist"></datalist>
             </div>
             <div>
               <label class="block text-[11px] font-semibold text-slate-600 mb-1">Notes</label>
@@ -1173,6 +1175,7 @@
           </div>
           <div id="payScanStatus" class="hidden text-[11px] font-medium text-indigo-800"></div>
         </div>
+        <div id="payVendorCreditBanner" class="hidden text-[11px] rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-900 px-3 py-2 flex flex-wrap items-center justify-between gap-2"></div>
         <div id="payAnomalyBanner" class="hidden text-[11px] font-semibold rounded-lg border border-rose-200 bg-rose-50 text-rose-800 px-3 py-2"></div>
         <div class="grid grid-cols-2 gap-3">
           <div>
@@ -1912,6 +1915,6 @@
     <span id="toastMsg">Saved</span>
   </div>
 
-  <script src="app.js?v=1797679284"></script>
+  <script src="app.js?v=1797681593"></script>
 </body>
 </html>
