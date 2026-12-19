@@ -5423,13 +5423,23 @@ TryTrabby Team`;
     // ==================== SMART AI SUITE (Zero DB Image Storage) ====================
     // Calls Supabase Edge Function 'salesops-ai' when deployed; falls back seamlessly to local deterministic engines.
     async function callSalesOpsAiEdge(payload) {
-      if (!sbClient || !sbClient.functions || typeof sbClient.functions.invoke !== 'function') return null;
+      if (!sbClient || !sbClient.functions || typeof sbClient.functions.invoke !== 'function') {
+        return { _error: 'Supabase client not ready.' };
+      }
       try {
         const { data, error } = await sbClient.functions.invoke('Salesops-ai', { body: payload });
-        if (error || !data || data.error) return null;
-        return data;
+        if (error) {
+          console.warn('Salesops-ai invoke error:', error);
+          return { _error: error.message || 'Edge Function request failed (check Verify JWT setting).' };
+        }
+        if (data && data.error) {
+          console.warn('Salesops-ai response error:', data.error);
+          return { _error: data.error };
+        }
+        return data || { _error: 'Empty AI response.' };
       } catch (e) {
-        return null;
+        console.warn('Salesops-ai exception:', e);
+        return { _error: e?.message || 'Network error calling AI.' };
       }
     }
 
@@ -5746,7 +5756,8 @@ TryTrabby Team`;
           }
           if (statusEl) statusEl.textContent = 'Extracted & discarded image from memory. Please verify before saving.';
         } else {
-          if (statusEl) statusEl.textContent = 'Deploy the salesops-ai Edge Function for image OCR — or paste SMS text below for instant extraction.';
+          const reason = edgeRes?._error ? ` (${edgeRes._error})` : '';
+          if (statusEl) statusEl.textContent = `Could not scan image${reason} — check Salesops-ai logs/settings or paste SMS text below.`;
         }
       } catch (err) {
         if (statusEl) statusEl.textContent = 'Could not read image. Try pasting SMS text below.';
