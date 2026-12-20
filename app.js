@@ -864,6 +864,76 @@ function getLocalTodayStr() {
       return { clientPaid, clientEligible, clientRefunded, paidToVendors, bankRefunds, creditNotes, walletRefunds, forfeited, pendingCount, cashLeftWithUs, totalValueWithUs };
     }
 
+    const expandedPipelineIds = new Set();
+
+    function computeBookingFinancials(b) {
+      const poolsMap = new Map();
+      (Array.isArray(b.addonPools) ? b.addonPools : []).forEach(p => {
+        if (!p || !p.id) return;
+        poolsMap.set(p.id, {
+          id: p.id,
+          name: p.name || 'Add-On Pool',
+          taxType: p.taxType === 'gst' ? 'gst' : 'non_gst',
+          mode: p.mode || 'Cash',
+          collected: 0,
+          debited: 0,
+          balance: 0,
+          vendors: []
+        });
+      });
+
+      const bookingTxns = (state.ledger || []).filter(t => t.bookingId === b.id);
+      bookingTxns.filter(t => t.type === 'inflow' && t.billingScope === 'addon' && t.addonPoolId).forEach(t => {
+        if (!poolsMap.has(t.addonPoolId)) {
+          poolsMap.set(t.addonPoolId, {
+            id: t.addonPoolId,
+            name: t.addonPoolName || 'Add-On Pool',
+            taxType: t.taxType === 'gst' ? 'gst' : 'non_gst',
+            mode: t.mode || 'Cash',
+            collected: 0,
+            debited: 0,
+            balance: 0,
+            vendors: []
+          });
+        }
+        const pool = poolsMap.get(t.addonPoolId);
+        pool.collected += Number(t.amount) || 0;
+        if (t.taxType) pool.taxType = t.taxType;
+        if (t.mode) pool.mode = t.mode;
+      });
+
+      bookingTxns.filter(t => t.type === 'outflow' && t.fundingSource === 'addon_pool' && t.addonPoolId).forEach(t => {
+        if (!poolsMap.has(t.addonPoolId)) return;
+        poolsMap.get(t.addonPoolId).debited += Number(t.amount) || 0;
+      });
+
+      (b.vendors || []).forEach(v => {
+        if (v.billingScope === 'addon' && v.addonPoolId && poolsMap.has(v.addonPoolId)) {
+          poolsMap.get(v.addonPoolId).vendors.push(v);
+        }
+      });
+
+      const addonPools = Array.from(poolsMap.values()).map(p => ({
+        ...p,
+        balance: p.collected - p.debited
+      }));
+      const addonTotalCollected = addonPools.reduce((s, p) => s + p.collected, 0);
+      const addonTotalDebited = addonPools.reduce((s, p) => s + p.debited, 0);
+      const corePackagePrice = Number(b.sellingPrice) || 0;
+      const corePackagePaid = Number(b.clientPaid) || 0;
+      const corePackageDue = Math.max(0, corePackagePrice - corePackagePaid);
+      return {
+        corePackagePrice,
+        corePackagePaid,
+        corePackageDue,
+        addonPools,
+        addonTotalCollected,
+        addonTotalDebited,
+        addonTotalBalance: addonTotalCollected - addonTotalDebited,
+        grandTotalCollected: corePackagePaid + addonTotalCollected
+      };
+    }
+
     function renderPipeline() {
       const q = document.getElementById('pipelineSearch').value.trim().toLowerCase();
       const statusFilter = document.getElementById('pipelineStatusFilter').value;
@@ -1001,8 +1071,46 @@ function getLocalTodayStr() {
         const isCancelled = booking.status === 'cancelled';
         const cTotals = isCancelled ? computeCancellationTotals(booking) : null;
 
+        const _bf = computeBookingFinancials(booking);
+        const _isExpanded = expandedPipelineIds.has(booking.id);
+        const _addonSummaryPill = _bf.addonPools.length
+          ? `<span class="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-bold">Add-Ons: ${formatINR(_bf.addonTotalCollected)}</span>`
+          : '';
+        const _poolBoxesHtml = _bf.addonPools.length ? `
+          <div class="px-4 py-2.5 bg-amber-50/50 border-b border-amber-100 space-y-1.5">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-amber-900">On-Trip Add-On Pools (Separate from Core GST Package)</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              ${_bf.addonPools.map(p => `
+                <div class="rounded-lg bg-white border border-amber-200 px-3 py-2 text-[11px] flex flex-col gap-0.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-bold text-slate-900">${escapeHtml(p.name)}</span>
+                    <span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${p.taxType === 'gst' ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-600'}">${p.taxType === 'gst' ? 'GST' : 'Non-GST'}</span>
+                  </div>
+                  <div class="text-slate-600 tabular-nums">Collected: <b class="text-emerald-700">${formatINR(p.collected)}</b> • Debited: <b class="text-rose-700">${formatINR(p.debited)}</b></div>
+                  <div class="font-bold tabular-nums ${p.balance >= 0 ? 'text-emerald-800' : 'text-rose-700'}">Pool Left: ${formatINR(p.balance)} (${escapeHtml(p.mode)})</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>` : '';
+
         return `
           <div class="bg-white rounded-2xl border ${isCancelled ? 'border-rose-300' : 'border-slate-200/90'} shadow-sm overflow-hidden">
+            <div data-pipe-toggle="${escapeAttr(booking.id)}" class="cursor-pointer select-none px-4 py-3 bg-white hover:bg-slate-50/80 transition flex flex-wrap items-center justify-between gap-2 border-b ${_isExpanded ? 'border-slate-200' : 'border-transparent'}">
+              <div class="flex flex-wrap items-center gap-2 min-w-0">
+                <span class="px-2 py-0.5 rounded-md bg-brand-900 text-white text-[10px] font-bold">${escapeHtml(booking.id)}</span>
+                <span class="text-xs sm:text-sm font-bold text-slate-900 truncate">${escapeHtml(booking.clientName || '')}</span>
+                <span class="text-[11px] text-slate-500">${formatDateShort(booking.startDate)}</span>
+                ${isCancelled ? '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">Cancelled</span>' : ''}
+              </div>
+              <div class="flex flex-wrap items-center gap-2 text-[11px]">
+                <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold tabular-nums">Pkg: ${formatINR(_bf.corePackagePrice)}</span>
+                <span class="px-2 py-0.5 rounded-full ${_bf.corePackageDue > 0 ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'} font-bold tabular-nums">${_bf.corePackageDue > 0 ? 'Due ' + formatINR(_bf.corePackageDue) : 'Paid'}</span>
+                ${_addonSummaryPill}
+                <span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md border border-slate-200 bg-slate-50 text-slate-600 font-bold text-[10px]">${_isExpanded ? 'Hide ▲' : 'Expand ▼'}</span>
+              </div>
+            </div>
+            <div class="pipe-card-body ${_isExpanded ? '' : 'hidden'}">
+            ${_poolBoxesHtml}
             <div class="p-4 sm:px-5 ${isCancelled ? 'bg-rose-50/50' : 'bg-slate-50/70'} border-b border-slate-200/80 space-y-3">
               <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
@@ -1027,19 +1135,80 @@ function getLocalTodayStr() {
                 `}
               </div>
 
-              <div class="grid grid-cols-2 gap-2 text-xs">
-                <div class="bg-white rounded-xl p-2.5 border border-slate-200/80">
-                  <span class="block text-[10px] font-semibold uppercase text-slate-400">Client Paid</span>
-                  <span class="font-bold text-emerald-700">${formatINR(booking.clientPaid)}</span>
-                  <span class="text-slate-400"> / ${formatINR(booking.sellingPrice)}</span>
-                  ${(booking.installments || []).length ? `<div class="mt-1 flex flex-wrap gap-1">${booking.installments.map(inst => `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold ${inst.status === 'paid' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}">${inst.label}: ${formatINR(inst.amount)} (${formatDateShort(inst.dueDate)})</span>`).join('')}</div>` : ''}
-                </div>
-                <div class="bg-white rounded-xl p-2.5 border border-slate-200/80">
-                  <span class="block text-[10px] font-semibold uppercase text-slate-400">Vendor Settled</span>
-                  <span class="font-bold text-slate-900">${formatINR(totalVendorPaid)}</span>
-                  <span class="text-slate-400"> / ${formatINR(totalVendorCost)}</span>
-                </div>
-              </div>
+              ${(() => {
+                const _coreVendors = (booking.vendors || []).filter(v => !(v.billingScope === 'addon' && v.addonPoolId));
+                const _coreVendorCost = _coreVendors.reduce((s, v) => s + (Number(v.totalCost) || 0), 0) + unlinkedCabCost + pettyCost;
+                const _coreVendorPaid = _coreVendors.reduce((s, v) => s + (Number(v.paidAmount) || 0), 0) + unlinkedCabPaid + pettyPaid;
+                const _coreVendorDue = Math.max(0, _coreVendorCost - _coreVendorPaid);
+                const _addonVendorCost = (booking.vendors || []).filter(v => v.billingScope === 'addon' && v.addonPoolId).reduce((s, v) => s + (Number(v.totalCost) || 0), 0);
+                const _addonVendorPaid = (booking.vendors || []).filter(v => v.billingScope === 'addon' && v.addonPoolId).reduce((s, v) => s + (Number(v.paidAmount) || 0), 0);
+                const _addonGstCollected = _bf.addonPools.filter(p => p.taxType === 'gst').reduce((s, p) => s + p.collected, 0);
+                const _addonNonGstCollected = _bf.addonPools.filter(p => p.taxType !== 'gst').reduce((s, p) => s + p.collected, 0);
+                const _totalGstCollected = _bf.corePackagePaid + _addonGstCollected;
+                const _totalVendorDueAll = Math.max(0, totalVendorCost - totalVendorPaid);
+                return `
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+                  <div class="bg-white rounded-xl p-3 border border-slate-200/80 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Client Paid Breakdown</span>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${_bf.corePackageDue > 0 ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}">${_bf.corePackageDue > 0 ? 'Core Due: ' + formatINR(_bf.corePackageDue) : 'Core Fully Paid'}</span>
+                    </div>
+                    <div class="flex items-baseline justify-between gap-2 pb-1.5 border-b border-slate-100">
+                      <span class="text-[11px] font-semibold text-slate-700">Core Package (GST)</span>
+                      <span class="tabular-nums"><b class="text-emerald-700">${formatINR(_bf.corePackagePaid)}</b> <span class="text-slate-400">/ ${formatINR(_bf.corePackagePrice)}</span></span>
+                    </div>
+                    ${(booking.installments || []).length ? `<div class="flex flex-wrap gap-1">${booking.installments.map(inst => `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold ${inst.status === 'paid' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}">${escapeHtml(inst.label)}: ${formatINR(inst.amount)} (${formatDateShort(inst.dueDate)})</span>`).join('')}</div>` : ''}
+                    <div class="space-y-1 pt-0.5">
+                      <div class="flex items-center justify-between gap-2 text-[11px]">
+                        <span class="font-semibold text-amber-900">On-Trip Add-Ons Collected</span>
+                        <span class="font-bold text-amber-800 tabular-nums">${formatINR(_bf.addonTotalCollected)}</span>
+                      </div>
+                      ${_bf.addonPools.length ? _bf.addonPools.map(p => `
+                        <div class="flex items-center justify-between gap-2 text-[10px] bg-amber-50/70 border border-amber-200/70 rounded-lg px-2 py-1">
+                          <span class="min-w-0 truncate flex items-center gap-1.5">
+                            <b class="text-slate-800 truncate">${escapeHtml(p.name)}</b>
+                            <span class="px-1 py-0.5 rounded text-[9px] font-bold uppercase shrink-0 ${p.taxType === 'gst' ? 'bg-indigo-50 text-indigo-700' : 'bg-white text-slate-600 border border-slate-200'}">${p.taxType === 'gst' ? 'GST' : 'Non-GST'}</span>
+                            <span class="text-slate-500 shrink-0">${escapeHtml(p.mode)}</span>
+                          </span>
+                          <span class="font-bold text-emerald-700 tabular-nums shrink-0">${formatINR(p.collected)}</span>
+                        </div>
+                      `).join('') : '<div class="text-[10px] text-slate-400">No on-trip add-ons collected yet.</div>'}
+                    </div>
+                    <div class="pt-1.5 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-1.5">
+                      <span class="text-[11px] font-bold text-slate-900 tabular-nums">Grand Total: ${formatINR(_bf.grandTotalCollected)}</span>
+                      <span class="text-[10px] text-slate-500 tabular-nums">GST: <b class="text-slate-700">${formatINR(_totalGstCollected)}</b>${_addonNonGstCollected > 0 ? ` • Non-GST: <b class="text-amber-800">${formatINR(_addonNonGstCollected)}</b>` : ''}</span>
+                    </div>
+                  </div>
+                  <div class="bg-white rounded-xl p-3 border border-slate-200/80 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Vendor Settled Breakdown</span>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${_totalVendorDueAll > 0 ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}">${_totalVendorDueAll > 0 ? 'Due: ' + formatINR(_totalVendorDueAll) : 'All Settled'}</span>
+                    </div>
+                    <div class="flex items-baseline justify-between gap-2 pb-1.5 border-b border-slate-100">
+                      <span class="text-[11px] font-semibold text-slate-700">Core Package Vendors</span>
+                      <span class="tabular-nums"><b class="text-slate-900">${formatINR(_coreVendorPaid)}</b> <span class="text-slate-400">/ ${formatINR(_coreVendorCost)}</span>${_coreVendorDue > 0 ? ` <span class="text-[10px] font-semibold text-rose-600">(Due ${formatINR(_coreVendorDue)})</span>` : ''}</span>
+                    </div>
+                    <div class="space-y-1 pt-0.5">
+                      <div class="flex items-center justify-between gap-2 text-[11px]">
+                        <span class="font-semibold text-amber-900">Add-On Pool Debits</span>
+                        <span class="tabular-nums"><b class="text-rose-700">${formatINR(_bf.addonTotalDebited)}</b>${_addonVendorCost > 0 ? ` <span class="text-slate-400">/ ${formatINR(_addonVendorCost)} billed</span>` : ''}</span>
+                      </div>
+                      ${_bf.addonPools.length ? _bf.addonPools.map(p => {
+                        const _pvCost = (booking.vendors || []).filter(v => v.billingScope === 'addon' && v.addonPoolId === p.id).reduce((s, v) => s + (Number(v.totalCost) || 0), 0);
+                        return `
+                        <div class="flex items-center justify-between gap-2 text-[10px] bg-slate-50 border border-slate-200/80 rounded-lg px-2 py-1">
+                          <span class="min-w-0 truncate"><b class="text-slate-800">${escapeHtml(p.name)}</b> <span class="text-slate-500">(${_pvCost > 0 ? 'Billed ' + formatINR(_pvCost) + ' • ' : ''}Debited ${formatINR(p.debited)})</span></span>
+                          <span class="font-bold tabular-nums shrink-0 ${p.balance >= 0 ? 'text-emerald-700' : 'text-rose-700'}">Left ${formatINR(p.balance)}</span>
+                        </div>`;
+                      }).join('') : '<div class="text-[10px] text-slate-400">No add-on pool debits yet.</div>'}
+                    </div>
+                    <div class="pt-1.5 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-1.5">
+                      <span class="text-[11px] font-bold text-slate-900 tabular-nums">Total Settled: ${formatINR(totalVendorPaid)} <span class="font-normal text-slate-400">/ ${formatINR(totalVendorCost)}</span></span>
+                      ${_bf.addonPools.length ? `<span class="text-[10px] font-bold tabular-nums ${_bf.addonTotalBalance >= 0 ? 'text-emerald-700' : 'text-rose-700'}">Add-On Pool Left: ${formatINR(_bf.addonTotalBalance)}</span>` : ''}
+                    </div>
+                  </div>
+                </div>`;
+              })()}
 
               ${isCancelled ? `
                 <div class="bg-white rounded-xl p-3 border border-rose-200 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
@@ -1167,8 +1336,19 @@ function getLocalTodayStr() {
               }).join('') : ''}
             </div>
           </div>
+          </div>
         `;
       }).join('');
+      container.querySelectorAll('[data-pipe-toggle]').forEach(bar => {
+        bar.addEventListener('click', () => {
+          const id = bar.dataset.pipeToggle;
+          if (!id) return;
+          if (expandedPipelineIds.has(id)) expandedPipelineIds.delete(id);
+          else expandedPipelineIds.add(id);
+          renderPipeline();
+        });
+      });
+
     }
 
     let editingBookingId = null;
@@ -2039,7 +2219,7 @@ function getLocalTodayStr() {
       const esc = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
 
       const txns = getFilteredVendorOutflows(cat, vendor);
-      const headers = ['Date', 'Status', 'Vendor Type', 'Vendor Name', 'Booking ID', 'Guest Name', 'Payment Description', 'Mode', 'UTR / Ref', 'Price Charged (INR)', 'Vendor Cost (INR)', 'Amount Paid (INR)', 'Item Margin (INR)'];
+      const headers = ['Date', 'Status', 'Vendor Type', 'Vendor Name', 'Booking ID', 'Guest Name', 'Payment Description', 'Mode', 'UTR / Ref', 'Price Charged (INR)', 'Vendor Cost (INR)', 'Amount Paid (INR)', 'Item Margin (INR)', 'Billing Scope', 'Funding Source'];
       const exportRows = [];
       const paidVendorKeys = new Set();
       const matchedLegsByBooking = {};
@@ -2094,7 +2274,9 @@ function getLocalTodayStr() {
           charged: ch,
           cost: vc,
           paid: amt,
-          margin: ch - vc
+          margin: ch - vc,
+          scope: (mv?.billingScope === 'addon' || t.fundingSource === 'addon_pool') ? 'Non-Inclusive Add-On' : 'Package Inclusive',
+          funding: t.fundingSource === 'addon_pool' ? ('Add-On Pool' + (t.addonPoolName ? ': ' + t.addonPoolName : '')) : 'Core Package Funds'
         });
       });
 
@@ -2169,7 +2351,8 @@ function getLocalTodayStr() {
         sumMargin += r.margin;
         lines.push([
           r.date, r.status, r.vtype, r.party, r.bookingId, r.guest,
-          r.desc, r.mode, r.ref, r.charged, r.cost, r.paid, r.margin
+          r.desc, r.mode, r.ref, r.charged, r.cost, r.paid, r.margin,
+          r.scope || 'Package Inclusive', r.funding || 'Core Package Funds'
         ].map(esc).join(','));
       });
       const rangeLabel = `${dFrom || 'Start'} to ${dTo || 'End'}`;
@@ -2355,6 +2538,23 @@ M/S Winking Brain LLP, Sri Vijaya Puram`;
       }
       document.getElementById('payUtrInput').value = '';
       modalContext.appliedCreditId = null;
+      const fsSel = document.getElementById('payFundingSource');
+      const fsHint = document.getElementById('payFundingHint');
+      if (fsSel) {
+        const bf = computeBookingFinancials(b);
+        fsSel.innerHTML = '<option value="package_pool">Core Package Funds</option>' +
+          bf.addonPools.map(p => `<option value="addon:${escapeAttr(p.id)}">Add-On Pool: ${escapeHtml(p.name)} (Left: ${formatINR(p.balance)}, ${p.taxType === 'gst' ? 'GST' : 'Non-GST'})</option>`).join('');
+        if (v.billingScope === 'addon' && v.addonPoolId && bf.addonPools.some(p => p.id === v.addonPoolId)) {
+          fsSel.value = 'addon:' + v.addonPoolId;
+        } else {
+          fsSel.value = 'package_pool';
+        }
+        if (fsHint) {
+          fsHint.textContent = v.billingScope === 'addon'
+            ? 'Tagged as Non-Inclusive Add-On — debits from the selected Add-On Pool.'
+            : 'Tagged as Core Package service.';
+        }
+      }
       if (typeof renderPayVendorCreditBanner === 'function') renderPayVendorCreditBanner(v);
       document.getElementById('modalPayVendor').classList.remove('hidden');
     }
@@ -2637,11 +2837,65 @@ M/S Winking Brain LLP, Sri Vijaya Puram`;
       window.addEventListener('pointerup', endDrag);
     }
 
-    function addCabDutyRow(dateVal = TODAY, routeVal = '', vehVal = 'Cab 4 / Cab 7 Seater', timeVal = '') {
+    function getBookingAddonPoolsList(bookingId) {
+      const b = state.bookings.find(x => x.id === bookingId);
+      if (!b) return [];
+      const bf = computeBookingFinancials(b);
+      return Array.isArray(bf.addonPools) ? bf.addonPools : [];
+    }
+
+    function getCabPoolOptionsHtml(bookingId, selectedVal = 'package') {
+      const pools = getBookingAddonPoolsList(bookingId);
+      let html = `<option value="package"${selectedVal === 'package' || !selectedVal ? ' selected' : ''}>Package Inclusive</option>`;
+      pools.forEach(p => {
+        const val = 'addon:' + p.id;
+        const taxLbl = p.taxType === 'gst' ? 'GST' : 'Non-GST';
+        html += `<option value="${escapeAttr(val)}"${selectedVal === val ? ' selected' : ''}>Add-On: ${escapeHtml(p.name)} (${taxLbl})</option>`;
+      });
+      return html;
+    }
+
+    function parsePoolSelectValue(val, bookingId) {
+      if (!val || !String(val).startsWith('addon:')) {
+        return { billingScope: 'package', addonPoolId: '', addonPoolName: '' };
+      }
+      const poolId = String(val).slice(6);
+      const pools = getBookingAddonPoolsList(bookingId);
+      const found = pools.find(p => p.id === poolId);
+      return {
+        billingScope: 'addon',
+        addonPoolId: poolId,
+        addonPoolName: found ? found.name : 'Add-On Pool'
+      };
+    }
+
+    function refreshCabDutyPoolDropdowns() {
+      const bId = document.getElementById('cabBookingSelect')?.value || '';
+      const isLegacy = Boolean(document.getElementById('cabLegacyGuestChk')?.checked);
+      const activeBId = isLegacy ? '' : bId;
+      document.querySelectorAll('.cab-duty-row .cd-pool').forEach(sel => {
+        const prev = sel.value || 'package';
+        sel.innerHTML = getCabPoolOptionsHtml(activeBId, prev);
+        if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+        else sel.value = 'package';
+        const row = sel.closest('.cab-duty-row');
+        if (row) {
+          const isAddon = sel.value.startsWith('addon:');
+          row.classList.toggle('bg-amber-50/70', isAddon);
+          row.classList.toggle('border-amber-300', isAddon);
+          row.classList.toggle('bg-slate-50', !isAddon);
+          row.classList.toggle('border-slate-200', !isAddon);
+        }
+      });
+    }
+
+    function addCabDutyRow(dateVal = TODAY, routeVal = '', vehVal = 'Cab 4 / Cab 7 Seater', timeVal = '', poolVal = 'package') {
       const box = document.getElementById('cabDutyRows');
       initCabDutyDragAndDrop();
+      const bId = document.getElementById('cabLegacyGuestChk')?.checked ? '' : (document.getElementById('cabBookingSelect')?.value || '');
       const div = document.createElement('div');
-      div.className = 'cab-duty-row flex items-start gap-1.5 bg-slate-50 p-2.5 rounded-xl border border-slate-200 transition-shadow select-none overflow-hidden';
+      const isAddonInit = String(poolVal || '').startsWith('addon:');
+      div.className = `cab-duty-row flex items-start gap-1.5 ${isAddonInit ? 'bg-amber-50/70 border-amber-300' : 'bg-slate-50 border-slate-200'} p-2.5 rounded-xl border transition-shadow select-none overflow-hidden`;
       div.innerHTML = `
         <button type="button" class="cd-drag shrink-0 text-slate-400 hover:text-slate-600 cursor-grab active:cursor-grabbing touch-none pt-1.5 px-0.5 flex items-center justify-center" title="Drag to reorder" aria-label="Drag to reorder">
           <i data-lucide="grip-vertical" class="w-4 h-4"></i>
@@ -2654,12 +2908,25 @@ M/S Winking Brain LLP, Sri Vijaya Puram`;
               ${CAB_VEHICLES.map(v => `<option value="${v}" ${v === vehVal ? 'selected' : ''}>${v}</option>`).join('')}
             </select>
           </div>
-          <input type="text" class="cd-route w-full min-w-0 px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" placeholder="Pickup / Sightseeing route" value="${String(routeVal || '').replace(/"/g, '&quot;')}" required />
+          <div class="grid grid-cols-12 gap-1.5">
+            <input type="text" class="cd-route col-span-7 sm:col-span-8 w-full min-w-0 px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" placeholder="Pickup / Sightseeing route" value="${String(routeVal || '').replace(/"/g, '&quot;')}" required />
+            <select class="cd-pool col-span-5 sm:col-span-4 w-full min-w-0 px-1.5 py-1.5 text-[11px] font-semibold border border-slate-300 rounded-lg bg-white" title="Billing pool for this cab duty">
+              ${getCabPoolOptionsHtml(bId, poolVal)}
+            </select>
+          </div>
         </div>
         <button type="button" class="cd-del shrink-0 text-slate-400 hover:text-rose-600 pt-1.5 px-1 flex justify-center"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
       `;
       const timeInp = div.querySelector('.cd-time');
       if (timeInp) timeInp.addEventListener('blur', () => { timeInp.value = formatTime12h(timeInp.value); });
+      const poolSel = div.querySelector('.cd-pool');
+      if (poolSel) poolSel.addEventListener('change', () => {
+        const isAddon = poolSel.value.startsWith('addon:');
+        div.classList.toggle('bg-amber-50/70', isAddon);
+        div.classList.toggle('border-amber-300', isAddon);
+        div.classList.toggle('bg-slate-50', !isAddon);
+        div.classList.toggle('border-slate-200', !isAddon);
+      });
       div.querySelector('.cd-del').addEventListener('click', () => div.remove());
       box.appendChild(div);
       if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } };
@@ -2706,14 +2973,24 @@ ${url}`;
       document.getElementById('cabPortalTotal').value = sum;
     }
 
-    function appendVendorExtraCabRow(d = { date: TODAY, vehicle: 'AC Ertiga', route: '', cost: 0 }) {
+    function appendVendorExtraCabRow(d = { date: TODAY, vehicle: 'AC Ertiga', route: '', cost: 0 }, bookingId = '') {
       const list = document.getElementById('cabPortalDutiesList');
       const div = document.createElement('div');
+      const initPoolVal = (d.billingScope === 'addon' && d.addonPoolId) ? ('addon:' + d.addonPoolId) : 'package';
+      const activeBookingId = bookingId || (state.cabSheets.find(x => x.id === activeCabPortalId)?.bookingId || '');
       div.className = 'cab-portal-row cab-portal-extra p-3 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2';
+      div.dataset.billingScope = d.billingScope === 'addon' ? 'addon' : 'package';
+      div.dataset.addonPoolId = d.addonPoolId || '';
+      div.dataset.addonPoolName = d.addonPoolName || '';
       div.innerHTML = `
-        <div class="flex items-center justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-amber-200 text-amber-900">Additional On-Trip Cab</span>
-          <button type="button" class="cab-extra-del text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+          <div class="flex items-center gap-2">
+            <select class="cp-pool px-2 py-1 text-[11px] font-semibold border border-amber-300 rounded-lg bg-white" title="Billing pool">
+              ${getCabPoolOptionsHtml(activeBookingId, initPoolVal)}
+            </select>
+            <button type="button" class="cab-extra-del text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+          </div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
           <div class="sm:col-span-2">
@@ -2756,27 +3033,49 @@ ${url}`;
       list.innerHTML = '';
       sheet.duties.forEach(d => {
         if (d.isAdditional) {
-          appendVendorExtraCabRow(d);
+          appendVendorExtraCabRow(d, sheet.bookingId);
         } else {
+          const isAddon = d.billingScope === 'addon' && Boolean(d.addonPoolId);
+          const initPoolVal = isAddon ? ('addon:' + d.addonPoolId) : 'package';
           const div = document.createElement('div');
-          div.className = 'cab-portal-row p-3 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center';
+          div.className = `cab-portal-row p-3 rounded-xl ${isAddon ? 'bg-amber-50/70 border-amber-300' : 'bg-slate-50 border-slate-200'} border grid grid-cols-1 sm:grid-cols-12 gap-2 items-center`;
           div.dataset.date = d.date;
           div.dataset.vehicle = d.vehicle;
           div.dataset.route = d.route;
+          div.dataset.billingScope = isAddon ? 'addon' : 'package';
+          div.dataset.addonPoolId = d.addonPoolId || '';
+          div.dataset.addonPoolName = d.addonPoolName || '';
           div.innerHTML = `
-            <div class="sm:col-span-6">
-              <div class="text-xs font-bold text-slate-900">${formatDateShort(d.date)} • ${d.vehicle}</div>
-              <div class="text-xs text-slate-600">${d.route}</div>
+            <div class="sm:col-span-4 min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-xs font-bold text-slate-900">${formatDateShort(d.date)} • ${escapeHtml(d.vehicle)}</span>
+                ${isAddon ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-200 text-amber-900">Add-On: ${escapeHtml(d.addonPoolName || 'Pool')}</span>` : ''}
+              </div>
+              <div class="text-xs text-slate-600 truncate">${escapeHtml(d.route)}</div>
             </div>
             <div class="sm:col-span-3">
+              <label class="block text-[10px] font-semibold text-slate-500 uppercase">Billing Pool</label>
+              <select class="cp-pool w-full px-2 py-1.5 text-[11px] font-semibold border border-slate-300 rounded-lg bg-white">
+                ${getCabPoolOptionsHtml(sheet.bookingId, initPoolVal)}
+              </select>
+            </div>
+            <div class="sm:col-span-2">
               <label class="block text-[10px] font-semibold text-slate-500 uppercase">Pickup Time</label>
-              <input type="text" value="${escapeAttr(formatTime12h(d.pickupTime || ''))}" placeholder="09:30 AM" class="cp-time w-full px-2 py-1.5 text-xs sm:text-sm border border-slate-300 rounded-lg bg-white" />
+              <input type="text" value="${escapeAttr(formatTime12h(d.pickupTime || ''))}" placeholder="09:30 AM" class="cp-time w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" />
             </div>
             <div class="sm:col-span-3">
               <label class="block text-[10px] font-semibold text-slate-500 uppercase">Actual Cost (₹)</label>
               <input type="number" min="0" value="${d.cost || 0}" class="cab-duty-cost w-full px-2.5 py-1.5 text-sm font-semibold border border-slate-300 rounded-lg bg-white" />
             </div>
           `;
+          const cpPool = div.querySelector('.cp-pool');
+          if (cpPool) cpPool.addEventListener('change', () => {
+            const add = cpPool.value.startsWith('addon:');
+            div.classList.toggle('bg-amber-50/70', add);
+            div.classList.toggle('border-amber-300', add);
+            div.classList.toggle('bg-slate-50', !add);
+            div.classList.toggle('border-slate-200', !add);
+          });
           div.querySelector('.cab-duty-cost').addEventListener('input', recalcCabPortalTotal);
           list.appendChild(div);
         }
@@ -2792,37 +3091,111 @@ ${url}`;
         if (sheet.status !== 'sent_for_payment' && sheet.status !== 'cleared') return;
         const b = state.bookings.find(x => x.id === sheet.bookingId);
         if (!b) return;
+        if (!Array.isArray(b.vendors)) b.vendors = [];
         const isl = sheet.island || 'Port Blair';
-        const existing = b.vendors.find(v => v.cabSheetId === sheet.id);
-        if (existing) {
-          existing.location = isl;
-          existing.chargedAmount = Number(sheet.chargedAmount) || 0;
-          existing.totalCost = sheet.totalCost;
-          existing.balanceDueDate = sheet.dueBy || existing.balanceDueDate;
-          existing.nightsOrRoute = `${sheet.duties.length} cab duties • ${sheet.driverInfo || 'Vendor Bill'}`;
-          if (sheet.status === 'cleared' || existing.paidAmount >= existing.totalCost) {
-            existing.status = 'settled';
-          } else {
-            existing.status = 'balance_due';
+        const duties = Array.isArray(sheet.duties) ? sheet.duties : [];
+
+        // Group duties by pool key: 'package' vs 'addon:<poolId>'
+        const groups = new Map();
+        let hasAddon = false;
+        duties.forEach(d => {
+          const isAddon = d && d.billingScope === 'addon' && Boolean(d.addonPoolId);
+          if (isAddon) hasAddon = true;
+          const key = isAddon ? ('addon:' + d.addonPoolId) : 'package';
+          if (!groups.has(key)) {
+            groups.set(key, {
+              key,
+              isAddon,
+              addonPoolId: isAddon ? d.addonPoolId : '',
+              addonPoolName: isAddon ? (d.addonPoolName || 'Add-On Pool') : '',
+              duties: [],
+              totalCost: 0,
+              firstDate: d?.date || TODAY
+            });
           }
-        } else {
-          b.vendors.push({
-            id: 'V-CAB-' + sheet.id,
-            cabSheetId: sheet.id,
-            type: 'cab',
-            name: `${sheet.vendorName} (Cab Logistics)`,
-            email: 'vendor@cabs.com',
-            location: isl,
-            checkIn: sheet.duties[0]?.date || TODAY,
-            nightsOrRoute: `${sheet.duties.length} cab duties • ${sheet.driverInfo || 'Vendor Bill'}`,
-            chargedAmount: Number(sheet.chargedAmount) || 0,
-            totalCost: sheet.totalCost,
-            paidAmount: sheet.status === 'cleared' ? sheet.totalCost : 0,
-            status: sheet.status === 'cleared' ? 'settled' : 'balance_due',
-            advanceDueDate: TODAY,
-            balanceDueDate: sheet.dueBy || addDays(TODAY, 3),
-            confRef: sheet.id
+          const g = groups.get(key);
+          g.duties.push(d);
+          g.totalCost += Number(d?.cost) || 0;
+          if (d?.date && (!g.firstDate || d.date < g.firstDate)) g.firstDate = d.date;
+        });
+
+        // Legacy fallback: empty duties array keeps single V-CAB-<sheetId> line
+        if (!groups.size) {
+          groups.set('package', {
+            key: 'package',
+            isAddon: false,
+            addonPoolId: '',
+            addonPoolName: '',
+            duties: [],
+            totalCost: Number(sheet.totalCost) || 0,
+            firstDate: TODAY
           });
+        }
+
+        const expectedIds = new Set();
+        groups.forEach(g => {
+          const vId = g.isAddon ? `V-CAB-${sheet.id}-${g.addonPoolId}` : `V-CAB-${sheet.id}`;
+          expectedIds.add(vId);
+          const routeLabel = `${g.duties.length} cab ${g.duties.length === 1 ? 'duty' : 'duties'} • ${sheet.driverInfo || 'Vendor Bill'}`;
+          const displayName = !hasAddon
+            ? `${sheet.vendorName} (Cab Logistics)`
+            : g.isAddon
+              ? `${sheet.vendorName} (Cab — ${g.addonPoolName})`
+              : `${sheet.vendorName} (Cab Logistics — Core Package)`;
+          const poolCharged = g.isAddon ? 0 : (Number(sheet.chargedAmount) || 0);
+          const existing = b.vendors.find(v => v.id === vId);
+          if (existing) {
+            existing.cabSheetId = sheet.id;
+            existing.name = displayName;
+            existing.location = isl;
+            existing.checkIn = g.firstDate;
+            existing.chargedAmount = poolCharged;
+            existing.totalCost = g.totalCost;
+            existing.billingScope = g.isAddon ? 'addon' : 'package';
+            existing.addonPoolId = g.addonPoolId;
+            existing.addonPoolName = g.addonPoolName;
+            existing.balanceDueDate = sheet.dueBy || existing.balanceDueDate;
+            existing.nightsOrRoute = routeLabel;
+            if (sheet.status === 'cleared' || (Number(existing.paidAmount) || 0) >= existing.totalCost) {
+              existing.status = 'settled';
+            } else {
+              existing.status = 'balance_due';
+            }
+          } else {
+            b.vendors.push({
+              id: vId,
+              cabSheetId: sheet.id,
+              type: 'cab',
+              name: displayName,
+              email: 'vendor@cabs.com',
+              location: isl,
+              checkIn: g.firstDate,
+              nightsOrRoute: routeLabel,
+              chargedAmount: poolCharged,
+              totalCost: g.totalCost,
+              paidAmount: sheet.status === 'cleared' ? g.totalCost : 0,
+              status: sheet.status === 'cleared' ? 'settled' : 'balance_due',
+              advanceDueDate: TODAY,
+              balanceDueDate: sheet.dueBy || addDays(TODAY, 3),
+              confRef: sheet.id,
+              billingScope: g.isAddon ? 'addon' : 'package',
+              addonPoolId: g.addonPoolId,
+              addonPoolName: g.addonPoolName
+            });
+          }
+        });
+
+        // Remove stale unpaid lines for this sheet if duties were re-tagged (never drop paid lines)
+        b.vendors = b.vendors.filter(v => {
+          if (v.cabSheetId !== sheet.id) return true;
+          if (expectedIds.has(v.id)) return true;
+          return (Number(v.paidAmount) || 0) > 0;
+        });
+
+        // Keep sheet.status in sync when all split vendor lines are paid
+        const sheetVendors = b.vendors.filter(v => v.cabSheetId === sheet.id);
+        if (sheetVendors.length && sheetVendors.every(v => (Number(v.paidAmount) || 0) >= (Number(v.totalCost) || 0))) {
+          sheet.status = 'cleared';
         }
       });
     }
@@ -3070,6 +3443,7 @@ ${url}`;
         hid.value = state.bookings[0].id;
         if (inp) inp.value = `${state.bookings[0].id} — ${state.bookings[0].clientName}`;
       }
+      refreshCabDutyPoolDropdowns();
 
       const pendingCnt = state.cabSheets.filter(c => c.status === 'sent_for_payment').length;
       document.getElementById('badgeCabPending').textContent = String(pendingCnt);
@@ -3106,6 +3480,23 @@ ${url}`;
                 ${badgeMap[c.status] || c.status}
               </div>
               <p class="text-xs text-slate-600 mt-0.5">${c.bookingId} • Guest: <b>${c.clientName}</b> • ${c.duties.length} cab duty/days ${c.driverInfo ? '• ' + c.driverInfo : ''}</p>
+              ${(() => {
+                const counts = new Map();
+                (c.duties || []).forEach(d => {
+                  const k = (d && d.billingScope === 'addon' && d.addonPoolId) ? ('addon:' + (d.addonPoolName || 'Add-On')) : 'pkg';
+                  counts.set(k, (counts.get(k) || 0) + 1);
+                });
+                const hasAddon = [...counts.keys()].some(k => k.startsWith('addon:'));
+                if (!hasAddon) return '';
+                const chips = [];
+                if (counts.has('pkg')) chips.push(`<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">${counts.get('pkg')} Core Pkg</span>`);
+                counts.forEach((cnt, k) => {
+                  if (k.startsWith('addon:')) {
+                    chips.push(`<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-900 border border-amber-300">${cnt} Add-On: ${escapeHtml(k.slice(6))}</span>`);
+                  }
+                });
+                return `<div class="flex flex-wrap items-center gap-1.5 mt-1">${chips.join('')}</div>`;
+              })()}
               ${c.dueBy && c.status === 'sent_for_payment' ? `<p class="text-xs font-semibold text-rose-600 mt-0.5">Clearance Due By: ${formatDateShort(c.dueBy)} (3-Day SLA)</p>` : ''}
             </div>
             <div class="text-right">
@@ -3366,6 +3757,8 @@ ${url}`;
         } else {
           otMode.innerHTML = '<option value="Savings Account">Savings Account</option><option value="Current Account">Current Account</option><option value="Cash">Cash</option>';
         }
+        populatePoolDropdown(document.getElementById('onTripPoolSelect'), b);
+        document.getElementById('onTripNewPoolName')?.classList.remove('hidden');
         document.getElementById('modalOnTrip').classList.remove('hidden');
       } else if (action === 'edit-vendor') {
         const b = state.bookings.find(x => x.id === bId);
@@ -3460,29 +3853,12 @@ ${url}`;
       } else if (action === 'cab-clear-pay') {
         const sheet = state.cabSheets.find(x => x.id === btn.dataset.cabId);
         if (!sheet) return;
+        syncCabSheetsToVendors();
         const b = state.bookings.find(x => x.id === sheet.bookingId);
         if (b) {
-          let v = b.vendors.find(x => x.cabSheetId === sheet.id);
-          if (!v) {
-            v = {
-              id: 'V-CAB-' + sheet.id,
-              cabSheetId: sheet.id,
-              type: 'cab',
-              name: `${sheet.vendorName} (Cab Logistics)`,
-              email: 'vendor@cabs.com',
-              location: 'Port Blair / Havelock / Neil',
-              checkIn: sheet.duties[0]?.date || TODAY,
-              nightsOrRoute: `${sheet.duties.length} cab duties • ${sheet.driverInfo || 'Trip Cabs'}`,
-              totalCost: sheet.totalCost,
-              paidAmount: 0,
-              status: 'balance_due',
-              advanceDueDate: TODAY,
-              balanceDueDate: sheet.dueBy || addDays(TODAY, 3),
-              confRef: sheet.id
-            };
-            b.vendors.push(v);
-          }
-          openPayVendorModal(b.id, v.id, 'balance');
+          const lines = b.vendors.filter(x => x.cabSheetId === sheet.id);
+          const v = lines.find(x => (Number(x.paidAmount) || 0) < (Number(x.totalCost) || 0)) || lines[0];
+          if (v) openPayVendorModal(b.id, v.id, 'balance');
         }
       } else if (action === 'petty-submit') {
         const p = (state.pettyExpenses || []).find(x => x.id === btn.dataset.pettyId);
@@ -3654,7 +4030,15 @@ TryTrabby Team`;
         mode,
         ref: utr,
         amount: amt,
-        creditNoteId: appliedCreditId || ''
+        creditNoteId: appliedCreditId || '',
+        fundingSource: (document.getElementById('payFundingSource')?.value || '').startsWith('addon:') ? 'addon_pool' : 'package_pool',
+        addonPoolId: (document.getElementById('payFundingSource')?.value || '').startsWith('addon:') ? document.getElementById('payFundingSource').value.slice(6) : '',
+        addonPoolName: (() => {
+          const val = document.getElementById('payFundingSource')?.value || '';
+          if (!val.startsWith('addon:')) return '';
+          const pid = val.slice(6);
+          return (b.addonPools || []).find(p => p.id === pid)?.name || '';
+        })()
       });
 
       saveState();
@@ -3679,11 +4063,35 @@ TryTrabby Team`;
       }
       const mode = document.getElementById('clientReceiptMode').value;
       const ref = document.getElementById('clientReceiptRef').value.trim();
-      const { gst, gross, isGst } = computeGstBreakdown(net, mode);
+      const rcScope = document.getElementById('clientReceiptScope')?.value || 'package';
+      const rcTaxChoice = document.getElementById('clientReceiptTaxType')?.value || 'auto';
+      const isAddonReceipt = rcScope === 'addon';
+      const isGst = rcTaxChoice === 'gst' ? true : (rcTaxChoice === 'non_gst' ? false : mode === 'Current Account');
+      const netClean = isGst ? Math.round(net / 1.05) : net;
+      const gst = isGst ? (net - netClean) : 0;
+      const gross = net;
 
-      b.clientPaid += gross;
-      recordAudit('Client Receipt', `Received ${formatINR(gross)} from ${b.clientName} (${mode}${ref ? ', ' + ref : ''})`, b.id);
-      if (Array.isArray(b.installments) && b.installments.length) {
+      let addonPoolId = '';
+      let addonPoolName = '';
+      if (isAddonReceipt) {
+        if (!Array.isArray(b.addonPools)) b.addonPools = [];
+        const selPool = document.getElementById('clientReceiptPoolSelect')?.value || '__new__';
+        if (selPool === '__new__') {
+          addonPoolName = (document.getElementById('clientReceiptNewPoolName')?.value || '').trim() || 'On-Trip Add-On';
+          addonPoolId = generateId('POOL');
+          b.addonPools.push({ id: addonPoolId, name: addonPoolName, taxType: isGst ? 'gst' : 'non_gst', mode, createdAt: Date.now() });
+        } else {
+          addonPoolId = selPool;
+          const existingP = b.addonPools.find(p => p.id === selPool);
+          addonPoolName = existingP?.name || 'On-Trip Add-On';
+          if (existingP) { existingP.taxType = isGst ? 'gst' : 'non_gst'; existingP.mode = mode; }
+        }
+        recordAudit('Add-On Receipt', `Collected ${formatINR(gross)} (${isGst ? 'GST' : 'Non-GST'}, ${mode}) for ${addonPoolName}`, b.id);
+      } else {
+        b.clientPaid += gross;
+        recordAudit('Client Receipt', `Received ${formatINR(gross)} (${isGst ? 'GST' : 'Non-GST'}) from ${b.clientName} (${mode}${ref ? ', ' + ref : ''})`, b.id);
+      }
+      if (!isAddonReceipt && Array.isArray(b.installments) && b.installments.length) {
         let toApply = gross;
         b.installments.forEach(inst => {
           if (toApply <= 0 || inst.status === 'paid') return;
@@ -3701,10 +4109,17 @@ TryTrabby Team`;
         type: 'inflow',
         bookingId: b.id,
         party: b.clientName,
-        description: isGst ? `Client Receipt (Net ${formatINR(net)} + 5% GST ${formatINR(gst)})` : 'Client Receipt (Non-GST)',
+        description: isAddonReceipt
+          ? `On-Trip Add-On: ${addonPoolName} (${isGst ? 'GST' : 'Non-GST'})`
+          : (isGst ? `Client Receipt (Net ${formatINR(netClean)} + 5% GST ${formatINR(gst)})` : 'Client Receipt (Non-GST)'),
         mode,
         ref,
-        amount: gross
+        amount: gross,
+        gstAmount: gst,
+        billingScope: isAddonReceipt ? 'addon' : 'package',
+        taxType: isGst ? 'gst' : 'non_gst',
+        addonPoolId,
+        addonPoolName
       });
       saveState();
       document.getElementById('modalClientReceipt').classList.add('hidden');
@@ -4171,14 +4586,63 @@ TryTrabby Team`;
         : (document.getElementById('onTripPayRef').value.trim() || 'ONTRIP');
       const opsName = document.getElementById('onTripOpsName').value.trim() || currentUser?.name || 'Ops Team';
 
+      const otScope = document.getElementById('onTripBillingScope')?.value || 'addon';
+      const isOtAddon = otScope === 'addon';
+      let otPoolId = '';
+      let otPoolName = '';
+      let otTaxType = 'non_gst';
+      let otCollectMode = 'Cash';
+      if (isOtAddon) {
+        if (!Array.isArray(b.addonPools)) b.addonPools = [];
+        const selP = document.getElementById('onTripPoolSelect')?.value || '__new__';
+        otTaxType = document.getElementById('onTripTaxType')?.value || 'non_gst';
+        otCollectMode = document.getElementById('onTripCollectMode')?.value || 'Cash';
+        if (selP === '__new__') {
+          otPoolName = (document.getElementById('onTripNewPoolName')?.value || '').trim() || cat.split('(')[0].trim() || 'On-Trip Add-On';
+          otPoolId = generateId('POOL');
+          b.addonPools.push({ id: otPoolId, name: otPoolName, taxType: otTaxType, mode: otCollectMode, createdAt: Date.now() });
+        } else {
+          otPoolId = selP;
+          const ep = b.addonPools.find(p => p.id === selP);
+          otPoolName = ep?.name || 'On-Trip Add-On';
+        }
+        const collectedNow = Boolean(document.getElementById('onTripCollectedNow')?.checked);
+        const collectedAmt = Number(document.getElementById('onTripCollectedAmt')?.value) || 0;
+        if (collectedNow && collectedAmt > 0) {
+          const isGstCol = otTaxType === 'gst';
+          const netCol = isGstCol ? Math.round(collectedAmt / 1.05) : collectedAmt;
+          const gstCol = isGstCol ? (collectedAmt - netCol) : 0;
+          state.ledger.unshift({
+            id: generateId('TXN'),
+            date: dt,
+            type: 'inflow',
+            bookingId: b.id,
+            party: b.clientName,
+            description: `On-Trip Add-On Collected: ${otPoolName} (${isGstCol ? 'GST' : 'Non-GST'})`,
+            mode: otCollectMode,
+            ref: 'ADDON-' + otPoolId,
+            amount: collectedAmt,
+            gstAmount: gstCol,
+            billingScope: 'addon',
+            taxType: otTaxType,
+            addonPoolId: otPoolId,
+            addonPoolName: otPoolName
+          });
+          recordAudit('Add-On Collected', `Collected ${formatINR(collectedAmt)} (${otTaxType}) for ${otPoolName}`, b.id);
+        }
+      }
+
       const newV = {
         id: 'V-OT-' + Date.now(),
         type: 'extra',
         isOnTrip: true,
+        billingScope: isOtAddon ? 'addon' : 'package',
+        addonPoolId: otPoolId,
+        addonPoolName: otPoolName,
         paidBy: paidNow ? paidBy : 'unpaid',
         name: `${vendor} (${cat.split('(')[0].trim()})`,
         email: 'ops@trytrabby.com',
-        location: 'On-Trip Add-On',
+        location: isOtAddon ? `Add-On Pool: ${otPoolName}` : 'On-Trip (Package Inc.)',
         checkIn: dt,
         nightsOrRoute: notes,
         chargedAmount: charged,
@@ -4190,7 +4654,7 @@ TryTrabby Team`;
         confRef: paidNow ? ref : ''
       };
       b.vendors.push(newV);
-      if (charged > 0) {
+      if (!isOtAddon && charged > 0) {
         b.sellingPrice = (Number(b.sellingPrice) || 0) + charged;
       }
 
@@ -4201,11 +4665,15 @@ TryTrabby Team`;
           type: 'outflow',
           vendorType: 'extra',
           bookingId: b.id,
+          vendorId: newV.id,
           party: newV.name,
-          description: `On-Trip Add-On: ${notes}`,
-          mode,
+          description: isOtAddon ? `On-Trip Add-On (${otPoolName}): ${notes}` : `On-Trip Add-On: ${notes}`,
+          mode: isOtAddon ? otCollectMode : mode,
           ref,
-          amount: cost
+          amount: cost,
+          fundingSource: isOtAddon ? 'addon_pool' : 'package_pool',
+          addonPoolId: otPoolId,
+          addonPoolName: otPoolName
         });
       } else if (isOpsPaid && cost > 0) {
         if (!state.pettyExpenses) state.pettyExpenses = [];
@@ -4434,17 +4902,24 @@ TryTrabby Team`;
       if (hidInp) hidInp.required = !isLegacy;
       if (legName) legName.required = isLegacy;
     }
-    document.getElementById('cabLegacyGuestChk')?.addEventListener('change', syncCabLegacyUI);
+    document.getElementById('cabLegacyGuestChk')?.addEventListener('change', () => { syncCabLegacyUI(); refreshCabDutyPoolDropdowns(); });
 
     document.getElementById('formCabSheet').addEventListener('submit', e => {
       e.preventDefault();
-      const duties = Array.from(document.querySelectorAll('.cab-duty-row')).map(r => ({
-        date: r.querySelector('.cd-date').value,
-        pickupTime: formatTime12h(r.querySelector('.cd-time')?.value || ''),
-        route: r.querySelector('.cd-route').value.trim(),
-        vehicle: r.querySelector('.cd-veh').value.trim(),
-        cost: 0
-      }));
+      const selectedBId = document.getElementById('cabLegacyGuestChk')?.checked ? '' : (document.getElementById('cabBookingSelect')?.value || '');
+      const duties = Array.from(document.querySelectorAll('.cab-duty-row')).map(r => {
+        const poolMeta = parsePoolSelectValue(r.querySelector('.cd-pool')?.value || 'package', selectedBId);
+        return {
+          date: r.querySelector('.cd-date').value,
+          pickupTime: formatTime12h(r.querySelector('.cd-time')?.value || ''),
+          route: r.querySelector('.cd-route').value.trim(),
+          vehicle: r.querySelector('.cd-veh').value.trim(),
+          cost: 0,
+          billingScope: poolMeta.billingScope,
+          addonPoolId: poolMeta.addonPoolId,
+          addonPoolName: poolMeta.addonPoolName
+        };
+      });
       if (!duties.length) { showToast('Add at least one cab duty.'); return; }
 
       const cabCharged = Number(document.getElementById('cabClientCharged')?.value) || 0;
@@ -4536,6 +5011,14 @@ TryTrabby Team`;
         const cost = Number(rowEl.querySelector('.cab-duty-cost').value) || 0;
         sum += cost;
         const pickupTime = formatTime12h(rowEl.querySelector('.cp-time')?.value || '');
+        const cpPoolSel = rowEl.querySelector('.cp-pool');
+        const poolMeta = cpPoolSel
+          ? parsePoolSelectValue(cpPoolSel.value, sheet.bookingId)
+          : {
+              billingScope: rowEl.dataset.billingScope === 'addon' ? 'addon' : 'package',
+              addonPoolId: rowEl.dataset.addonPoolId || '',
+              addonPoolName: rowEl.dataset.addonPoolName || ''
+            };
         if (rowEl.classList.contains('cab-portal-extra')) {
           updatedDuties.push({
             date: rowEl.querySelector('.cp-date').value,
@@ -4543,7 +5026,10 @@ TryTrabby Team`;
             vehicle: rowEl.querySelector('.cp-veh').value.trim() || 'AC Cab',
             route: rowEl.querySelector('.cp-route').value.trim() || 'Additional On-Trip Cab',
             cost,
-            isAdditional: true
+            isAdditional: true,
+            billingScope: poolMeta.billingScope,
+            addonPoolId: poolMeta.addonPoolId,
+            addonPoolName: poolMeta.addonPoolName
           });
         } else {
           updatedDuties.push({
@@ -4551,7 +5037,10 @@ TryTrabby Team`;
             pickupTime,
             vehicle: rowEl.dataset.vehicle,
             route: rowEl.dataset.route,
-            cost
+            cost,
+            billingScope: poolMeta.billingScope,
+            addonPoolId: poolMeta.addonPoolId,
+            addonPoolName: poolMeta.addonPoolName
           });
         }
       });
@@ -4563,33 +5052,7 @@ TryTrabby Team`;
         sheet.status = 'sent_for_payment';
         sheet.submittedAt = TODAY;
         sheet.dueBy = addDays(TODAY, 3);
-        const b = state.bookings.find(x => x.id === sheet.bookingId);
-        if (b) {
-          const existingCabV = b.vendors.find(v => v.cabSheetId === sheet.id);
-          if (existingCabV) {
-            existingCabV.totalCost = sheet.totalCost;
-            existingCabV.nightsOrRoute = `${sheet.duties.length} cab duties • ${sheet.driverInfo || 'Vendor Bill'}`;
-            existingCabV.status = existingCabV.paidAmount >= existingCabV.totalCost ? 'settled' : 'balance_due';
-          } else {
-            b.vendors.push({
-            id: 'V-CAB-' + sheet.id,
-            cabSheetId: sheet.id,
-            type: 'cab',
-            name: `${sheet.vendorName} (Cab Logistics)`,
-            email: 'vendor@cabs.com',
-            location: 'Island Cab Transfers',
-            checkIn: sheet.duties[0]?.date || TODAY,
-            nightsOrRoute: `${sheet.duties.length} cab duties • ${sheet.driverInfo || 'Vendor Bill'}`,
-            chargedAmount: Number(sheet.chargedAmount) || 0,
-            totalCost: sheet.totalCost,
-            paidAmount: 0,
-            status: 'balance_due',
-            advanceDueDate: TODAY,
-            balanceDueDate: sheet.dueBy,
-            confRef: sheet.id
-            });
-          }
-        }
+        syncCabSheetsToVendors();
       }
       saveState();
       document.getElementById('modalCabPortal').classList.add('hidden');
@@ -4627,9 +5090,14 @@ TryTrabby Team`;
     origPaySubmit.addEventListener('submit', () => {
       const b = state.bookings.find(x => x.id === modalContext.bookingId);
       const v = b?.vendors.find(x => x.id === modalContext.vendorId);
-      if (v && v.cabSheetId && v.paidAmount >= v.totalCost) {
+      if (v && v.cabSheetId && b) {
         const sheet = state.cabSheets.find(x => x.id === v.cabSheetId);
-        if (sheet) { sheet.status = 'cleared'; saveState(); renderCabs(); }
+        const allLines = b.vendors.filter(x => x.cabSheetId === v.cabSheetId);
+        if (sheet && allLines.length && allLines.every(x => (Number(x.paidAmount) || 0) >= (Number(x.totalCost) || 0))) {
+          sheet.status = 'cleared';
+          saveState();
+          renderCabs();
+        }
       }
     });
 
@@ -4676,6 +5144,9 @@ TryTrabby Team`;
       function addVpExtraRow(d = { date: TODAY, vehicle: 'AC Ertiga', route: '', cost: 0 }) {
         const div = document.createElement('div');
         div.className = 'vp-row vp-extra p-3 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2';
+        div.dataset.billingScope = (d.billingScope === 'addon' && d.addonPoolId) ? 'addon' : 'package';
+        div.dataset.addonPoolId = d.addonPoolId || '';
+        div.dataset.addonPoolName = d.addonPoolName || '';
         div.innerHTML = `
           <div class="flex items-center justify-between">
             <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-amber-200 text-amber-900">Additional On-Trip Cab</span>
@@ -4702,6 +5173,9 @@ TryTrabby Team`;
           const div = document.createElement('div');
           div.className = 'vp-row p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2';
           div.dataset.date = d.date; div.dataset.vehicle = d.vehicle; div.dataset.route = d.route;
+          div.dataset.billingScope = (d.billingScope === 'addon' && d.addonPoolId) ? 'addon' : 'package';
+          div.dataset.addonPoolId = d.addonPoolId || '';
+          div.dataset.addonPoolName = d.addonPoolName || '';
           div.innerHTML = `
             <div class="flex-1 min-w-0">
               <div class="text-xs font-bold text-slate-900">${formatDateShort(d.date)} • ${d.vehicle}</div>
@@ -4731,9 +5205,25 @@ TryTrabby Team`;
           sum += cost;
           const pickupTime = formatTime12h(r.querySelector('.vp-time')?.value || '');
           if (r.classList.contains('vp-extra')) {
-            duties.push({ date: r.querySelector('.vp-date').value, pickupTime, vehicle: r.querySelector('.vp-veh').value.trim() || 'AC Cab', route: r.querySelector('.vp-route').value.trim() || 'Additional Cab', cost, isAdditional: true });
+            duties.push({
+              date: r.querySelector('.vp-date').value, pickupTime,
+              vehicle: r.querySelector('.vp-veh').value.trim() || 'AC Cab',
+              route: r.querySelector('.vp-route').value.trim() || 'Additional Cab',
+              cost, isAdditional: true,
+              billingScope: r.dataset.billingScope === 'addon' ? 'addon' : 'package',
+              addonPoolId: r.dataset.addonPoolId || '',
+              addonPoolName: r.dataset.addonPoolName || ''
+            });
           } else {
-            duties.push({ date: r.dataset.date, pickupTime, vehicle: r.dataset.vehicle, route: r.dataset.route, cost });
+            duties.push({
+              date: r.dataset.date, pickupTime,
+              vehicle: r.dataset.vehicle,
+              route: r.dataset.route,
+              cost,
+              billingScope: r.dataset.billingScope === 'addon' ? 'addon' : 'package',
+              addonPoolId: r.dataset.addonPoolId || '',
+              addonPoolName: r.dataset.addonPoolName || ''
+            });
           }
         });
         sheet.duties = duties;
@@ -4912,7 +5402,7 @@ TryTrabby Team`;
     }
 
     setupBookingSearchPicker('pettyBookingSearch', 'pettyBookingSelect', 'pettyBookingResults');
-    setupBookingSearchPicker('cabBookingSearch', 'cabBookingSelect', 'cabBookingResults');
+    setupBookingSearchPicker('cabBookingSearch', 'cabBookingSelect', 'cabBookingResults', () => refreshCabDutyPoolDropdowns());
     setupBookingSearchPicker('clientReceiptBookingSearch', 'clientReceiptBooking', 'clientReceiptBookingResults', b => {
       document.getElementById('clientReceiptAmt').value = Math.max(0, b.sellingPrice - b.clientPaid);
       updateClientReceiptGst();
@@ -6386,6 +6876,56 @@ TryTrabby Team`;
       saveState();
       renderDataSafetyAndControls();
       showToast(`Saved ${formatINR(amount)} credit for ${vendorName}`);
+    });
+
+
+    // === UNIFORM PACKAGE vs ADD-ON POOL UI WIRING ===
+    function populatePoolDropdown(selectEl, booking) {
+      if (!selectEl) return;
+      const pools = booking ? computeBookingFinancials(booking).addonPools : [];
+      selectEl.innerHTML = '<option value="__new__">+ Create New Add-On Pool</option>' +
+        pools.map(p => `<option value="${escapeAttr(p.id)}">${escapeHtml(p.name)} (Left: ${formatINR(p.balance)}, ${p.taxType === 'gst' ? 'GST' : 'Non-GST'})</option>`).join('');
+    }
+    document.getElementById('btnPipeExpandAll')?.addEventListener('click', () => {
+      (state.bookings || []).forEach(b => expandedPipelineIds.add(b.id));
+      renderPipeline();
+    });
+    document.getElementById('btnPipeCollapseAll')?.addEventListener('click', () => {
+      expandedPipelineIds.clear();
+      renderPipeline();
+    });
+    document.getElementById('onTripBillingScope')?.addEventListener('change', (e) => {
+      const wrap = document.getElementById('onTripAddonPoolWrap');
+      if (wrap) wrap.classList.toggle('hidden', e.target.value !== 'addon');
+    });
+    document.getElementById('onTripPoolSelect')?.addEventListener('change', (e) => {
+      const inp = document.getElementById('onTripNewPoolName');
+      if (inp) inp.classList.toggle('hidden', e.target.value !== '__new__');
+    });
+    document.getElementById('onTripCollectedNow')?.addEventListener('change', (e) => {
+      const fields = document.getElementById('onTripCollectFields');
+      if (fields) fields.classList.toggle('hidden', !e.target.checked);
+    });
+    document.getElementById('clientReceiptScope')?.addEventListener('change', (e) => {
+      const isAddon = e.target.value === 'addon';
+      const wrap = document.getElementById('clientReceiptAddonPoolWrap');
+      if (wrap) wrap.classList.toggle('hidden', !isAddon);
+      const bId = document.getElementById('clientReceiptBooking')?.value;
+      const b = (state.bookings || []).find(x => x.id === bId);
+      populatePoolDropdown(document.getElementById('clientReceiptPoolSelect'), b);
+    });
+    document.getElementById('clientReceiptPoolSelect')?.addEventListener('change', (e) => {
+      const inp = document.getElementById('clientReceiptNewPoolName');
+      if (inp) inp.classList.toggle('hidden', e.target.value !== '__new__');
+    });
+    document.getElementById('clientReceiptTaxType')?.addEventListener('change', () => {
+      const tc = document.getElementById('clientReceiptTaxType').value;
+      const mode = document.getElementById('clientReceiptMode').value;
+      const net = Number(document.getElementById('clientReceiptAmt').value) || 0;
+      const isGst = tc === 'gst' ? true : (tc === 'non_gst' ? false : mode === 'Current Account');
+      const gst = isGst ? (net - Math.round(net / 1.05)) : 0;
+      const el = document.getElementById('clientReceiptGst');
+      if (el) el.value = formatINR(gst);
     });
 
     // Init

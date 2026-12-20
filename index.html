@@ -36,7 +36,7 @@
       }
     };
   </script>
-  <link rel="stylesheet" href="styles.css?v=1797681903" />
+  <link rel="stylesheet" href="styles.css?v=1797778268" />
 </head>
 <body class="min-h-screen flex flex-col overflow-x-hidden">
   <!-- Top Header -->
@@ -255,6 +255,10 @@
           <button id="btnPipeTabCancelled" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
             Cancelled Pipeline <span id="pipeCancelledCount" class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">0</span>
           </button>
+        </div>
+        <div class="inline-flex items-center gap-1.5">
+          <button id="btnPipeExpandAll" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 transition">Expand All</button>
+          <button id="btnPipeCollapseAll" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 transition">Collapse All</button>
         </div>
       </div>
       <div class="bg-white rounded-2xl border border-slate-200/90 p-3.5 sm:p-4 shadow-sm space-y-3">
@@ -1201,6 +1205,13 @@
             <input id="payUtrInput" type="text" required placeholder="e.g., UTR611309821" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:outline-none" />
           </div>
         </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Debited From (Funding Pool)</label>
+          <select id="payFundingSource" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-lg bg-white">
+            <option value="package_pool">Core Package Funds</option>
+          </select>
+          <div id="payFundingHint" class="text-[10px] text-slate-500 mt-1"></div>
+        </div>
         <div class="flex justify-end gap-2 pt-2">
           <button data-close-modal="modalPayVendor" type="button" class="px-3.5 py-2 text-xs font-semibold rounded-lg border border-slate-300 text-slate-700">Cancel</button>
           <button type="submit" class="px-4 py-2 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white">Save Payment &amp; Post to Ledger</button>
@@ -1236,6 +1247,32 @@
           <input id="clientReceiptBookingSearch" type="text" required autocomplete="off" placeholder="Search guest name, phone, or Trip ID..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none" />
           <input id="clientReceiptBooking" type="hidden" required />
           <div id="clientReceiptBookingResults" class="hidden absolute left-0 right-0 mt-1 bg-white rounded-xl shadow-lg border border-slate-200 max-h-48 overflow-y-auto z-50 divide-y divide-slate-100"></div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Applies To *</label>
+            <select id="clientReceiptScope" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-lg bg-white">
+              <option value="package">Core Package</option>
+              <option value="addon">On-Trip Add-On Pool</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Tax Type *</label>
+            <select id="clientReceiptTaxType" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-lg bg-white">
+              <option value="auto">Auto (from account)</option>
+              <option value="non_gst">Non-GST</option>
+              <option value="gst">GST (5%)</option>
+            </select>
+          </div>
+        </div>
+        <div id="clientReceiptAddonPoolWrap" class="hidden rounded-lg border border-amber-200 bg-amber-50/70 p-2.5 space-y-2">
+          <div>
+            <label class="block text-[11px] font-bold text-amber-900 mb-1">Add-On Pool (keeps Core Package GST untouched)</label>
+            <select id="clientReceiptPoolSelect" class="w-full px-2.5 py-1.5 text-xs border border-amber-300 rounded-lg bg-white">
+              <option value="__new__">+ Create New Add-On Pool</option>
+            </select>
+          </div>
+          <input id="clientReceiptNewPoolName" type="text" placeholder="e.g., Baratang Trip or Jolly Buoy" class="w-full px-2.5 py-1.5 text-xs border border-amber-300 rounded-lg bg-white" />
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
@@ -1369,6 +1406,37 @@
       </div>
       <form id="formOnTrip" class="p-5 space-y-3.5">
         <p id="onTripBookingLabel" class="text-xs font-semibold text-slate-700 bg-amber-50 border border-amber-200 rounded-lg p-2.5"></p>
+        <div class="rounded-lg border border-slate-200 bg-slate-50 p-2.5 space-y-2">
+          <label class="block text-[11px] font-bold text-slate-800">Billing Scope *</label>
+          <select id="onTripBillingScope" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white font-semibold">
+            <option value="addon">Non-Inclusive Add-On (Separate Pool — Keeps Core GST Clean)</option>
+            <option value="package">Package Inclusive (Adds to Core Package)</option>
+          </select>
+          <div id="onTripAddonPoolWrap" class="space-y-2 pt-1">
+            <div class="grid grid-cols-2 gap-2">
+              <select id="onTripPoolSelect" class="px-2.5 py-1.5 text-xs border border-amber-300 rounded-lg bg-white">
+                <option value="__new__">+ New Pool (e.g., Baratang)</option>
+              </select>
+              <input id="onTripNewPoolName" type="text" placeholder="Pool name (e.g., Baratang Trip)" class="px-2.5 py-1.5 text-xs border border-amber-300 rounded-lg bg-white" />
+            </div>
+            <label class="flex items-center gap-2 text-[11px] font-semibold text-slate-800 cursor-pointer">
+              <input id="onTripCollectedNow" type="checkbox" checked class="rounded border-slate-300 text-emerald-600" />
+              <span>Amount collected from guest for this Add-On?</span>
+            </label>
+            <div id="onTripCollectFields" class="grid grid-cols-3 gap-2">
+              <input id="onTripCollectedAmt" type="number" min="0" placeholder="Collected ₹" class="px-2 py-1.5 text-xs border border-emerald-300 rounded-lg bg-white" />
+              <select id="onTripTaxType" class="px-2 py-1.5 text-xs border border-emerald-300 rounded-lg bg-white">
+                <option value="non_gst">Non-GST</option>
+                <option value="gst">GST (5%)</option>
+              </select>
+              <select id="onTripCollectMode" class="px-2 py-1.5 text-xs border border-emerald-300 rounded-lg bg-white">
+                <option value="Cash">Cash</option>
+                <option value="Savings Account">Savings</option>
+                <option value="Current Account">Current</option>
+              </select>
+            </div>
+          </div>
+        </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Add-On Category *</label>
@@ -1915,6 +1983,6 @@
     <span id="toastMsg">Saved</span>
   </div>
 
-  <script src="app.js?v=1797681903"></script>
+  <script src="app.js?v=1797778268"></script>
 </body>
 </html>
