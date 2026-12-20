@@ -875,6 +875,22 @@ function getLocalTodayStr() {
       return { salutation: salMap[key] || '', name: m[2].trim() };
     }
 
+    function cleanPackageTitleBase(raw) {
+      let s = String(raw || '').trim();
+      const prefixRe = /^(?:\d+A(?:\+\d+C(?:\([^)]*\))?)*\s*•\s*)?(?:\d+N\/\d+D\s*•\s*)+/i;
+      while (prefixRe.test(s)) s = s.replace(prefixRe, '').trim();
+      return s;
+    }
+
+    function formatCleanPackageTitle(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return '';
+      const m = s.match(/^((?:\d+A(?:\+\d+C(?:\([^)]*\))?)*\s*•\s*)?\d+N\/\d+D)\s*•\s*(.*)$/i);
+      if (!m) return s;
+      const base = cleanPackageTitleBase(m[2]);
+      return base ? `${m[1]} • ${base}` : m[1];
+    }
+
     function formatClientNameWithSalutation(salutation, name) {
       const cleaned = splitClientSalutation(name).name;
       const sal = String(salutation || '').trim();
@@ -1136,7 +1152,7 @@ function getLocalTodayStr() {
                     <h3 class="text-sm sm:text-base font-bold text-slate-900">${booking.clientName}</h3>
                     <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-semibold">Sales: ${booking.salesExec || 'Anish'}</span>
                   </div>
-                  <p class="text-xs text-slate-600 mt-1">${booking.packageTitle}</p>
+                  <p class="text-xs text-slate-600 mt-1">${escapeHtml(formatCleanPackageTitle(booking.packageTitle))}</p>
                   <p class="text-[11px] text-slate-500 mt-0.5">Arrival: <span class="font-semibold text-slate-700">${formatDateShort(booking.startDate)}</span> • ${booking.clientPhone}</p>
                 </div>
                 ${isCancelled ? `
@@ -1889,7 +1905,7 @@ function getLocalTodayStr() {
         document.getElementById('saleClientName').value = _sp.name;
       }
       document.getElementById('saleClientPhone').value = b.clientPhone || '';
-      document.getElementById('salePackageTitle').value = b.packageTitle || '';
+      document.getElementById('salePackageTitle').value = cleanPackageTitleBase(b.packageTitle || '');
       document.getElementById('saleStartDate').value = b.startDate || TODAY;
       const nights = b.nights || 5;
       const durSel = document.getElementById('saleDurationSelect');
@@ -4535,7 +4551,7 @@ TryTrabby Team`;
       const clientName = formatClientNameWithSalutation(clientSalutation, _cleanName);
       const clientPhone = document.getElementById('saleClientPhone').value.trim();
       const bId = editingId ? editingId : generateTripId(startDate, _cleanName || clientName);
-      const pkgLabel = document.getElementById('salePackageTitle').value.trim() || `${nights}N/${nights + 1}D Andaman Package`;
+      const pkgLabel = cleanPackageTitleBase(document.getElementById('salePackageTitle').value) || 'Andaman Package';
       const sellingPrice = Number(document.getElementById('saleSellingPrice').value);
       const recIn = document.getElementById('saleReceivedIn').value;
       const { net, gst, gross, isGst } = computeGstBreakdown(document.getElementById('saleClientAdvance').value, recIn);
