@@ -3022,6 +3022,71 @@ ${url}`;
       if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } };
     }
 
+    function appendPortalCabDutyRow(d = { date: TODAY, vehicle: 'Cab 4 / Cab 7 Seater', route: '', pickupTime: '', cost: 0 }, bookingId = '') {
+      const list = document.getElementById('cabPortalDutiesList');
+      const activeBookingId = bookingId || (state.cabSheets.find(x => x.id === activeCabPortalId)?.bookingId || '');
+      const isAddon = d.billingScope === 'addon' && Boolean(d.addonPoolId);
+      const initPoolVal = isAddon ? ('addon:' + d.addonPoolId) : 'package';
+      const div = document.createElement('div');
+      div.className = `cab-portal-row p-3 rounded-xl ${isAddon ? 'bg-amber-50/70 border-amber-300' : 'bg-slate-50 border-slate-200'} border space-y-2`;
+      div.dataset.date = d.date || TODAY;
+      div.dataset.vehicle = d.vehicle || 'Cab 4 / Cab 7 Seater';
+      div.dataset.route = d.route || '';
+      div.dataset.billingScope = isAddon ? 'addon' : 'package';
+      div.dataset.addonPoolId = d.addonPoolId || '';
+      div.dataset.addonPoolName = d.addonPoolName || '';
+      div.innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+          <div class="sm:col-span-3">
+            <label class="block text-[10px] font-semibold text-slate-500 uppercase">Date</label>
+            <input type="date" value="${escapeAttr(d.date || TODAY)}" class="cp-date w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-[10px] font-semibold text-slate-500 uppercase">Pickup Time</label>
+            <input type="text" value="${escapeAttr(formatTime12h(d.pickupTime || ''))}" placeholder="09:30 AM" class="cp-time w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" />
+          </div>
+          <div class="sm:col-span-3">
+            <label class="block text-[10px] font-semibold text-slate-500 uppercase">Vehicle</label>
+            <select class="cp-veh w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+              ${CAB_VEHICLES.map(v => `<option value="${escapeAttr(v)}" ${v === d.vehicle ? 'selected' : ''}>${escapeHtml(v)}</option>`).join('')}
+              ${d.vehicle && !CAB_VEHICLES.includes(d.vehicle) ? `<option value="${escapeAttr(d.vehicle)}" selected>${escapeHtml(d.vehicle)}</option>` : ''}
+            </select>
+          </div>
+          <div class="sm:col-span-3">
+            <label class="block text-[10px] font-semibold text-slate-500 uppercase">Actual Cost (₹)</label>
+            <input type="number" min="0" value="${d.cost || 0}" class="cab-duty-cost w-full px-2.5 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg bg-white" />
+          </div>
+          <div class="sm:col-span-1 flex justify-end">
+            <button type="button" class="cab-duty-del p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Delete cab duty" aria-label="Delete cab duty">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+          <input type="text" value="${escapeAttr(d.route || '')}" placeholder="Pickup / Sightseeing route" class="cp-route sm:col-span-8 w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
+          <select class="cp-pool sm:col-span-4 w-full px-2 py-1.5 text-[11px] font-semibold border border-slate-300 rounded-lg bg-white" title="Billing pool">
+            ${getCabPoolOptionsHtml(activeBookingId, initPoolVal)}
+          </select>
+        </div>
+      `;
+      const cpPool = div.querySelector('.cp-pool');
+      if (cpPool) cpPool.addEventListener('change', () => {
+        const add = cpPool.value.startsWith('addon:');
+        div.classList.toggle('bg-amber-50/70', add);
+        div.classList.toggle('border-amber-300', add);
+        div.classList.toggle('bg-slate-50', !add);
+        div.classList.toggle('border-slate-200', !add);
+      });
+      div.querySelector('.cab-duty-cost').addEventListener('input', recalcCabPortalTotal);
+      div.querySelector('.cab-duty-del').addEventListener('click', () => {
+        div.remove();
+        recalcCabPortalTotal();
+      });
+      list.appendChild(div);
+      recalcCabPortalTotal();
+      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } };
+    }
+
     function openCabPortalModal(sheetId) {
       const sheet = state.cabSheets.find(x => x.id === sheetId);
       if (!sheet) return;
@@ -3035,49 +3100,7 @@ ${url}`;
         if (d.isAdditional) {
           appendVendorExtraCabRow(d, sheet.bookingId);
         } else {
-          const isAddon = d.billingScope === 'addon' && Boolean(d.addonPoolId);
-          const initPoolVal = isAddon ? ('addon:' + d.addonPoolId) : 'package';
-          const div = document.createElement('div');
-          div.className = `cab-portal-row p-3 rounded-xl ${isAddon ? 'bg-amber-50/70 border-amber-300' : 'bg-slate-50 border-slate-200'} border grid grid-cols-1 sm:grid-cols-12 gap-2 items-center`;
-          div.dataset.date = d.date;
-          div.dataset.vehicle = d.vehicle;
-          div.dataset.route = d.route;
-          div.dataset.billingScope = isAddon ? 'addon' : 'package';
-          div.dataset.addonPoolId = d.addonPoolId || '';
-          div.dataset.addonPoolName = d.addonPoolName || '';
-          div.innerHTML = `
-            <div class="sm:col-span-4 min-w-0">
-              <div class="flex flex-wrap items-center gap-1.5">
-                <span class="text-xs font-bold text-slate-900">${formatDateShort(d.date)} • ${escapeHtml(d.vehicle)}</span>
-                ${isAddon ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-200 text-amber-900">Add-On: ${escapeHtml(d.addonPoolName || 'Pool')}</span>` : ''}
-              </div>
-              <div class="text-xs text-slate-600 truncate">${escapeHtml(d.route)}</div>
-            </div>
-            <div class="sm:col-span-3">
-              <label class="block text-[10px] font-semibold text-slate-500 uppercase">Billing Pool</label>
-              <select class="cp-pool w-full px-2 py-1.5 text-[11px] font-semibold border border-slate-300 rounded-lg bg-white">
-                ${getCabPoolOptionsHtml(sheet.bookingId, initPoolVal)}
-              </select>
-            </div>
-            <div class="sm:col-span-2">
-              <label class="block text-[10px] font-semibold text-slate-500 uppercase">Pickup Time</label>
-              <input type="text" value="${escapeAttr(formatTime12h(d.pickupTime || ''))}" placeholder="09:30 AM" class="cp-time w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" />
-            </div>
-            <div class="sm:col-span-3">
-              <label class="block text-[10px] font-semibold text-slate-500 uppercase">Actual Cost (₹)</label>
-              <input type="number" min="0" value="${d.cost || 0}" class="cab-duty-cost w-full px-2.5 py-1.5 text-sm font-semibold border border-slate-300 rounded-lg bg-white" />
-            </div>
-          `;
-          const cpPool = div.querySelector('.cp-pool');
-          if (cpPool) cpPool.addEventListener('change', () => {
-            const add = cpPool.value.startsWith('addon:');
-            div.classList.toggle('bg-amber-50/70', add);
-            div.classList.toggle('border-amber-300', add);
-            div.classList.toggle('bg-slate-50', !add);
-            div.classList.toggle('border-slate-200', !add);
-          });
-          div.querySelector('.cab-duty-cost').addEventListener('input', recalcCabPortalTotal);
-          list.appendChild(div);
+          appendPortalCabDutyRow(d, sheet.bookingId);
         }
       });
 
@@ -5033,10 +5056,10 @@ TryTrabby Team`;
           });
         } else {
           updatedDuties.push({
-            date: rowEl.dataset.date,
+            date: rowEl.querySelector('.cp-date')?.value || rowEl.dataset.date || TODAY,
             pickupTime,
-            vehicle: rowEl.dataset.vehicle,
-            route: rowEl.dataset.route,
+            vehicle: rowEl.querySelector('.cp-veh')?.value.trim() || rowEl.dataset.vehicle || 'Cab 4 / Cab 7 Seater',
+            route: rowEl.querySelector('.cp-route')?.value.trim() || rowEl.dataset.route || 'Cab Duty',
             cost,
             billingScope: poolMeta.billingScope,
             addonPoolId: poolMeta.addonPoolId,
@@ -5047,14 +5070,20 @@ TryTrabby Team`;
       sheet.duties = updatedDuties;
       sheet.totalCost = sum;
       sheet.driverInfo = document.getElementById('cabPortalDriver').value.trim();
+      sheet.updatedAt = Date.now();
 
       if (sendForPayment) {
         sheet.status = 'sent_for_payment';
         sheet.submittedAt = TODAY;
         sheet.dueBy = addDays(TODAY, 3);
         syncCabSheetsToVendors();
+      } else if (sheet.status === 'sent_for_payment' || sheet.status === 'cleared') {
+        syncCabSheetsToVendors();
       }
       saveState();
+      if (sbClient) {
+        try { sbClient.from('trytrabby_cab_forms').upsert({ id: sheet.id, booking_id: sheet.bookingId, data: sheet, updated_at: new Date().toISOString() }).then(() => {}, () => {}); } catch (err) { console.warn('SalesOps:', err?.message || err); }
+      }
       document.getElementById('modalCabPortal').classList.add('hidden');
       renderAll();
       showToast(sendForPayment ? `Sent for Payment! Due by ${formatDateShort(sheet.dueBy)} (3-Day SLA).` : 'Vendor bill draft saved.');
@@ -5082,6 +5111,7 @@ TryTrabby Team`;
       showToast('WhatsApp message with link copied!');
     });
     document.getElementById('btnCabSaveDraft').addEventListener('click', () => saveCabPortalSubmission(false));
+    document.getElementById('btnOpsAddCabDuty')?.addEventListener('click', () => appendPortalCabDutyRow());
     document.getElementById('btnVendorAddExtraCab').addEventListener('click', () => appendVendorExtraCabRow());
     document.getElementById('btnCabSendPayment').addEventListener('click', () => saveCabPortalSubmission(true));
 
