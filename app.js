@@ -808,7 +808,7 @@ function getLocalTodayStr() {
               : '<span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-semibold whitespace-nowrap">Awaiting Ops</span>';
           } else if (vendor.status === 'advance_due') {
             actionBtn = permUser.canPay
-              ? `<button data-action="pay-vendor" data-stage="advance" data-booking="${booking.id}" data-vendor="${vendor.id}" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold whitespace-nowrap transition">Pay ${vendor.type === 'ferry' ? 'Ferry (100%)' : '50% Advance'}</button>`
+              ? `<button data-action="pay-vendor" data-stage="advance" data-booking="${booking.id}" data-vendor="${vendor.id}" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold whitespace-nowrap transition">Pay ${vendor.type === 'hotel' ? 'Advance' : 'Full'}</button>`
               : '<span class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 text-xs font-semibold whitespace-nowrap">Pending Payout</span>';
           } else if (vendor.status === 'balance_due') {
             actionBtn = permUser.canPay
@@ -1275,8 +1275,8 @@ function getLocalTodayStr() {
                     : '<span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-semibold whitespace-nowrap">Awaiting Ops</span>';
                 } else if (v.status === 'advance_due') {
                   btn = pUser.canPay
-                    ? `<button data-action="pay-vendor" data-stage="advance" data-booking="${booking.id}" data-vendor="${v.id}" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold whitespace-nowrap">Pay ${v.type === 'ferry' ? 'Ferry (100%)' : '50% Adv'}</button>`
-                    : `<span class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 text-xs font-semibold whitespace-nowrap">${v.type === 'ferry' ? 'Payment Due (100%)' : v.type === 'extra' ? 'Payment Due' : 'Advance Due'}</span>`;
+                    ? `<button data-action="pay-vendor" data-stage="advance" data-booking="${booking.id}" data-vendor="${v.id}" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold whitespace-nowrap">Pay ${v.type === 'hotel' ? 'Advance' : 'Full'}</button>`
+                    : `<span class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 text-xs font-semibold whitespace-nowrap">${v.type === 'hotel' ? 'Advance Due' : 'Payment Due'}</span>`;
                 } else if (v.status === 'balance_due') {
                   btn = pUser.canPay
                     ? `<button data-action="pay-vendor" data-stage="balance" data-booking="${booking.id}" data-vendor="${v.id}" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold whitespace-nowrap">${v.type === 'cab' ? 'Clear Cab Bill' : 'Pay Balance'}</button>`
@@ -2534,10 +2534,10 @@ M/S Winking Brain LLP, Sri Vijaya Puram`;
       const suggestedAmt = stage === 'advance' && v.type === 'hotel' ? Math.round(v.totalCost * 0.5) : rem;
 
       document.getElementById('payModalTitle').textContent =
-        v.type === 'ferry' ? 'One-Time Ferry Payment (100%)' :
+        v.type === 'ferry' ? 'Pay Ferry (Full)' :
         v.type === 'cab' ? 'Clear Cab Vendor Bill (3-Day SLA)' :
         v.type === 'extra' ? 'Pay Extra Service / Add-On' :
-        (stage === 'advance' ? 'Pay 50% Hotel Advance (24h Rule)' : 'Pay 50% Pre-Check-in Balance (T-1 Rule)');
+        (stage === 'advance' ? 'Pay Hotel Advance (24h Rule)' : 'Pay Pre-Check-in Balance (T-1 Rule)');
       document.getElementById('payVendorSummary').innerHTML = `
         <div class="font-bold text-slate-900">${escapeHtml(v.name)} (${b.id})</div>
         <div>Guest: ${b.clientName} • Check-in: ${formatDateShort(v.checkIn)}</div>
@@ -4069,7 +4069,7 @@ TryTrabby Team`;
         party: v.name,
         description: appliedCreditId
           ? `Credit Note / Wallet Redemption (${v.type === 'ferry' ? 'Ferry' : 'Vendor'})`
-          : (v.type === 'ferry' ? 'Full Payment (100%)' : (modalContext.payStage === 'advance' ? '50% Advance Payment' : 'Pre-Check-in Balance Payment')),
+          : (v.type === 'hotel' ? (modalContext.payStage === 'advance' ? 'Advance Payment' : 'Pre-Check-in Balance Payment') : 'Full Payment'),
         mode,
         ref: utr,
         amount: amt,
