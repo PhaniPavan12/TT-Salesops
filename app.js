@@ -1984,7 +1984,14 @@ function getLocalTodayStr() {
             <td class="px-4 py-3 text-slate-700">${escapeHtml(t.party)} — <span class="text-slate-500">${escapeHtml(t.description)}</span></td>
             <td class="px-4 py-3 text-xs text-slate-600 font-mono">${t.mode} (${escapeHtml(t.ref)})</td>
             <td class="px-4 py-3 text-right font-bold whitespace-nowrap ${t.type === 'inflow' ? 'text-emerald-600' : 'text-rose-600'}">
-              ${t.type === 'inflow' ? '+' : '-'}${formatINR(t.amount)}
+              <div class="inline-flex items-center justify-end gap-2">
+                <span>${t.type === 'inflow' ? '+' : '-'}${formatINR(t.amount)}</span>
+                ${t.type === 'inflow' && currentUser?.role === 'super_admin' ? `
+                  <button type="button" data-action="reverse-receipt" data-txn-id="${escapeAttr(t.id)}" class="px-2 py-0.5 rounded text-[10px] font-semibold border transition ${pendingReverseReceiptId === t.id ? 'bg-rose-600 text-white border-rose-600' : 'bg-white hover:bg-rose-50 text-rose-600 border-rose-200'}" title="Reverse duplicate or mistaken receipt">
+                    ${pendingReverseReceiptId === t.id ? 'Confirm?' : 'Reverse'}
+                  </button>
+                ` : ''}
+              </div>
             </td>
           </tr>
         `).join('');
@@ -3750,6 +3757,17 @@ ${url}`;
       if (action === 'draft-email') openEmailModal(bId, vId);
       else if (action === 'confirm-quote') openQuoteModal(bId, vId);
       else if (action === 'pay-vendor') openPayVendorModal(bId, vId, btn.dataset.stage);
+      else if (action === 'reverse-receipt') {
+        if (currentUser?.role !== 'super_admin') { showToast('Only Super Admin can reverse client receipts.'); return; }
+        const txnId = btn.dataset.txnId;
+        if (!txnId) return;
+        if (pendingReverseReceiptId === txnId) {
+          reverseClientReceipt(txnId);
+        } else {
+          pendingReverseReceiptId = txnId;
+          renderAccounting();
+        }
+      }
       else if (action === 'group-wa') {
         const b = state.bookings.find(x => x.id === bId);
         if (!b) return;
@@ -4772,6 +4790,49 @@ TryTrabby Team`;
         v.status = 'advance_due';
         if (v.type === 'hotel' && v.checkIn) v.balanceDueDate = addDays(v.checkIn, -1);
       }
+    }
+
+    let pendingReverseReceiptId = null;
+
+    function reverseClientReceipt(txnId) {
+      if (currentUser?.role !== 'super_admin') {
+        showToast('Only Super Admin can reverse client receipts.');
+        return;
+      }
+      const t = (state.ledger || []).find(x => x.id === txnId && x.type === 'inflow');
+      if (!t) return;
+      if (isMonthLocked && isMonthLocked(t.date)) {
+        showToast(`Month ${String(t.date || '').slice(0, 7)} is locked. Unlock it in Reports before reversing receipts.`);
+        return;
+      }
+      const b = state.bookings.find(x => x.id === t.bookingId);
+      const isAddon = t.billingScope === 'addon' && Boolean(t.addonPoolId);
+      if (!isAddon && b) {
+        b.clientPaid = Math.max(0, (Number(b.clientPaid) || 0) - (Number(t.amount) || 0));
+        // Keep installment status consistent with updated Core Package paid total
+        let running = 0;
+        const advPaid = Math.max(0, b.clientPaid - (b.installments || []).reduce((s, i) => s + (Number(i.amount) || 0), 0));
+        let remForInst = b.clientPaid;
+        (b.installments || []).forEach(inst => {
+          const amt = Number(inst.amount) || 0;
+          if (remForInst >= amt && amt > 0) {
+            inst.status = 'paid';
+            remForInst -= amt;
+          } else {
+            inst.status = 'pending';
+          }
+          running += amt;
+        });
+      }
+      state.ledger = (state.ledger || []).filter(x => x.id !== txnId);
+      state.deletedLedgerIds = Array.from(new Set([...(state.deletedLedgerIds || []), txnId]));
+      if (typeof recordAudit === 'function') {
+        recordAudit('REVERSE_CLIENT_RECEIPT', `Reversed ${isAddon ? 'Add-On Pool' : 'Core Package'} receipt ${formatINR(t.amount)} for ${t.bookingId} (${t.ref || t.mode})`);
+      }
+      pendingReverseReceiptId = null;
+      saveState();
+      renderAll();
+      showToast(`Reversed receipt of ${formatINR(t.amount)}!`);
     }
 
     function reverseVendorPayment(bookingId, vendorId, txnId) {
