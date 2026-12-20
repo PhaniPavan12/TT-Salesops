@@ -866,6 +866,21 @@ function getLocalTodayStr() {
 
     const expandedPipelineIds = new Set();
 
+    function splitClientSalutation(raw) {
+      const s = String(raw || '').trim();
+      const m = s.match(/^(Mr|Mrs|Ms|Dr)\.?\s+(.*)$/i);
+      if (!m) return { salutation: '', name: s };
+      const key = m[1].toLowerCase();
+      const salMap = { mr: 'Mr.', mrs: 'Mrs.', ms: 'Ms.', dr: 'Dr.' };
+      return { salutation: salMap[key] || '', name: m[2].trim() };
+    }
+
+    function formatClientNameWithSalutation(salutation, name) {
+      const cleaned = splitClientSalutation(name).name;
+      const sal = String(salutation || '').trim();
+      return sal ? `${sal} ${cleaned}` : cleaned;
+    }
+
     function computeBookingFinancials(b) {
       const poolsMap = new Map();
       (Array.isArray(b.addonPools) ? b.addonPools : []).forEach(p => {
@@ -1850,7 +1865,12 @@ function getLocalTodayStr() {
       submitLbl.textContent = `Save Changes (${b.id})`;
       document.getElementById('saleTripIdBadge').textContent = b.id;
       document.getElementById('saleLoggedBy').value = b.salesExec || 'Anish';
-      document.getElementById('saleClientName').value = b.clientName || '';
+      {
+        const _sp = splitClientSalutation(b.clientName || '');
+        const _salEl = document.getElementById('saleClientSalutation');
+        if (_salEl) _salEl.value = b.clientSalutation || _sp.salutation || '';
+        document.getElementById('saleClientName').value = _sp.name;
+      }
       document.getElementById('saleClientPhone').value = b.clientPhone || '';
       document.getElementById('salePackageTitle').value = b.packageTitle || '';
       document.getElementById('saleStartDate').value = b.startDate || TODAY;
@@ -4468,9 +4488,13 @@ TryTrabby Team`;
       }
 
       const editingId = editingBookingId;
-      const clientName = document.getElementById('saleClientName').value.trim();
+      const _salRaw = document.getElementById('saleClientSalutation')?.value.trim() || '';
+      const _rawName = document.getElementById('saleClientName').value.trim();
+      const _cleanName = splitClientSalutation(_rawName).name;
+      const clientSalutation = _salRaw || splitClientSalutation(_rawName).salutation || '';
+      const clientName = formatClientNameWithSalutation(clientSalutation, _cleanName);
       const clientPhone = document.getElementById('saleClientPhone').value.trim();
-      const bId = editingId ? editingId : generateTripId(startDate, clientName);
+      const bId = editingId ? editingId : generateTripId(startDate, _cleanName || clientName);
       const pkgLabel = document.getElementById('salePackageTitle').value.trim() || `${nights}N/${nights + 1}D Andaman Package`;
       const sellingPrice = Number(document.getElementById('saleSellingPrice').value);
       const recIn = document.getElementById('saleReceivedIn').value;
@@ -6120,8 +6144,11 @@ TryTrabby Team`;
       const filled = [];
       const checkNotes = [];
       if (parsed.clientName && document.getElementById('saleClientName')) {
-        document.getElementById('saleClientName').value = parsed.clientName;
-        filled.push(`Guest: ${parsed.clientName}`);
+        const _sp = splitClientSalutation(parsed.clientName);
+        const _salEl = document.getElementById('saleClientSalutation');
+        if (_salEl) _salEl.value = _sp.salutation;
+        document.getElementById('saleClientName').value = _sp.name;
+        filled.push(`Guest: ${formatClientNameWithSalutation(_sp.salutation, _sp.name)}`);
       } else checkNotes.push('Guest name');
       if (parsed.clientPhone && document.getElementById('saleClientPhone')) {
         document.getElementById('saleClientPhone').value = parsed.clientPhone;
