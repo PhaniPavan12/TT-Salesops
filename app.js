@@ -1794,6 +1794,13 @@ function getLocalTodayStr() {
                 <i data-lucide="trash-2" class="w-4 h-4"></i>
               </button>
             </div>
+            <div class="col-span-2 sm:col-span-12 flex flex-wrap items-center gap-2 pt-1.5 border-t border-slate-100">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Billing Scope:</span>
+              <select class="sv-pool px-2.5 py-1 text-[11px] font-semibold border border-slate-300 rounded-lg bg-white">
+                ${getCabPoolOptionsHtml(editingBookingId || '', (prefill?.billingScope === 'addon' && prefill?.addonPoolId) ? ('addon:' + prefill.addonPoolId) : 'package')}
+              </select>
+              <span class="text-[10px] text-slate-400">Choose <b>Package Inclusive</b> for GST core items, or an <b>Add-On Pool</b> to debit separately.</span>
+            </div>
           </div>
         `;
       }
@@ -1823,6 +1830,16 @@ function getLocalTodayStr() {
       }
 
       row.querySelector('.sv-charged')?.addEventListener('input', updateSaleCostingSummary);
+      const svPoolSel = row.querySelector('.sv-pool');
+      if (svPoolSel) {
+        const applyPoolTint = () => {
+          const isAddon = svPoolSel.value.startsWith('addon:');
+          row.classList.toggle('bg-amber-50/60', isAddon);
+          row.classList.toggle('border-amber-300', isAddon);
+        };
+        applyPoolTint();
+        svPoolSel.addEventListener('change', applyPoolTint);
+      }
       row.querySelector('.sv-cost')?.addEventListener('input', updateSaleCostingSummary);
       row.querySelector('.sv-remove').addEventListener('click', () => { row.remove(); updateSaleCostingSummary(); });
       container.appendChild(row);
@@ -1908,7 +1925,7 @@ function getLocalTodayStr() {
           const parts = (v.nightsOrRoute || '').split('•').map(s => s.trim());
           addSalesVendorRow('ferry', { name: v.name, loc: v.location, cls: parts[0] || '', timing: parts[1] || '', checkIn: v.checkIn, charged: v.chargedAmount ?? '', cost: v.totalCost });
         } else if (v.type === 'extra') {
-          addSalesVendorRow('extra', { name: v.name, loc: v.location, checkIn: v.checkIn, charged: v.chargedAmount ?? '', cost: v.totalCost, spec: v.nightsOrRoute });
+          addSalesVendorRow('extra', { name: v.name, loc: v.location, checkIn: v.checkIn, charged: v.chargedAmount ?? '', cost: v.totalCost, spec: v.nightsOrRoute, billingScope: v.billingScope || 'package', addonPoolId: v.addonPoolId || '', addonPoolName: v.addonPoolName || '' });
         }
       });
       loadSaleInstallments(b.installments || []);
@@ -4231,9 +4248,14 @@ TryTrabby Team`;
       }
       const rawExtraName = row.querySelector('.sv-name').value;
       const extraName = rawExtraName === '__custom__' ? (row.querySelector('.sv-extra-custom')?.value.trim() || 'Custom Extra Service') : rawExtraName;
+      const _svPoolVal = row.querySelector('.sv-pool')?.value || 'package';
+      const _svPoolMeta = parsePoolSelectValue(_svPoolVal, editingBookingId || '');
       return {
         type,
         name: extraName,
+        billingScope: _svPoolMeta.billingScope,
+        addonPoolId: _svPoolMeta.addonPoolId,
+        addonPoolName: _svPoolMeta.addonPoolName,
         loc: row.querySelector('.sv-loc').value,
         checkIn,
         charged,
@@ -4550,7 +4572,10 @@ TryTrabby Team`;
           advanceDueDate: prev?.advanceDueDate || TODAY,
           balanceDueDate: d.type === 'ferry' ? (prev?.advanceDueDate || TODAY) : addDays(d.checkIn, -1),
           confRef: prev?.confRef || '',
-          verifiedBy: prev?.verifiedBy || ''
+          verifiedBy: prev?.verifiedBy || '',
+          billingScope: d.type === 'extra' ? (d.billingScope || prev?.billingScope || 'package') : (prev?.billingScope || 'package'),
+          addonPoolId: d.type === 'extra' ? (d.addonPoolId || '') : (prev?.addonPoolId || ''),
+          addonPoolName: d.type === 'extra' ? (d.addonPoolName || '') : (prev?.addonPoolName || '')
         };
       });
       // Keep any linked cab logistics items when editing in Sales
