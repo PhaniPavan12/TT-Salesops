@@ -956,15 +956,42 @@ function getLocalTodayStr() {
       });
 
       const vendorById = new Map();
-      (b.vendors || []).forEach(v => { if (v && v.id) vendorById.set(v.id, v); });
+      const vendorByName = new Map();
+      (b.vendors || []).forEach(v => {
+        if (!v) return;
+        if (v.id) vendorById.set(v.id, v);
+        if (v.name) {
+          const nk = String(v.name).trim().toLowerCase();
+          if (nk && !vendorByName.has(nk)) vendorByName.set(nk, v);
+        }
+      });
+      const ledgerDebitedByVendorId = new Map();
       bookingTxns.filter(t => t.type === 'outflow').forEach(t => {
         let poolId = (t.fundingSource === 'addon_pool' && t.addonPoolId) ? t.addonPoolId : '';
-        if (!poolId && t.vendorId && vendorById.has(t.vendorId)) {
-          const lv = vendorById.get(t.vendorId);
-          if (lv.billingScope === 'addon' && lv.addonPoolId) poolId = lv.addonPoolId;
+        let matchedVendor = (t.vendorId && vendorById.has(t.vendorId)) ? vendorById.get(t.vendorId) : null;
+        if (!matchedVendor && t.party) {
+          const pk = String(t.party).trim().toLowerCase();
+          if (vendorByName.has(pk)) matchedVendor = vendorByName.get(pk);
+        }
+        if (!poolId && matchedVendor && matchedVendor.billingScope === 'addon' && matchedVendor.addonPoolId) {
+          poolId = matchedVendor.addonPoolId;
         }
         if (poolId && poolsMap.has(poolId)) {
-          poolsMap.get(poolId).debited += Number(t.amount) || 0;
+          const amt = Number(t.amount) || 0;
+          poolsMap.get(poolId).debited += amt;
+          if (matchedVendor && matchedVendor.id) {
+            ledgerDebitedByVendorId.set(matchedVendor.id, (ledgerDebitedByVendorId.get(matchedVendor.id) || 0) + amt);
+          }
+        }
+      });
+      // Catch Ops-paid / pre-ledger settled add-on vendors (e.g., paid by driver/ops) without double-counting ledger outflows
+      (b.vendors || []).forEach(v => {
+        if (!v || v.billingScope !== 'addon' || !v.addonPoolId || !poolsMap.has(v.addonPoolId)) return;
+        const vPaid = Number(v.paidAmount) || 0;
+        if (vPaid <= 0) return;
+        const alreadyLedger = ledgerDebitedByVendorId.get(v.id) || 0;
+        if (vPaid > alreadyLedger) {
+          poolsMap.get(v.addonPoolId).debited += (vPaid - alreadyLedger);
         }
       });
 
@@ -4630,7 +4657,7 @@ TryTrabby Team`;
       // Sync existing ledger outflow pool tags when a vendor's Billing Scope changes
       vendors.forEach(nv => {
         (state.ledger || []).forEach(t => {
-          if (t.type === 'outflow' && t.bookingId === bId && t.vendorId === nv.id) {
+          if (t.type === 'outflow' && t.bookingId === bId && (t.vendorId === nv.id || (!t.vendorId && t.party && String(t.party).trim().toLowerCase() === String(nv.name || '').trim().toLowerCase()))) {
             if (nv.billingScope === 'addon' && nv.addonPoolId) {
               t.fundingSource = 'addon_pool';
               t.addonPoolId = nv.addonPoolId;
