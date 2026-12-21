@@ -1331,6 +1331,11 @@ function getLocalTodayStr() {
                 ` : `
                   ${currentUser?.canEditOps ? `<button data-action="cancel-trip" data-booking="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold whitespace-nowrap transition"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Manage Refunds / Credits</button>` : ''}
                 `}
+                ${currentUser?.role === 'super_admin' ? `
+                  <button type="button" data-action="delete-booking" data-booking="${escapeAttr(booking.id)}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border text-xs font-semibold whitespace-nowrap transition ${pendingDeleteBookingId === booking.id ? 'bg-rose-600 text-white border-rose-600' : 'bg-white hover:bg-rose-50 text-rose-600 border-rose-200'}" title="Super Admin only: permanently delete duplicate package">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> ${pendingDeleteBookingId === booking.id ? 'Confirm Delete?' : 'Delete Package'}
+                  </button>
+                ` : ''}
               </div>
             </div>
             <div class="divide-y divide-slate-100">
@@ -3857,6 +3862,23 @@ ${url}`;
       if (action === 'draft-email') openEmailModal(bId, vId);
       else if (action === 'confirm-quote') openQuoteModal(bId, vId);
       else if (action === 'pay-vendor') openPayVendorModal(bId, vId, btn.dataset.stage);
+      else if (action === 'delete-booking') {
+        if (currentUser?.role !== 'super_admin') { showToast('Only Super Admin can delete a package.'); return; }
+        const targetId = btn.dataset.booking;
+        if (!targetId) return;
+        if (pendingDeleteBookingId === targetId) {
+          deleteBookingPermanent(targetId);
+        } else {
+          pendingDeleteBookingId = targetId;
+          renderPipeline();
+          setTimeout(() => {
+            if (pendingDeleteBookingId === targetId) {
+              pendingDeleteBookingId = null;
+              renderPipeline();
+            }
+          }, 4000);
+        }
+      }
       else if (action === 'reverse-receipt') {
         if (currentUser?.role !== 'super_admin') { showToast('Only Super Admin can reverse client receipts.'); return; }
         const txnId = btn.dataset.txnId;
@@ -4919,6 +4941,26 @@ TryTrabby Team`;
     }
 
     let pendingReverseReceiptId = null;
+    let pendingDeleteBookingId = null;
+
+    function deleteBookingPermanent(bookingId) {
+      if (currentUser?.role !== 'super_admin') {
+        showToast('Only Super Admin can delete a package.');
+        return;
+      }
+      const b = state.bookings.find(x => x.id === bookingId);
+      if (!b) return;
+      state.bookings = state.bookings.filter(x => x.id !== bookingId);
+      state.deletedBookingIds = Array.from(new Set([...(state.deletedBookingIds || []), bookingId]));
+      expandedPipelineIds.delete(bookingId);
+      if (typeof recordAudit === 'function') {
+        recordAudit('DELETE_BOOKING', `Deleted duplicate/mistaken package ${b.id} (${b.clientName || 'Unknown'})`, b.id);
+      }
+      pendingDeleteBookingId = null;
+      saveState();
+      renderAll();
+      showToast(`Deleted ${b.id} permanently.`);
+    }
 
     function reverseClientReceipt(txnId) {
       if (currentUser?.role !== 'super_admin') {
