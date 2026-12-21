@@ -955,9 +955,17 @@ function getLocalTodayStr() {
         if (t.mode) pool.mode = t.mode;
       });
 
-      bookingTxns.filter(t => t.type === 'outflow' && t.fundingSource === 'addon_pool' && t.addonPoolId).forEach(t => {
-        if (!poolsMap.has(t.addonPoolId)) return;
-        poolsMap.get(t.addonPoolId).debited += Number(t.amount) || 0;
+      const vendorById = new Map();
+      (b.vendors || []).forEach(v => { if (v && v.id) vendorById.set(v.id, v); });
+      bookingTxns.filter(t => t.type === 'outflow').forEach(t => {
+        let poolId = (t.fundingSource === 'addon_pool' && t.addonPoolId) ? t.addonPoolId : '';
+        if (!poolId && t.vendorId && vendorById.has(t.vendorId)) {
+          const lv = vendorById.get(t.vendorId);
+          if (lv.billingScope === 'addon' && lv.addonPoolId) poolId = lv.addonPoolId;
+        }
+        if (poolId && poolsMap.has(poolId)) {
+          poolsMap.get(poolId).debited += Number(t.amount) || 0;
+        }
       });
 
       (b.vendors || []).forEach(v => {
@@ -4618,6 +4626,23 @@ TryTrabby Team`;
       });
       // Keep any linked cab logistics items when editing in Sales
       existingVendors.filter(ev => ev.cabSheetId).forEach(cv => vendors.push(cv));
+
+      // Sync existing ledger outflow pool tags when a vendor's Billing Scope changes
+      vendors.forEach(nv => {
+        (state.ledger || []).forEach(t => {
+          if (t.type === 'outflow' && t.bookingId === bId && t.vendorId === nv.id) {
+            if (nv.billingScope === 'addon' && nv.addonPoolId) {
+              t.fundingSource = 'addon_pool';
+              t.addonPoolId = nv.addonPoolId;
+              t.addonPoolName = nv.addonPoolName || '';
+            } else {
+              t.fundingSource = 'package_pool';
+              t.addonPoolId = '';
+              t.addonPoolName = '';
+            }
+          }
+        });
+      });
 
       const salesExec = document.getElementById('saleLoggedBy').value || 'Anish';
       const bookingPayload = {
