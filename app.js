@@ -875,6 +875,28 @@ function getLocalTodayStr() {
       return { salutation: salMap[key] || '', name: m[2].trim() };
     }
 
+    function getVendorDateLabel(type) {
+      if (type === 'hotel') return 'Check-in';
+      if (type === 'ferry') return 'Travel Date';
+      if (type === 'cab') return 'Duty Date';
+      return 'Service Date';
+    }
+
+    function cleanVendorSpec(raw) {
+      let s = String(raw || '').trim();
+      const tailPaxRe = /(?:\s*•\s*\d+A(?:\+\d+C(?:\([^)]*\))?)*){2,}$/i;
+      const m = s.match(tailPaxRe);
+      if (m) {
+        const parts = m[0].split('•').map(x => x.trim()).filter(Boolean);
+        s = s.slice(0, -m[0].length).trim() + ' • ' + parts[0];
+      }
+      return s;
+    }
+
+    function stripTrailingPax(raw) {
+      return String(raw || '').replace(/(?:\s*•\s*\d+A(?:\+\d+C(?:\([^)]*\))?)*)+$/i, '').trim();
+    }
+
     function cleanPackageTitleBase(raw) {
       let s = String(raw || '').trim();
       const prefixRe = /^(?:\d+A(?:\+\d+C(?:\([^)]*\))?)*\s*•\s*)?(?:\d+N\/\d+D\s*•\s*)+/i;
@@ -1310,8 +1332,8 @@ function getLocalTodayStr() {
                         ${statusBadgeHTML(v.status, v.type)}
                         ${v.confRef ? `<span class="text-[11px] text-slate-500 font-mono">Ref: ${v.confRef}</span>` : ''}
                       </div>
-                      <p class="text-xs text-slate-600">${v.location} • ${v.nightsOrRoute}</p>
-                      <p class="text-[11px] text-slate-500">Check-in: <span class="font-medium text-slate-700">${formatDateShort(v.checkIn)}</span> • Bal Due: <span class="font-medium text-slate-700">${formatDateShort(effectiveBalanceDueDate(v))}</span></p>
+                      <p class="text-xs text-slate-600">${escapeHtml(v.location)} • ${escapeHtml(cleanVendorSpec(v.nightsOrRoute))}</p>
+                      <p class="text-[11px] text-slate-500">${getVendorDateLabel(v.type)}: <span class="font-medium text-slate-700">${formatDateShort(v.checkIn)}</span> • Bal Due: <span class="font-medium text-slate-700">${formatDateShort(effectiveBalanceDueDate(v))}</span></p>
                     </div>
                     <div class="flex items-center justify-between md:justify-end gap-3 pt-2 md:pt-0 border-t md:border-t-0 border-slate-100 shrink-0">
                       <div class="text-xs space-y-0.5 md:text-right">
@@ -1941,7 +1963,7 @@ function getLocalTodayStr() {
           const parts = (v.nightsOrRoute || '').split('•').map(s => s.trim());
           addSalesVendorRow('ferry', { name: v.name, loc: v.location, cls: parts[0] || '', timing: parts[1] || '', checkIn: v.checkIn, charged: v.chargedAmount ?? '', cost: v.totalCost });
         } else if (v.type === 'extra') {
-          addSalesVendorRow('extra', { name: v.name, loc: v.location, checkIn: v.checkIn, charged: v.chargedAmount ?? '', cost: v.totalCost, spec: v.nightsOrRoute, billingScope: v.billingScope || 'package', addonPoolId: v.addonPoolId || '', addonPoolName: v.addonPoolName || '' });
+          addSalesVendorRow('extra', { name: v.name, loc: v.location, checkIn: v.checkIn, charged: v.chargedAmount ?? '', cost: v.totalCost, spec: stripTrailingPax(v.nightsOrRoute), billingScope: v.billingScope || 'package', addonPoolId: v.addonPoolId || '', addonPoolName: v.addonPoolName || '' });
         }
       });
       loadSaleInstallments(b.installments || []);
@@ -2068,7 +2090,7 @@ function getLocalTodayStr() {
                   <span class="text-sm font-semibold text-slate-900">${vendor.name}</span>
                   ${statusBadgeHTML(vendor.status, vendor.type)}
                 </div>
-                <p class="text-xs text-slate-500">Guest: ${booking.clientName} • Check-in: ${formatDateShort(vendor.checkIn)} • Paid ${formatINR(vendor.paidAmount)} of ${formatINR(vendor.totalCost)}</p>
+                <p class="text-xs text-slate-500">Guest: ${booking.clientName} • ${getVendorDateLabel(vendor.type)}: ${formatDateShort(vendor.checkIn)} • Paid ${formatINR(vendor.paidAmount)} of ${formatINR(vendor.totalCost)}</p>
               </div>
               <div class="flex items-center justify-between sm:justify-end gap-3">
                 <span class="text-sm font-bold text-amber-700">${formatINR(rem)} due</span>
@@ -2580,7 +2602,7 @@ M/S Winking Brain LLP, Sri Vijaya Puram`;
         (stage === 'advance' ? 'Pay Hotel Advance (24h Rule)' : 'Pay Pre-Check-in Balance (T-1 Rule)');
       document.getElementById('payVendorSummary').innerHTML = `
         <div class="font-bold text-slate-900">${escapeHtml(v.name)} (${b.id})</div>
-        <div>Guest: ${b.clientName} • Check-in: ${formatDateShort(v.checkIn)}</div>
+        <div>Guest: ${b.clientName} • ${getVendorDateLabel(v.type)}: ${formatDateShort(v.checkIn)}</div>
         <div>Total Vendor Cost: <b>${formatINR(v.totalCost)}</b> • Already Paid: <b>${formatINR(v.paidAmount)}</b> • Remaining: <b class="text-rose-600">${formatINR(rem)}</b></div>
       `;
       document.getElementById('payAmountInput').value = suggestedAmt;
@@ -4580,7 +4602,7 @@ TryTrabby Team`;
           email: prev?.email || (d.type === 'hotel' ? 'reservations@hotel.com' : d.type === 'ferry' ? 'bookings@ferry.com' : 'ops@trytrabby.com'),
           location: d.loc,
           checkIn: d.checkIn,
-          nightsOrRoute: `${d.spec} • ${paxLabel}`,
+          nightsOrRoute: `${stripTrailingPax(d.spec)} • ${paxLabel}`,
           chargedAmount: d.charged,
           totalCost: d.cost,
           paidAmount: paid,
