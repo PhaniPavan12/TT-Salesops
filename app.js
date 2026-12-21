@@ -875,6 +875,14 @@ function getLocalTodayStr() {
       return { salutation: salMap[key] || '', name: m[2].trim() };
     }
 
+    function getEffectiveTripId(startDate, clientName, isLegacy) {
+      const base = generateTripId(startDate, clientName);
+      if (isLegacy && base.startsWith('TT-') && !base.startsWith('TT-PRE-')) {
+        return 'TT-PRE-' + base.slice(3);
+      }
+      return base;
+    }
+
     function getVendorDateLabel(type) {
       if (type === 'hotel') return 'Check-in';
       if (type === 'ferry') return 'Travel Date';
@@ -1512,7 +1520,7 @@ function getLocalTodayStr() {
       endInp.value = endDate;
 
       const clientName = document.getElementById('saleClientName').value;
-      document.getElementById('saleTripIdBadge').textContent = editingBookingId ? editingBookingId : generateTripId(startInp.value, clientName);
+      document.getElementById('saleTripIdBadge').textContent = editingBookingId ? editingBookingId : getEffectiveTripId(startInp.value, clientName, Boolean(document.getElementById('saleLegacyGuestChk')?.checked));
 
       document.querySelectorAll('.sale-vendor-row .sv-date').forEach(inp => {
         inp.min = startInp.value;
@@ -1955,6 +1963,8 @@ function getLocalTodayStr() {
       submitLbl.textContent = `Save Changes (${b.id})`;
       document.getElementById('saleTripIdBadge').textContent = b.id;
       document.getElementById('saleLoggedBy').value = b.salesExec || 'Anish';
+      const _legChk = document.getElementById('saleLegacyGuestChk');
+      if (_legChk) _legChk.checked = Boolean(b.isLegacy || b.salesExec === 'Pre-App');
       {
         const _sp = splitClientSalutation(b.clientName || '');
         const _salEl = document.getElementById('saleClientSalutation');
@@ -4337,7 +4347,7 @@ TryTrabby Team`;
       };
     }
 
-    ['saleClientName', 'saleStartDate'].forEach(id => {
+    ['saleClientName', 'saleStartDate', 'saleLegacyGuestChk'].forEach(id => {
       document.getElementById(id).addEventListener('input', updateTripDatesAndBounds);
       document.getElementById(id).addEventListener('change', updateTripDatesAndBounds);
     });
@@ -4607,7 +4617,8 @@ TryTrabby Team`;
       const clientSalutation = _salRaw || splitClientSalutation(_rawName).salutation || '';
       const clientName = formatClientNameWithSalutation(clientSalutation, _cleanName);
       const clientPhone = document.getElementById('saleClientPhone').value.trim();
-      const bId = editingId ? editingId : generateTripId(startDate, _cleanName || clientName);
+      const saleIsLegacy = Boolean(document.getElementById('saleLegacyGuestChk')?.checked);
+      const bId = editingId ? editingId : getEffectiveTripId(startDate, _cleanName || clientName, saleIsLegacy);
       const pkgLabel = cleanPackageTitleBase(document.getElementById('salePackageTitle').value) || 'Andaman Package';
       const sellingPrice = Number(document.getElementById('saleSellingPrice').value);
       const recIn = document.getElementById('saleReceivedIn').value;
@@ -4691,7 +4702,7 @@ TryTrabby Team`;
         extraChild: Number(extC),
         installments: extractSaleInstallments(),
         createdAt: existingBooking?.createdAt || TODAY,
-        isLegacy: Boolean(existingBooking?.isLegacy),
+        isLegacy: saleIsLegacy,
         status: existingBooking?.status,
         cancellation: existingBooking?.cancellation,
         vendors
