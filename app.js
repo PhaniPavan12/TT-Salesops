@@ -7495,7 +7495,7 @@ TryTrabby Team`;
             <span class="font-bold text-slate-800 text-[11px] uppercase tracking-wider">${title}</span>
             <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold ${badgeCls}">${itemsHtml.length}</span>
           </div>
-          ${itemsHtml.length ? `<div class="space-y-1.5">${itemsHtml.join('')}</div>` : `<p class="text-[11px] text-slate-400 italic">${emptyMsg}</p>`}
+          ${itemsHtml.length ? `<div class="on-island-scroll space-y-1.5 max-h-56 overflow-y-auto pr-1">${itemsHtml.join('')}</div>` : `<p class="text-[11px] text-slate-400 italic">${emptyMsg}</p>`}
         </div>`;
     }
 
