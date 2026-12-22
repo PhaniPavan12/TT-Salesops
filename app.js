@@ -7221,3 +7221,685 @@ TryTrabby Team`;
     addSalesVendorRow('hotel');
     addSalesVendorRow('ferry');
     renderAll();
+
+/* ============================================================================
+   TRYTRABBY SALESOPS V2 UPGRADE MODULE
+   Covers: 20-day cab expiry + default DDMM PIN, On-Island Today Live Ops Board,
+   Flight/Ferry/Hotel structured fields + Delay flags, Ops Imprest Ledger,
+   Completed/Archived Pipeline + Review/NPS, Dynamic Staff, Unlimited Audit Log,
+   Normalized Table Migration, and Daily Off-Site Backup Controls.
+   ============================================================================ */
+(function initSalesOpsV2() {
+  if (window.__SALESOPS_V2_LOADED__) return;
+  window.__SALESOPS_V2_LOADED__ = true;
+
+  // --- Helper: Ensure v2 state containers exist (100% backward-compatible) ---
+  function ensureV2State() {
+    if (!state) return;
+    if (!Array.isArray(state.imprestEntries)) state.imprestEntries = [];
+    if (!Array.isArray(state.staffProfiles) || state.staffProfiles.length === 0) {
+      state.staffProfiles = [
+        { id: 'staff-rishab', full_name: 'Rishab Kumar Nandi', email: 'rishab@trytrabby.com', role: 'super_admin', is_active: true },
+        { id: 'staff-rajiv',  full_name: 'Rajiv',              email: 'rajiv@trytrabby.com',  role: 'ops',         is_active: true },
+        { id: 'staff-anish',  full_name: 'Anish',              email: 'anish@trytrabby.com',  role: 'sales',       is_active: true },
+        { id: 'staff-pavan',  full_name: 'Pavan',              email: 'pavan@trytrabby.com',  role: 'sales',       is_active: true },
+      ];
+    }
+    if (!state.v2Meta) state.v2Meta = { normalizedMigratedAt: null, lastCloudBackupAt: null };
+  }
+
+  // --- 1. Cab Link Security: Default PIN = Package Start Date (DDMM), Expiry = +20 days after last duty ---
+  function computeDefaultCabPin(bookingOrStartDate) {
+    let raw = '';
+    if (typeof bookingOrStartDate === 'string') {
+      raw = bookingOrStartDate;
+    } else if (bookingOrStartDate && bookingOrStartDate.startDate) {
+      raw = String(bookingOrStartDate.startDate);
+    }
+    const m = String(raw || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) return `${m[3]}${m[2]}`; // DDMM
+    const m2 = String(raw || '').match(/^(\d{2})[-\/](\d{2})[-\/](\d{4})/);
+    if (m2) return `${m2[1]}${m2[2]}`;
+    return '0000';
+  }
+
+  function computeCabExpiryIso(sheet) {
+    const dates = ((sheet && sheet.duties) || [])
+      .map(d => String(d && d.date || '').slice(0, 10))
+      .filter(s => /^\d{4}-\d{2}-\d{2}$/.test(s))
+      .sort();
+    const baseStr = dates.length > 0 ? dates[dates.length - 1] : (sheet?.bookingStartDate || (typeof TODAY === 'string' ? TODAY : new Date().toISOString().slice(0, 10)));
+    const dt = new Date(baseStr + 'T23:59:59+05:30');
+    if (isNaN(dt.getTime())) return new Date(Date.now() + 20 * 86400 * 1000).toISOString();
+    dt.setDate(dt.getDate() + 20);
+    return dt.toISOString();
+  }
+
+  function ensureCabSheetSecurity(sheet) {
+    if (!sheet) return sheet;
+    const booking = (state?.bookings || []).find(b => b.id === sheet.bookingId);
+    if (!sheet.pinCode && sheet.pinEnabled !== false) {
+      sheet.pinCode = computeDefaultCabPin(booking || sheet.bookingStartDate || '');
+      sheet.pinEnabled = true;
+    }
+    if (!sheet.expiresAt) {
+      sheet.expiresAt = computeCabExpiryIso(sheet);
+    }
+    if (typeof sheet.isLocked !== 'boolean') {
+      sheet.isLocked = false;
+    }
+    return sheet;
+  }
+
+  function isCabSheetExpired(sheet) {
+    if (!sheet || !sheet.expiresAt) return false;
+    return Date.now() > new Date(sheet.expiresAt).getTime();
+  }
+
+  function formatExpiryShort(iso) {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return '—';
+    return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  }
+
+  // Expose helpers for testing & inline handlers
+  window.computeDefaultCabPin = computeDefaultCabPin;
+  window.computeCabExpiryIso = computeCabExpiryIso;
+  window.ensureCabSheetSecurity = ensureCabSheetSecurity;
+  window.isCabSheetExpired = isCabSheetExpired;
+
+  // Wrap launchVendorOnlyPage to enforce Lock, 20-day Expiry, and 4-digit DDMM PIN on external vendor links
+  if (typeof window.launchVendorOnlyPage === 'function' && !window.__ORIG_LAUNCH_VP__) {
+    window.__ORIG_LAUNCH_VP__ = window.launchVendorOnlyPage;
+    window.launchVendorOnlyPage = function (sheet, isPreview = false) {
+      ensureV2State();
+      ensureCabSheetSecurity(sheet);
+      if (isPreview) {
+        return window.__ORIG_LAUNCH_VP__(sheet, true);
+      }
+      // Remove any stale gate
+      const oldGate = document.getElementById('vpSecurityGate');
+      if (oldGate) oldGate.remove();
+
+      const blockedMsg = sheet.isLocked
+        ? 'This cab billing link has been locked by TryTrabby Ops. Please contact Ops to reopen it.'
+        : isCabSheetExpired(sheet)
+          ? `This cab billing link expired on ${formatExpiryShort(sheet.expiresAt)} (20 days after the last duty). Contact TryTrabby Ops to reopen it.`
+          : '';
+
+      if (blockedMsg) {
+        document.getElementById('internalAppHeader')?.classList.add('hidden');
+        document.getElementById('internalAppMain')?.classList.add('hidden');
+        document.getElementById('internalMobileNav')?.classList.add('hidden');
+        document.getElementById('vendorStandalonePage')?.classList.add('hidden');
+        const gate = document.createElement('div');
+        gate.id = 'vpSecurityGate';
+        gate.className = 'min-h-screen bg-slate-100 flex items-center justify-center p-4';
+        gate.innerHTML = `
+          <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 text-center space-y-3">
+            <div class="w-12 h-12 mx-auto rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center text-xl font-bold">!</div>
+            <h2 class="text-base font-bold text-slate-900">Link Unavailable</h2>
+            <p class="text-xs text-slate-600">${blockedMsg}</p>
+            <p class="text-[11px] font-mono text-slate-400">${sheet.id || ''}</p>
+          </div>`;
+        document.body.appendChild(gate);
+        return;
+      }
+
+      if (sheet.pinEnabled !== false && sheet.pinCode) {
+        const expected = String(sheet.pinCode).trim();
+        document.getElementById('internalAppHeader')?.classList.add('hidden');
+        document.getElementById('internalAppMain')?.classList.add('hidden');
+        document.getElementById('internalMobileNav')?.classList.add('hidden');
+        document.getElementById('vendorStandalonePage')?.classList.add('hidden');
+        const gate = document.createElement('div');
+        gate.id = 'vpSecurityGate';
+        gate.className = 'min-h-screen bg-slate-100 flex items-center justify-center p-4';
+        gate.innerHTML = `
+          <form id="vpPinForm" class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-200 space-y-4">
+            <div class="text-center space-y-1">
+              <div class="text-xs font-bold uppercase tracking-wider text-brand-700">TryTrabby Cab Duty Sheet</div>
+              <h2 class="text-base font-bold text-slate-900">Enter 4-Digit PIN</h2>
+              <p class="text-[11px] text-slate-500">Sheet <b>${sheet.id || ''}</b> • Valid until ${formatExpiryShort(sheet.expiresAt)}</p>
+            </div>
+            <input id="vpPinInput" type="password" inputmode="numeric" maxlength="6" placeholder="DDMM (e.g. 1812)" class="w-full px-3.5 py-2.5 text-center text-lg tracking-widest font-bold border border-slate-300 rounded-xl focus:ring-2 focus:ring-brand-500 focus:outline-none" autofocus />
+            <div id="vpPinErr" class="hidden text-xs font-semibold text-rose-600 text-center">Incorrect PIN. Please check with TryTrabby Ops.</div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-brand-700 hover:bg-brand-900 text-white text-sm font-semibold">Unlock Duty Sheet</button>
+          </form>`;
+        document.body.appendChild(gate);
+        gate.querySelector('#vpPinForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const val = (gate.querySelector('#vpPinInput').value || '').trim();
+          let ok = val === expected;
+          if (!ok && typeof sbClient !== 'undefined' && sbClient && sheet.id) {
+            try {
+              const { data: rpcRes } = await sbClient.rpc('get_cab_form_secure', { p_id: sheet.id, p_pin: val });
+              if (rpcRes && rpcRes.ok) ok = true;
+            } catch (_) {}
+          }
+          if (!ok) {
+            gate.querySelector('#vpPinErr').classList.remove('hidden');
+            return;
+          }
+          gate.remove();
+          window.__ORIG_LAUNCH_VP__(sheet, false);
+        });
+        return;
+      }
+
+      return window.__ORIG_LAUNCH_VP__(sheet, false);
+    };
+  }
+
+  // Augment Cab Tracker cards with PIN / Expiry / Lock / Reopen+20d controls
+  function enhanceCabCards() {
+    ensureV2State();
+    (state.cabSheets || []).forEach(c => ensureCabSheetSecurity(c));
+    document.querySelectorAll('#cabTrackerList > div').forEach((card, idx) => {
+      if (card.querySelector('.v2-cab-sec-bar')) return;
+      const text = card.textContent || '';
+      const sheet = (state.cabSheets || []).find(s => s.id && text.includes(s.id));
+      if (!sheet) return;
+      const expired = isCabSheetExpired(sheet);
+      const bar = document.createElement('div');
+      bar.className = 'v2-cab-sec-bar mt-2 pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px]';
+      bar.innerHTML = `
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="px-2 py-0.5 rounded-full font-semibold ${sheet.pinEnabled !== false ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-600'}">
+            PIN: ${sheet.pinEnabled !== false ? sheet.pinCode : 'Off'}
+          </span>
+          <span class="px-2 py-0.5 rounded-full font-semibold ${expired ? 'bg-rose-100 text-rose-700' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}">
+            ${expired ? 'Expired' : 'Expires'}: ${formatExpiryShort(sheet.expiresAt)}
+          </span>
+          ${sheet.isLocked ? '<span class="px-2 py-0.5 rounded-full font-bold bg-rose-600 text-white">Locked</span>' : ''}
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" data-v2-cab-toggle-lock="${sheet.id}" class="px-2 py-0.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 font-semibold text-slate-700">${sheet.isLocked ? 'Unlock Link' : 'Lock Link'}</button>
+          <button type="button" data-v2-cab-extend="${sheet.id}" class="px-2 py-0.5 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 font-semibold text-emerald-800">+20d Expiry</button>
+          <button type="button" data-v2-cab-pin="${sheet.id}" class="px-2 py-0.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 font-semibold text-indigo-700">Reset PIN (DDMM)</button>
+        </div>`;
+      card.appendChild(bar);
+    });
+  }
+
+  document.addEventListener('click', (e) => {
+    const lockBtn = e.target.closest('[data-v2-cab-toggle-lock]');
+    if (lockBtn) {
+      const sheet = (state.cabSheets || []).find(s => s.id === lockBtn.dataset.v2CabToggleLock);
+      if (!sheet) return;
+      sheet.isLocked = !sheet.isLocked;
+      if (typeof recordAudit === 'function') recordAudit(sheet.isLocked ? 'Cab Link Locked' : 'Cab Link Unlocked', `${sheet.id}`, sheet.bookingId);
+      if (typeof saveState === 'function') saveState();
+      if (typeof renderCabs === 'function') renderCabs();
+      return;
+    }
+    const extBtn = e.target.closest('[data-v2-cab-extend]');
+    if (extBtn) {
+      const sheet = (state.cabSheets || []).find(s => s.id === extBtn.dataset.v2CabExtend);
+      if (!sheet) return;
+      const dt = new Date();
+      dt.setDate(dt.getDate() + 20);
+      sheet.expiresAt = dt.toISOString();
+      sheet.isLocked = false;
+      if (typeof recordAudit === 'function') recordAudit('Cab Link Extended', `${sheet.id} valid until ${formatExpiryShort(sheet.expiresAt)}`, sheet.bookingId);
+      if (typeof saveState === 'function') saveState();
+      if (typeof renderCabs === 'function') renderCabs();
+      return;
+    }
+    const pinBtn = e.target.closest('[data-v2-cab-pin]');
+    if (pinBtn) {
+      const sheet = (state.cabSheets || []).find(s => s.id === pinBtn.dataset.v2CabPin);
+      if (!sheet) return;
+      const b = (state.bookings || []).find(x => x.id === sheet.bookingId);
+      sheet.pinCode = computeDefaultCabPin(b || sheet.bookingStartDate || '');
+      sheet.pinEnabled = true;
+      if (typeof showToast === 'function') showToast(`PIN reset to ${sheet.pinCode} (package start DDMM)`);
+      if (typeof saveState === 'function') saveState();
+      if (typeof renderCabs === 'function') renderCabs();
+    }
+  });
+
+  // --- 2. On-Island Today Live Ops Board ---
+  function renderOnIslandBoard() {
+    ensureV2State();
+    const body = document.getElementById('onIslandBoardBody');
+    const dateInp = document.getElementById('onIslandDate');
+    if (!body || !dateInp) return;
+    if (!dateInp.value) dateInp.value = (typeof TODAY === 'string' && TODAY) ? TODAY : new Date().toISOString().slice(0, 10);
+    const d = dateInp.value;
+
+    const active = (state.bookings || []).filter(b => b.status !== 'cancelled' && b.status !== 'completed');
+    const arrivals = active.filter(b => String(b.startDate || '').slice(0, 10) === d);
+    const departures = active.filter(b => String(b.endDate || '').slice(0, 10) === d);
+    const ferries = [];
+    const hotels = [];
+    const extras = [];
+
+    active.forEach(b => {
+      (b.vendors || []).forEach(v => {
+        const vd = String(v.checkInDate || v.serviceDate || v.date || '').slice(0, 10);
+        if (v.type === 'ferry' && vd === d) ferries.push({ b, v });
+        if (v.type === 'hotel' && (vd === d || String(v.checkOutDate || '').slice(0, 10) === d)) hotels.push({ b, v, isOut: String(v.checkOutDate || '').slice(0, 10) === d && vd !== d });
+        if (v.type === 'extra' && vd === d) extras.push({ b, v });
+      });
+    });
+
+    function col(title, badgeCls, itemsHtml, emptyMsg) {
+      return `
+        <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-2.5 space-y-2">
+          <div class="flex items-center justify-between gap-1">
+            <span class="font-bold text-slate-800 text-[11px] uppercase tracking-wider">${title}</span>
+            <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold ${badgeCls}">${itemsHtml.length}</span>
+          </div>
+          ${itemsHtml.length ? `<div class="space-y-1.5">${itemsHtml.join('')}</div>` : `<p class="text-[11px] text-slate-400 italic">${emptyMsg}</p>`}
+        </div>`;
+    }
+
+    body.innerHTML = [
+      col('Arrivals', 'bg-sky-100 text-sky-800', arrivals.map(b => `
+        <div class="p-2 rounded-lg bg-white border border-slate-200">
+          <div class="font-bold text-slate-900 truncate">${b.clientName}</div>
+          <div class="text-[10px] text-slate-500">${b.id} • ${b.flightInNo ? `✈ ${b.flightInNo} ${b.flightInTime || ''}` : 'Flight not set'}</div>
+        </div>`), 'No arrivals today'),
+      col('Departures', 'bg-amber-100 text-amber-800', departures.map(b => `
+        <div class="p-2 rounded-lg bg-white border border-slate-200">
+          <div class="font-bold text-slate-900 truncate">${b.clientName}</div>
+          <div class="text-[10px] text-slate-500">${b.id} • ${b.flightOutNo ? `✈ ${b.flightOutNo} ${b.flightOutTime || ''}` : 'Flight not set'}</div>
+        </div>`), 'No departures today'),
+      col('Ferries', 'bg-cyan-100 text-cyan-800', ferries.map(({ b, v }) => `
+        <div class="p-2 rounded-lg bg-white border ${v.isDelayed ? 'border-rose-400 ring-1 ring-rose-300' : 'border-slate-200'}">
+          <div class="flex items-center justify-between gap-1">
+            <span class="font-bold text-slate-900 truncate">${b.clientName}</span>
+            ${v.isDelayed ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-600 text-white animate-pulse">DELAYED</span>' : ''}
+          </div>
+          <div class="text-[10px] text-slate-600">${v.vessel || v.name}${v.slot ? ' • ' + v.slot : ''}${v.pnr ? ' • PNR ' + v.pnr : ''}</div>
+        </div>`), 'No ferries today'),
+      col('Hotels', 'bg-indigo-100 text-indigo-800', hotels.map(({ b, v, isOut }) => `
+        <div class="p-2 rounded-lg bg-white border border-slate-200">
+          <div class="font-bold text-slate-900 truncate">${b.clientName}</div>
+          <div class="text-[10px] text-slate-600">${isOut ? 'Check-out' : 'Check-in'}: ${v.name}${v.mealPlan ? ' • ' + v.mealPlan : ''}${v.roomCategory ? ' • ' + v.roomCategory : ''}</div>
+        </div>`), 'No hotel check-ins/outs'),
+      col('Tours / Extras', 'bg-emerald-100 text-emerald-800', extras.map(({ b, v }) => `
+        <div class="p-2 rounded-lg bg-white border border-slate-200">
+          <div class="font-bold text-slate-900 truncate">${b.clientName}</div>
+          <div class="text-[10px] text-slate-600">${v.name}</div>
+        </div>`), 'No tours scheduled'),
+    ].join('');
+  }
+  window.renderOnIslandBoard = renderOnIslandBoard;
+
+  document.getElementById('onIslandDate')?.addEventListener('change', renderOnIslandBoard);
+  document.getElementById('btnToggleOnIsland')?.addEventListener('click', (e) => {
+    const body = document.getElementById('onIslandBoardBody');
+    if (!body) return;
+    const hidden = body.classList.toggle('hidden');
+    e.currentTarget.textContent = hidden ? 'Show' : 'Hide';
+  });
+
+  // --- 3. Structured Ferry / Hotel Fields inside #modalEditVendor ---
+  function injectEditVendorStructuredFields() {
+    const form = document.querySelector('#modalEditVendor form') || document.getElementById('modalEditVendor');
+    if (!form || document.getElementById('v2VendorStructuredWrap')) return;
+    const wrap = document.createElement('div');
+    wrap.id = 'v2VendorStructuredWrap';
+    wrap.className = 'mt-3 pt-3 border-t border-slate-200 grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs';
+    wrap.innerHTML = `
+      <div>
+        <label class="block text-[10px] font-semibold text-slate-500 uppercase mb-0.5">Ferry Vessel</label>
+        <select id="evVessel" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white">
+          <option value="">—</option><option>Makruzz</option><option>Nautika</option><option>Green Ocean</option><option>ITT Majestic</option><option>Govt Ferry</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-[10px] font-semibold text-slate-500 uppercase mb-0.5">PNR / Ticket Ref</label>
+        <input id="evPnr" type="text" placeholder="PNR" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg" />
+      </div>
+      <div>
+        <label class="block text-[10px] font-semibold text-slate-500 uppercase mb-0.5">Slot (AM/PM)</label>
+        <input id="evSlot" type="text" placeholder="e.g., 08:15 AM" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg" />
+      </div>
+      <div>
+        <label class="block text-[10px] font-semibold text-slate-500 uppercase mb-0.5">Room Category</label>
+        <input id="evRoomCategory" type="text" placeholder="e.g., Deluxe" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg" />
+      </div>
+      <div>
+        <label class="block text-[10px] font-semibold text-slate-500 uppercase mb-0.5">Meal Plan</label>
+        <select id="evMealPlan" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white">
+          <option value="">—</option><option value="EP">EP (Room Only)</option><option value="CP">CP (Breakfast)</option><option value="MAP">MAP (Brkfst + Dinner)</option><option value="AP">AP (All Meals)</option>
+        </select>
+      </div>
+      <div class="flex items-end pb-1">
+        <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-rose-700 cursor-pointer">
+          <input id="evIsDelayed" type="checkbox" class="rounded border-rose-400 text-rose-600" />
+          <span>Delayed / Alert</span>
+        </label>
+      </div>`;
+    const btnRow = form.querySelector('.flex.justify-end') || form.lastElementChild;
+    if (btnRow && btnRow.parentNode) btnRow.parentNode.insertBefore(wrap, btnRow);
+    else form.appendChild(wrap);
+  }
+
+  // --- 4. Ops Petty Cash / Imprest Ledger ---
+  function computeImprestSummary(entries) {
+    const map = {};
+    (entries || []).forEach(en => {
+      if (en.approvalStatus === 'rejected') return;
+      const key = en.coordinator || 'Unassigned';
+      if (!map[key]) map[key] = { coordinator: key, issued: 0, spent: 0, returned: 0, balance: 0 };
+      const amt = Number(en.amount) || 0;
+      if (en.entryType === 'issued') map[key].issued += amt;
+      else if (en.entryType === 'spent') map[key].spent += amt;
+      else if (en.entryType === 'returned') map[key].returned += amt;
+      map[key].balance = map[key].issued - map[key].spent - map[key].returned;
+    });
+    return Object.values(map);
+  }
+  window.computeImprestSummary = computeImprestSummary;
+
+  function renderImprestLedger() {
+    ensureV2State();
+    const cardsEl = document.getElementById('imprestSummaryCards');
+    const bodyEl = document.getElementById('imprestLedgerBody');
+    if (!cardsEl || !bodyEl) return;
+    const summary = computeImprestSummary(state.imprestEntries);
+    cardsEl.innerHTML = summary.length ? summary.map(s => `
+      <div class="p-3 rounded-xl border border-slate-200 bg-slate-50">
+        <div class="text-xs font-bold text-slate-900">${s.coordinator}</div>
+        <div class="mt-1 flex justify-between text-[11px] text-slate-600"><span>Issued</span><b>₹${s.issued.toLocaleString('en-IN')}</b></div>
+        <div class="flex justify-between text-[11px] text-slate-600"><span>Spent</span><b>₹${s.spent.toLocaleString('en-IN')}</b></div>
+        <div class="flex justify-between text-[11px] text-slate-600"><span>Returned</span><b>₹${s.returned.toLocaleString('en-IN')}</b></div>
+        <div class="mt-1 pt-1 border-t border-slate-200 flex justify-between text-xs font-bold ${s.balance >= 0 ? 'text-emerald-700' : 'text-rose-700'}"><span>Cash in Hand</span><span>₹${s.balance.toLocaleString('en-IN')}</span></div>
+      </div>`).join('') : '<div class="col-span-full text-xs text-slate-400">No imprest entries recorded yet. Click <b>+ Record Imprest Entry</b> to track cash issued to Rajiv or drivers.</div>';
+
+    const rows = [...(state.imprestEntries || [])].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+    const canApprove = currentUser && (currentUser.role === 'super_admin' || currentUser.role === 'ops');
+    bodyEl.innerHTML = rows.length ? rows.map(en => {
+      const badge = en.approvalStatus === 'approved' ? 'bg-emerald-100 text-emerald-700' : en.approvalStatus === 'rejected' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800';
+      return `<tr>
+        <td class="px-3 py-2 whitespace-nowrap text-slate-600">${en.date || ''}</td>
+        <td class="px-3 py-2 font-semibold text-slate-900">${en.coordinator || ''}</td>
+        <td class="px-3 py-2 capitalize">${en.entryType || ''}</td>
+        <td class="px-3 py-2 font-bold tabular-nums">₹${(Number(en.amount) || 0).toLocaleString('en-IN')}</td>
+        <td class="px-3 py-2 text-slate-600">${en.notes || ''}</td>
+        <td class="px-3 py-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${badge}">${en.approvalStatus || 'pending'}</span></td>
+        <td class="px-3 py-2 text-right whitespace-nowrap">
+          ${canApprove && en.approvalStatus === 'pending' ? `
+            <button type="button" data-imprest-approve="${en.id}" class="px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-semibold">Approve</button>
+            <button type="button" data-imprest-reject="${en.id}" class="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-semibold ml-1">Reject</button>
+          ` : '—'}
+        </td>
+      </tr>`;
+    }).join('') : '<tr><td colspan="7" class="px-3 py-5 text-center text-slate-400">No petty cash / imprest entries yet.</td></tr>';
+  }
+  window.renderImprestLedger = renderImprestLedger;
+
+  document.getElementById('btnAddImprestEntry')?.addEventListener('click', () => {
+    ensureV2State();
+    let modal = document.getElementById('modalImprestEntry');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'modalImprestEntry';
+      modal.className = 'fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4';
+      modal.innerHTML = `
+        <form id="formImprestEntry" class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200 space-y-3 text-xs">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-900">Record Imprest / Petty Cash Entry</h3>
+            <button type="button" id="closeImprestModal" class="text-slate-400 hover:text-slate-700 font-bold text-lg leading-none">×</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div><label class="block font-semibold text-slate-600 mb-0.5">Coordinator *</label><input id="impCoord" type="text" required value="Rajiv" class="w-full px-3 py-2 border border-slate-300 rounded-xl" /></div>
+            <div><label class="block font-semibold text-slate-600 mb-0.5">Date *</label><input id="impDate" type="date" required class="w-full px-3 py-2 border border-slate-300 rounded-xl" /></div>
+            <div><label class="block font-semibold text-slate-600 mb-0.5">Type *</label><select id="impType" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white"><option value="issued">Issued (Cash Given)</option><option value="spent">Spent (Expense)</option><option value="returned">Returned (Handed Back)</option></select></div>
+            <div><label class="block font-semibold text-slate-600 mb-0.5">Amount (₹) *</label><input id="impAmt" type="number" min="1" step="any" required class="w-full px-3 py-2 border border-slate-300 rounded-xl" /></div>
+          </div>
+          <div><label class="block font-semibold text-slate-600 mb-0.5">Notes / Trip Ref</label><input id="impNotes" type="text" placeholder="e.g., Baratang cash float for TT-PRE-1712" class="w-full px-3 py-2 border border-slate-300 rounded-xl" /></div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-brand-700 hover:bg-brand-900 text-white font-semibold">Save Entry</button>
+        </form>`;
+      document.body.appendChild(modal);
+      modal.querySelector('#closeImprestModal').addEventListener('click', () => modal.classList.add('hidden'));
+      modal.querySelector('#formImprestEntry').addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        const entry = {
+          id: 'IMP-' + Date.now(),
+          coordinator: modal.querySelector('#impCoord').value.trim(),
+          date: modal.querySelector('#impDate').value,
+          entryType: modal.querySelector('#impType').value,
+          amount: Number(modal.querySelector('#impAmt').value) || 0,
+          notes: modal.querySelector('#impNotes').value.trim(),
+          approvalStatus: (currentUser?.role === 'super_admin') ? 'approved' : 'pending',
+          createdAt: new Date().toISOString(),
+        };
+        state.imprestEntries.unshift(entry);
+        if (typeof recordAudit === 'function') recordAudit('Imprest Entry Added', `${entry.coordinator} ${entry.entryType} ₹${entry.amount} (${entry.notes})`, '');
+        if (typeof saveState === 'function') saveState();
+        renderImprestLedger();
+        modal.classList.add('hidden');
+      });
+    }
+    modal.querySelector('#impDate').value = (typeof TODAY === 'string' && TODAY) ? TODAY : new Date().toISOString().slice(0, 10);
+    modal.classList.remove('hidden');
+  });
+
+  document.addEventListener('click', (e) => {
+    const appBtn = e.target.closest('[data-imprest-approve]');
+    const rejBtn = e.target.closest('[data-imprest-reject]');
+    if (!appBtn && !rejBtn) return;
+    const id = appBtn ? appBtn.dataset.imprestApprove : rejBtn.dataset.imprestReject;
+    const en = (state.imprestEntries || []).find(x => x.id === id);
+    if (!en) return;
+    en.approvalStatus = appBtn ? 'approved' : 'rejected';
+    en.approvedBy = currentUser?.name || 'Admin';
+    if (typeof recordAudit === 'function') recordAudit(`Imprest ${en.approvalStatus}`, `${en.coordinator} ₹${en.amount}`, '');
+    if (typeof saveState === 'function') saveState();
+    renderImprestLedger();
+  });
+
+  // --- 5. Completed / Archived Pipeline + Guest Feedback / NPS ---
+  function updatePipelineCountsV2() {
+    const cEl = document.getElementById('pipeCompletedCount');
+    if (cEl) cEl.textContent = String((state?.bookings || []).filter(b => b.status === 'completed').length);
+  }
+
+  document.getElementById('btnPipeTabCompleted')?.addEventListener('click', () => {
+    const list = document.getElementById('pipelineList');
+    if (!list) return;
+    const completed = (state?.bookings || []).filter(b => b.status === 'completed');
+    list.innerHTML = completed.length ? completed.map(b => {
+      const phone = String(b.clientPhone || '').replace(/\D/g, '');
+      const reviewMsg = encodeURIComponent(`Hi ${b.clientName}! Thank you for travelling to the Andaman Islands with TryTrabby (${b.id}). We hope you had an unforgettable trip! Could you take 30 seconds to share a quick Google review for our team?`);
+      return `
+        <div class="bg-white rounded-2xl border border-emerald-200 shadow-sm p-4 space-y-2.5 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">Completed</span>
+              <span class="ml-1.5 font-bold text-slate-900">${b.id} — ${b.clientName}</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${phone ? `<a href="https://wa.me/${phone.length === 10 ? '91' + phone : phone}?text=${reviewMsg}" target="_blank" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">WhatsApp Review</a>` : ''}
+              <button type="button" data-v2-reopen-trip="${b.id}" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 font-semibold text-slate-700">Reopen Trip</button>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100">
+            <label class="font-semibold text-slate-600">NPS (1–5):</label>
+            <select data-v2-nps="${b.id}" class="px-2 py-1 border border-slate-300 rounded-lg bg-white">
+              <option value="">—</option>${[5,4,3,2,1].map(n => `<option value="${n}" ${String(b.feedbackNps||'')===String(n)?'selected':''}>${n} ★</option>`).join('')}
+            </select>
+            <label class="font-semibold text-slate-600 ml-2">Vendor Issue:</label>
+            <select data-v2-issue="${b.id}" class="px-2 py-1 border border-slate-300 rounded-lg bg-white">
+              ${['None','Hotel','Ferry','Cab','Activity','Other'].map(tag => `<option value="${tag}" ${(b.feedbackIssue||'None')===tag?'selected':''}>${tag}</option>`).join('')}
+            </select>
+          </div>
+        </div>`;
+    }).join('') : '<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">No completed trips archived yet.</div>';
+  });
+
+  document.addEventListener('change', (e) => {
+    const nps = e.target.closest('[data-v2-nps]');
+    if (nps) {
+      const b = (state.bookings || []).find(x => x.id === nps.dataset.v2Nps);
+      if (b) { b.feedbackNps = nps.value ? Number(nps.value) : null; if (typeof saveState === 'function') saveState(); }
+    }
+    const iss = e.target.closest('[data-v2-issue]');
+    if (iss) {
+      const b = (state.bookings || []).find(x => x.id === iss.dataset.v2Issue);
+      if (b) { b.feedbackIssue = iss.value; if (typeof saveState === 'function') saveState(); }
+    }
+  });
+
+  document.addEventListener('click', (e) => {
+    const rep = e.target.closest('[data-v2-reopen-trip]');
+    if (rep) {
+      const b = (state.bookings || []).find(x => x.id === rep.dataset.v2ReopenTrip);
+      if (!b) return;
+      b.status = 'active';
+      if (typeof recordAudit === 'function') recordAudit('Trip Reopened', `${b.id} moved back to Active Pipeline`, b.id);
+      if (typeof saveState === 'function') saveState();
+      if (typeof renderPipeline === 'function') renderPipeline();
+      updatePipelineCountsV2();
+    }
+  });
+
+  // --- 6. Dynamic Staff Management, Normalized Migration, Unlimited Audit Log & Daily Backups ---
+  function renderStaffProfiles() {
+    ensureV2State();
+    const list = document.getElementById('staffProfilesList');
+    if (!list) return;
+    const isAdmin = currentUser?.role === 'super_admin';
+    list.innerHTML = (state.staffProfiles || []).map(sp => `
+      <div class="py-2 flex items-center justify-between gap-2">
+        <div>
+          <div class="font-bold text-slate-900">${sp.full_name} <span class="ml-1 px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-semibold text-slate-600 uppercase">${sp.role}</span></div>
+          <div class="text-[11px] text-slate-500">${sp.email}</div>
+        </div>
+        ${isAdmin && sp.role !== 'super_admin' ? `<button type="button" data-v2-staff-toggle="${sp.id}" class="px-2 py-0.5 rounded-lg border text-[10px] font-semibold ${sp.is_active ? 'border-emerald-300 text-emerald-700 bg-emerald-50' : 'border-rose-300 text-rose-700 bg-rose-50'}">${sp.is_active ? 'Active' : 'Disabled'}</button>` : `<span class="text-[10px] font-semibold text-emerald-700">Active</span>`}
+      </div>`).join('');
+
+    // Keep local login dropdown synced with active staff profiles
+    const sel = document.getElementById('localLoginUser');
+    if (sel) {
+      const currentVal = sel.value;
+      sel.innerHTML = (state.staffProfiles || []).filter(s => s.is_active).map(s => `<option value="${s.full_name}">${s.full_name} (${s.role})</option>`).join('');
+      if (currentVal) sel.value = currentVal;
+    }
+  }
+  window.renderStaffProfiles = renderStaffProfiles;
+
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-v2-staff-toggle]');
+    if (!t || currentUser?.role !== 'super_admin') return;
+    const sp = (state.staffProfiles || []).find(x => x.id === t.dataset.v2StaffToggle);
+    if (!sp) return;
+    sp.is_active = !sp.is_active;
+    if (typeof recordAudit === 'function') recordAudit('Staff Access Toggled', `${sp.full_name} -> ${sp.is_active ? 'Active' : 'Disabled'}`, '');
+    if (typeof saveState === 'function') saveState();
+    renderStaffProfiles();
+  });
+
+  document.getElementById('btnMigrateToV2Tables')?.addEventListener('click', async () => {
+    const st = document.getElementById('v2MigrationStatus');
+    if (currentUser?.role !== 'super_admin') { if (st) st.textContent = 'Super Admin access required.'; return; }
+    if (typeof sbClient === 'undefined' || !sbClient) { if (st) st.textContent = 'Supabase client not connected.'; return; }
+    if (st) st.textContent = 'Migrating records into normalized tables...';
+    try {
+      const bookings = (state.bookings || []).map(b => ({
+        id: b.id, status: b.status || 'active', client_name: b.clientName || '', client_phone: b.clientPhone || '',
+        start_date: b.startDate || null, end_date: b.endDate || null, is_legacy: !!b.isLegacy,
+        sales_owner: b.salesOwner || '', package_total: Number(b.totalPackagePrice || b.packageTotal || 0), data: b
+      }));
+      if (bookings.length) await sbClient.from('bookings').upsert(bookings);
+      const staff = (state.staffProfiles || []).map(s => ({ id: s.id, full_name: s.full_name, email: s.email, role: s.role, is_active: !!s.is_active }));
+      if (staff.length) await sbClient.from('staff_profiles').upsert(staff);
+      const imprest = (state.imprestEntries || []).map(i => ({
+        id: i.id, coordinator: i.coordinator || '', entry_type: i.entryType || 'spent',
+        amount: Number(i.amount) || 0, entry_date: i.date || new Date().toISOString().slice(0, 10),
+        approval_status: i.approvalStatus || 'pending', notes: i.notes || '', data: i
+      }));
+      if (imprest.length) await sbClient.from('imprest_entries').upsert(imprest);
+      state.v2Meta.normalizedMigratedAt = new Date().toISOString();
+      if (typeof saveState === 'function') saveState();
+      if (st) st.innerHTML = `Migrated cleanly: <b>${bookings.length}</b> bookings, <b>${staff.length}</b> staff, <b>${imprest.length}</b> imprest rows. Legacy JSON backup kept intact.`;
+    } catch (err) {
+      if (st) st.textContent = 'Migration error (confirm supabase_migration_v2.sql was run): ' + (err?.message || err);
+    }
+  });
+
+  document.getElementById('btnRunCloudBackup')?.addEventListener('click', async () => {
+    const st = document.getElementById('v2MigrationStatus');
+    if (st) st.textContent = 'Running off-site snapshot via salesops-backup...';
+    try {
+      const url = `${(typeof SUPABASE_URL !== 'undefined' ? SUPABASE_URL : 'https://dfnjqifpvendfcwwtynz.supabase.co')}/functions/v1/salesops-backup`;
+      const resp = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+      const data = await resp.json();
+      if (data && data.ok) {
+        state.v2Meta.lastCloudBackupAt = new Date().toISOString();
+        if (st) st.innerHTML = `Backup saved: <b>${data.filename}</b> (pruned ${data.pruned || 0} old snapshots).`;
+      } else {
+        if (st) st.textContent = 'Backup response: ' + (data?.error || 'Deploy salesops-backup Edge Function first.');
+      }
+    } catch (err) {
+      if (st) st.textContent = 'Backup call failed (confirm salesops-backup Edge Function is deployed): ' + (err?.message || err);
+    }
+  });
+
+  document.getElementById('btnExportAuditCsv')?.addEventListener('click', () => {
+    const logs = state?.auditLog || [];
+    const header = ['Timestamp', 'Actor', 'Action', 'Booking ID', 'Detail'];
+    const csv = [header.join(',')].concat(logs.map(l => [
+      JSON.stringify(l.when || ''), JSON.stringify(l.by || l.actor || ''),
+      JSON.stringify(l.action || ''), JSON.stringify(l.bookingId || ''), JSON.stringify(l.detail || '')
+    ].join(','))).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `trytrabby-audit-log-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+  });
+
+  // Mirror every recordAudit() into unlimited append-only Supabase audit_logs table
+  if (typeof window.recordAudit === 'function' && !window.__ORIG_RECORD_AUDIT__) {
+    window.__ORIG_RECORD_AUDIT__ = window.recordAudit;
+    window.recordAudit = function (action, detail, bookingId) {
+      const res = window.__ORIG_RECORD_AUDIT__(action, detail, bookingId);
+      try {
+        if (typeof sbClient !== 'undefined' && sbClient && currentUser) {
+          sbClient.from('audit_logs').insert({
+            actor_name: currentUser.name || 'Staff',
+            actor_role: currentUser.role || '',
+            action: String(action || ''),
+            booking_id: bookingId || null,
+            detail: String(detail || ''),
+          }).then(() => {});
+        }
+      } catch (_) {}
+      return res;
+    };
+  }
+
+  // Hook into renderAll so v2 UI refreshes automatically
+  if (typeof window.renderAll === 'function' && !window.__ORIG_RENDER_ALL_V2__) {
+    window.__ORIG_RENDER_ALL_V2__ = window.renderAll;
+    window.renderAll = function () {
+      ensureV2State();
+      const res = window.__ORIG_RENDER_ALL_V2__();
+      try { renderOnIslandBoard(); } catch (_) {}
+      try { renderImprestLedger(); } catch (_) {}
+      try { renderStaffProfiles(); } catch (_) {}
+      try { enhanceCabCards(); } catch (_) {}
+      try { updatePipelineCountsV2(); } catch (_) {}
+      try { injectEditVendorStructuredFields(); } catch (_) {}
+      return res;
+    };
+  }
+
+  // Initial run
+  ensureV2State();
+  setTimeout(() => {
+    try { renderOnIslandBoard(); } catch (_) {}
+    try { renderImprestLedger(); } catch (_) {}
+    try { renderStaffProfiles(); } catch (_) {}
+    try { enhanceCabCards(); } catch (_) {}
+    try { updatePipelineCountsV2(); } catch (_) {}
+    try { injectEditVendorStructuredFields(); } catch (_) {}
+  }, 150);
+})();

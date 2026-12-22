@@ -36,7 +36,7 @@
       }
     };
   </script>
-  <link rel="stylesheet" href="styles.css?v=1797865413" />
+  <link rel="stylesheet" href="styles.css?v=1797921926" />
 </head>
 <body class="min-h-screen flex flex-col overflow-x-hidden">
   <!-- Top Header -->
@@ -138,6 +138,22 @@
   <main id="internalAppMain" class="flex-1 min-w-0 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 pb-24 md:pb-8">
     <!-- TAB 1: PAYMENT RADAR -->
     <section id="view-radar" class="space-y-5">
+      <div id="onIslandTodayBoard" class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 bg-gradient-to-r from-brand-900 to-brand-700 text-white flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-white/15 font-bold text-xs">🏝</span>
+            <div>
+              <h2 class="text-sm font-bold leading-tight">On-Island Today — Live Ops Board</h2>
+              <p class="text-[11px] text-white/80">Arrivals, Departures, Ferries, Hotels &amp; Active Tours</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="onIslandDate" type="date" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-900 bg-white border border-white/20" />
+            <button id="btnToggleOnIsland" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white/15 hover:bg-white/25 text-white transition">Hide</button>
+          </div>
+        </div>
+        <div id="onIslandBoardBody" class="p-3.5 sm:p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3 text-xs"></div>
+      </div>
       <!-- 5th-to-5th Monthly Cycle: Total Payout & Sales Executive Cups -->
       <div class="bg-white rounded-2xl border border-slate-200/80 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-3">
@@ -251,6 +267,9 @@
         <div class="inline-flex rounded-xl bg-slate-200/70 p-1">
           <button id="btnPipeTabActive" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-xs transition">
             Active Pipeline <span id="pipeActiveCount" class="ml-1 text-[11px] font-semibold text-slate-500">0</span>
+          </button>
+          <button id="btnPipeTabCompleted" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
+            Completed <span id="pipeCompletedCount" class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">0</span>
           </button>
           <button id="btnPipeTabCancelled" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
             Cancelled Pipeline <span id="pipeCancelledCount" class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">0</span>
@@ -465,6 +484,24 @@
               <label class="block text-xs font-semibold text-slate-700 mb-1">Route / Package Label</label>
               <input id="salePackageTitle" type="text" placeholder="e.g., Port Blair - Havelock - Neil" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-brand-500 focus:outline-none" />
             </div>
+        <div class="sm:col-span-2 grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Arrival Flight No.</label>
+            <input id="saleFlightInNo" type="text" placeholder="e.g., 6E 2415" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Arrival Time</label>
+            <input id="saleFlightInTime" type="time" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Departure Flight No.</label>
+            <input id="saleFlightOutNo" type="text" placeholder="e.g., AI 786" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Departure Time</label>
+            <input id="saleFlightOutTime" type="time" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white" />
+          </div>
+        </div>
           </div>
 
           <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
@@ -879,6 +916,34 @@
           </table>
         </div>
       </div>
+    
+      <!-- v2: Ops Petty Cash / Imprest Ledger -->
+      <div id="imprestLedgerSection" class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Ops Cash-in-Hand / Imprest Ledger</h3>
+            <p class="text-[11px] text-slate-500">Track cash issued to coordinators vs. spent &amp; returned with approval workflow</p>
+          </div>
+          <button id="btnAddImprestEntry" type="button" class="px-3 py-1.5 rounded-lg bg-brand-700 hover:bg-brand-900 text-white text-xs font-semibold transition">+ Record Imprest Entry</button>
+        </div>
+        <div id="imprestSummaryCards" class="p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 border-b border-slate-100"></div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 text-slate-500 uppercase tracking-wider text-[10px] font-bold">
+              <tr>
+                <th class="px-3 py-2">Date</th>
+                <th class="px-3 py-2">Coordinator</th>
+                <th class="px-3 py-2">Type</th>
+                <th class="px-3 py-2">Amount</th>
+                <th class="px-3 py-2">Notes</th>
+                <th class="px-3 py-2">Status</th>
+                <th class="px-3 py-2 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="imprestLedgerBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
     </section>
 
     <!-- TAB 5: REPORTS (HOTELS, FERRIES, CAB LOGISTICS & EXTRA SERVICES) -->
@@ -1043,6 +1108,34 @@
               </table>
             </div>
           </details>
+        </div>
+      </div>
+    
+      <!-- v2: Team & Access, Normalized Migration, Unlimited Audit Log & Daily Backups -->
+      <div id="v2ReportsControls" class="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2">
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Team &amp; Access Management</h3>
+              <p class="text-[11px] text-slate-500">Add, edit roles, or deactivate staff without redeploying</p>
+            </div>
+            <button id="btnAddStaffMember" type="button" class="px-2.5 py-1.5 rounded-lg bg-brand-700 hover:bg-brand-900 text-white text-[11px] font-semibold">+ Add Staff</button>
+          </div>
+          <div id="staffProfilesList" class="divide-y divide-slate-100 text-xs"></div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 space-y-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">v2 Database &amp; Automated Backups</h3>
+            <p class="text-[11px] text-slate-500">Normalize state tables, sync unlimited audit logs &amp; run off-site backups</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="btnMigrateToV2Tables" type="button" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Migrate to Normalized Tables</button>
+            <button id="btnRunCloudBackup" type="button" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Run Cloud Backup Now</button>
+            <button id="btnExportAuditCsv" type="button" class="px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold">Export Audit CSV</button>
+          </div>
+          <div id="v2MigrationStatus" class="text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-2.5">Ready — run <b>supabase_migration_v2.sql</b> once before migrating.</div>
+          <div id="v2BackupHistory" class="text-[11px] text-slate-500"></div>
         </div>
       </div>
     </section>
@@ -2002,6 +2095,6 @@
     <span id="toastMsg">Saved</span>
   </div>
 
-  <script src="app.js?v=1797865413"></script>
+  <script src="app.js?v=1797921926"></script>
 </body>
 </html>
