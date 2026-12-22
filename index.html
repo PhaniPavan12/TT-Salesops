@@ -36,7 +36,7 @@
       }
     };
   </script>
-  <link rel="stylesheet" href="styles.css?v=1797934576" />
+  <link rel="stylesheet" href="styles.css?v=1797935008" />
 </head>
 <body class="min-h-screen flex flex-col overflow-x-hidden">
   <!-- Top Header -->
@@ -1126,16 +1126,14 @@
 
         <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 space-y-3">
           <div>
-            <h3 class="text-sm font-bold text-slate-900">v2 Database &amp; Automated Backups</h3>
-            <p class="text-[11px] text-slate-500">Normalize state tables, sync unlimited audit logs &amp; run off-site backups</p>
+            <h3 class="text-sm font-bold text-slate-900">Automated Backups &amp; Audit Log</h3>
+            <p class="text-[11px] text-slate-500">Daily off-site snapshots run automatically at 02:00 AM IST</p>
           </div>
           <div class="flex flex-wrap gap-2">
-            <button id="btnMigrateToV2Tables" type="button" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Migrate to Normalized Tables</button>
             <button id="btnRunCloudBackup" type="button" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Run Cloud Backup Now</button>
             <button id="btnExportAuditCsv" type="button" class="px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold">Export Audit CSV</button>
           </div>
-          <div id="v2MigrationStatus" class="text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-2.5">Ready — run <b>supabase_migration_v2.sql</b> once before migrating.</div>
-          <div id="v2BackupHistory" class="text-[11px] text-slate-500"></div>
+          <div id="v2BackupStatus" class="hidden text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-2.5"></div>
         </div>
       </div>
     </section>
@@ -2095,6 +2093,6 @@
     <span id="toastMsg">Saved</span>
   </div>
 
-  <script src="app.js?v=1797934576"></script>
+  <script src="app\.js?v=1797935008"></script>
 </body>
 </html>

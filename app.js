@@ -7988,7 +7988,8 @@ TryTrabby Team`;
   });
 
   document.getElementById('btnMigrateToV2Tables')?.addEventListener('click', async () => {
-    const st = document.getElementById('v2MigrationStatus');
+    const st = document.getElementById('v2BackupStatus');
+    if (st) st.classList.remove('hidden');
     if (currentUser?.role !== 'super_admin') { if (st) st.textContent = 'Super Admin access required.'; return; }
     if (typeof sbClient === 'undefined' || !sbClient) { if (st) st.textContent = 'Supabase client not connected.'; return; }
     if (st) st.textContent = 'Migrating records into normalized tables...';
@@ -8016,7 +8017,8 @@ TryTrabby Team`;
   });
 
   document.getElementById('btnRunCloudBackup')?.addEventListener('click', async () => {
-    const st = document.getElementById('v2MigrationStatus');
+    const st = document.getElementById('v2BackupStatus');
+    if (st) st.classList.remove('hidden');
     if (st) st.textContent = 'Running off-site snapshot via salesops-backup...';
     try {
       let data = null;
