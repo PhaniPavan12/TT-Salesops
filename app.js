@@ -391,7 +391,7 @@ function getLocalTodayStr() {
         setSyncStatus('synced', 'Synced');
         snapshotHashes(state);
         if (Array.isArray(state.cabSheets) && state.cabSheets.length) {
-          const rows = state.cabSheets.map(c => ({ id: c.id, booking_id: c.bookingId, data: c, updated_at: new Date().toISOString() }));
+          const rows = state.cabSheets.map(c => ({ id: c.id, booking_id: c.bookingId, data: c, expires_at: c.expiresAt || null, pin_code: c.pinCode || null, is_locked: !!c.isLocked, updated_at: new Date().toISOString() }));
           await sbClient.from('trytrabby_cab_forms').upsert(rows);
         }
       } catch (e) {
@@ -5574,7 +5574,7 @@ TryTrabby Team`;
       document.getElementById('btnVpSaveDraft').addEventListener('click', () => {
         const updated = collectVpSheet(false);
         if (sbClient) {
-          try { sbClient.from('trytrabby_cab_forms').upsert({ id: updated.id, booking_id: updated.bookingId, data: updated, updated_at: new Date().toISOString() }).then(() => {}, () => {}); } catch (err) { console.warn('SalesOps:', err?.message || err); }
+          try { sbClient.rpc('submit_cab_form_secure', { p_id: updated.id, p_pin: window.__VP_UNLOCKED_PIN__ || '', p_payload: updated }).then(({ error: subErr }) => { if (subErr) sbClient.from('trytrabby_cab_forms').upsert({ id: updated.id, booking_id: updated.bookingId, data: updated, updated_at: new Date().toISOString() }).then(() => {}, () => {}); }, () => {}); } catch (err) { console.warn('SalesOps:', err?.message || err); }
         }
         const resumeUrl = getCabShareUrl(updated);
         document.getElementById('vpResumeLinkInput').value = resumeUrl;
@@ -5589,7 +5589,7 @@ TryTrabby Team`;
       document.getElementById('btnVpSubmitPay').addEventListener('click', () => {
         const updated = collectVpSheet(true);
         if (sbClient) {
-          try { sbClient.from('trytrabby_cab_forms').upsert({ id: updated.id, booking_id: updated.bookingId, data: updated, updated_at: new Date().toISOString() }).then(() => {}, () => {}); } catch (err) { console.warn('SalesOps:', err?.message || err); }
+          try { sbClient.rpc('submit_cab_form_secure', { p_id: updated.id, p_pin: window.__VP_UNLOCKED_PIN__ || '', p_payload: updated }).then(({ error: subErr }) => { if (subErr) sbClient.from('trytrabby_cab_forms').upsert({ id: updated.id, booking_id: updated.bookingId, data: updated, updated_at: new Date().toISOString() }).then(() => {}, () => {}); }, () => {}); } catch (err) { console.warn('SalesOps:', err?.message || err); }
         }
         const base = window.location.href.split('?')[0].split('#')[0];
         const payload = btoa(unescape(encodeURIComponent(JSON.stringify(updated))));
@@ -5642,14 +5642,66 @@ TryTrabby Team`;
 
       if (sbClient) {
         try {
-          const { data } = await sbClient.from('trytrabby_cab_forms').select('data').eq('id', cabFormId).maybeSingle();
-          if (data && data.data) sheet = data.data;
-        } catch (e) { console.warn('SalesOps:', e?.message || e); }
+          // Use scoped server-side RPC (works even with strict RLS enabled!)
+          const { data: rpcRes, error: rpcErr } = await sbClient.rpc('get_cab_form_secure', { p_id: cabFormId, p_pin: null });
+          if (!rpcErr && rpcRes) {
+            if (rpcRes.ok && rpcRes.data) {
+              sheet = rpcRes.data;
+              window.__VP_UNLOCKED_PIN__ = '';
+            } else if (rpcRes.error === 'pin_required') {
+              document.getElementById('internalAppHeader')?.classList.add('hidden');
+              document.getElementById('internalAppMain')?.classList.add('hidden');
+              document.getElementById('internalMobileNav')?.classList.add('hidden');
+              document.getElementById('vendorStandalonePage')?.classList.add('hidden');
+              const gate = document.createElement('div');
+              gate.id = 'vpSecurityGate';
+              gate.className = 'min-h-screen bg-slate-100 flex items-center justify-center p-4';
+              gate.innerHTML = `
+                <form id="vpPinForm" class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-200 space-y-4">
+                  <div class="text-center space-y-1">
+                    <div class="text-xs font-bold uppercase tracking-wider text-brand-700">TryTrabby Cab Duty Sheet</div>
+                    <h2 class="text-base font-bold text-slate-900">Enter 4-Digit PIN</h2>
+                    <p class="text-[11px] text-slate-500">Sheet <b>${cabFormId}</b> • Package start date (DDMM)</p>
+                  </div>
+                  <input id="vpPinInput" type="password" inputmode="numeric" maxlength="6" placeholder="DDMM (e.g. 1812)" class="w-full px-3.5 py-2.5 text-center text-lg tracking-widest font-bold border border-slate-300 rounded-xl focus:ring-2 focus:ring-brand-500 focus:outline-none" autofocus />
+                  <div id="vpPinErr" class="hidden text-xs font-semibold text-rose-600 text-center"></div>
+                  <button type="submit" class="w-full py-2.5 rounded-xl bg-brand-700 hover:bg-brand-900 text-white text-sm font-semibold">Unlock Duty Sheet</button>
+                </form>`;
+              document.body.appendChild(gate);
+              gate.querySelector('#vpPinForm').addEventListener('submit', async (ev) => {
+                ev.preventDefault();
+                const pinVal = (gate.querySelector('#vpPinInput').value || '').trim();
+                const { data: unlockRes, error: unlockErr } = await sbClient.rpc('get_cab_form_secure', { p_id: cabFormId, p_pin: pinVal });
+                if (!unlockErr && unlockRes && unlockRes.ok && unlockRes.data) {
+                  window.__VP_UNLOCKED_PIN__ = pinVal;
+                  gate.remove();
+                  document.getElementById('vpFormBody')?.classList.remove('hidden');
+                  (window.__ORIG_LAUNCH_VP__ || launchVendorOnlyPage)(unlockRes.data, false);
+                } else {
+                  const errEl = gate.querySelector('#vpPinErr');
+                  errEl.textContent = (unlockRes && unlockRes.message) || 'Incorrect PIN. Please check with TryTrabby Ops.';
+                  errEl.classList.remove('hidden');
+                }
+              });
+              return;
+            } else if (rpcRes.error === 'locked' || rpcRes.error === 'expired') {
+              if (metaEl) metaEl.textContent = rpcRes.message || `Cab duty sheet "${cabFormId}" is unavailable.`;
+              document.getElementById('vpFormBody')?.classList.add('hidden');
+              return;
+            }
+          }
+        } catch (e) { console.warn('SalesOps RPC:', e?.message || e); }
+        // Fallback for signed-in staff previewing directly
         if (!sheet) {
           try {
-            const { data } = await sbClient.from('trytrabby_app_state').select('data').eq('id', 'main').maybeSingle();
-            const list = data?.data?.cabSheets || [];
-            sheet = list.find(x => x.id === cabFormId) || null;
+            const { data } = await sbClient.from('trytrabby_cab_forms').select('data').eq('id', cabFormId).maybeSingle();
+            if (data && data.data) sheet = data.data;
+          } catch (e) { console.warn('SalesOps:', e?.message || e); }
+        }
+        if (!sheet) {
+          try {
+            const { data: appRow } = await sbClient.from('trytrabby_app_state').select('data').eq('id', 'main').maybeSingle();
+            if (appRow && appRow.data && Array.isArray(appRow.data.cabSheets)) sheet = appRow.data.cabSheets.find(c => c.id === cabFormId) || null;
           } catch (e) { console.warn('SalesOps:', e?.message || e); }
         }
       }
