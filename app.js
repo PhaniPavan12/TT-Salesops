@@ -7239,10 +7239,10 @@ TryTrabby Team`;
     if (!Array.isArray(state.imprestEntries)) state.imprestEntries = [];
     if (!Array.isArray(state.staffProfiles) || state.staffProfiles.length === 0) {
       state.staffProfiles = [
-        { id: 'staff-rishab', full_name: 'Rishab Kumar Nandi', email: 'rishab@trytrabby.com', role: 'super_admin', is_active: true },
-        { id: 'staff-rajiv',  full_name: 'Rajiv',              email: 'rajiv@trytrabby.com',  role: 'ops',         is_active: true },
-        { id: 'staff-anish',  full_name: 'Anish',              email: 'anish@trytrabby.com',  role: 'sales',       is_active: true },
-        { id: 'staff-pavan',  full_name: 'Pavan',              email: 'pavan@trytrabby.com',  role: 'sales',       is_active: true },
+        { id: 'staff-rishab', full_name: 'Rishab Kumar Nandi', email: 'info@trytrabby.com', role: 'super_admin', is_active: true },
+        { id: 'staff-rajiv',  full_name: 'Rajiv',              email: 'rajiv053611@gmail.com',  role: 'ops',         is_active: true },
+        { id: 'staff-anish',  full_name: 'Anish',              email: 'dharmaanish79@gmail.com',  role: 'sales',       is_active: true },
+        { id: 'staff-pavan',  full_name: 'Pavan',              email: 'phanipavan7245@gmail.com',  role: 'sales',       is_active: true },
       ];
     }
     if (!state.v2Meta) state.v2Meta = { normalizedMigratedAt: null, lastCloudBackupAt: null };
@@ -7761,18 +7761,123 @@ TryTrabby Team`;
   });
 
   // --- 6. Dynamic Staff Management, Normalized Migration, Unlimited Audit Log & Daily Backups ---
+  let _v2StaffSyncedOnce = false;
+  async function syncStaffProfilesFromCloud(force = false) {
+    if (_v2StaffSyncedOnce && !force) return;
+    if (typeof sbClient === 'undefined' || !sbClient) return;
+    try {
+      const { data, error } = await sbClient.from('staff_profiles').select('*').order('full_name');
+      if (!error && Array.isArray(data) && data.length > 0) {
+        state.staffProfiles = data;
+        _v2StaffSyncedOnce = true;
+        renderStaffProfiles();
+      }
+    } catch (_) {}
+  }
+
+  function openStaffModal(existing = null) {
+    ensureV2State();
+    let modal = document.getElementById('modalStaffMember');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'modalStaffMember';
+      modal.className = 'fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4';
+      modal.innerHTML = `
+        <form id="formStaffMember" class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200 space-y-3 text-xs">
+          <div class="flex items-center justify-between">
+            <h3 id="staffModalTitle" class="text-sm font-bold text-slate-900">Add Staff Member</h3>
+            <button type="button" id="closeStaffModal" class="text-slate-400 hover:text-slate-700 font-bold text-lg leading-none">×</button>
+          </div>
+          <input id="staffEditId" type="hidden" />
+          <div>
+            <label class="block font-semibold text-slate-600 mb-0.5">Full Name *</label>
+            <input id="staffFullName" type="text" required placeholder="e.g., Arjun Nair" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-0.5">Login Email *</label>
+            <input id="staffEmail" type="email" required placeholder="name@gmail.com" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-0.5">Role *</label>
+            <select id="staffRole" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white">
+              <option value="sales">Sales</option>
+              <option value="ops">Operations (Ops)</option>
+              <option value="accounts">Accounts</option>
+              <option value="super_admin">Super Admin</option>
+            </select>
+          </div>
+          <p class="text-[11px] text-slate-500">New staff also need a login created once in <b>Supabase → Authentication → Users</b> with this exact email.</p>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-brand-700 hover:bg-brand-900 text-white font-semibold">Save Staff Member</button>
+        </form>`;
+      document.body.appendChild(modal);
+      modal.querySelector('#closeStaffModal').addEventListener('click', () => modal.classList.add('hidden'));
+      modal.querySelector('#formStaffMember').addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        if (currentUser?.role !== 'super_admin') {
+          if (typeof showToast === 'function') showToast('Only Super Admin can manage staff.');
+          return;
+        }
+        const idVal = modal.querySelector('#staffEditId').value.trim();
+        const full_name = modal.querySelector('#staffFullName').value.trim();
+        const email = modal.querySelector('#staffEmail').value.trim().toLowerCase();
+        const role = modal.querySelector('#staffRole').value;
+        if (!full_name || !email) return;
+
+        let rec;
+        if (idVal) {
+          rec = (state.staffProfiles || []).find(x => x.id === idVal);
+          if (rec) { rec.full_name = full_name; rec.email = email; rec.role = role; }
+        }
+        if (!rec) {
+          const slug = full_name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 16) || Date.now();
+          rec = { id: `staff-${slug}-${String(Date.now()).slice(-4)}`, full_name, email, role, is_active: true };
+          state.staffProfiles.push(rec);
+        }
+
+        if (typeof sbClient !== 'undefined' && sbClient) {
+          try {
+            const { error } = await sbClient.from('staff_profiles').upsert({
+              id: rec.id, full_name: rec.full_name, email: rec.email, role: rec.role, is_active: !!rec.is_active
+            });
+            if (error && typeof showToast === 'function') showToast('Cloud sync note: ' + error.message);
+          } catch (_) {}
+        }
+        if (typeof recordAudit === 'function') recordAudit(idVal ? 'Staff Updated' : 'Staff Added', `${rec.full_name} (${rec.role}) • ${rec.email}`, '');
+        if (typeof saveState === 'function') saveState();
+        if (typeof showToast === 'function') showToast(`${rec.full_name} saved (${rec.role}).`);
+        modal.classList.add('hidden');
+        renderStaffProfiles();
+      });
+    }
+    modal.querySelector('#staffModalTitle').textContent = existing ? `Edit Staff — ${existing.full_name}` : 'Add Staff Member';
+    modal.querySelector('#staffEditId').value = existing ? existing.id : '';
+    modal.querySelector('#staffFullName').value = existing ? existing.full_name : '';
+    modal.querySelector('#staffEmail').value = existing ? existing.email : '';
+    modal.querySelector('#staffRole').value = existing ? existing.role : 'sales';
+    modal.classList.remove('hidden');
+  }
+
   function renderStaffProfiles() {
     ensureV2State();
+    syncStaffProfilesFromCloud(false);
     const list = document.getElementById('staffProfilesList');
     if (!list) return;
     const isAdmin = currentUser?.role === 'super_admin';
     list.innerHTML = (state.staffProfiles || []).map(sp => `
-      <div class="py-2 flex items-center justify-between gap-2">
-        <div>
-          <div class="font-bold text-slate-900">${sp.full_name} <span class="ml-1 px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-semibold text-slate-600 uppercase">${sp.role}</span></div>
-          <div class="text-[11px] text-slate-500">${sp.email}</div>
+      <div class="py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="font-bold text-slate-900">${sp.full_name}</span>
+            <span class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-semibold text-slate-600 uppercase">${sp.role}</span>
+            <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold ${sp.is_active ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'}">${sp.is_active ? 'Active' : 'Disabled'}</span>
+          </div>
+          <div class="text-[11px] text-slate-500 truncate">${sp.email}</div>
         </div>
-        ${isAdmin && sp.role !== 'super_admin' ? `<button type="button" data-v2-staff-toggle="${sp.id}" class="px-2 py-0.5 rounded-lg border text-[10px] font-semibold ${sp.is_active ? 'border-emerald-300 text-emerald-700 bg-emerald-50' : 'border-rose-300 text-rose-700 bg-rose-50'}">${sp.is_active ? 'Active' : 'Disabled'}</button>` : `<span class="text-[10px] font-semibold text-emerald-700">Active</span>`}
+        ${isAdmin ? `
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" data-v2-staff-edit="${sp.id}" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700">Edit Role</button>
+            ${sp.role !== 'super_admin' ? `<button type="button" data-v2-staff-toggle="${sp.id}" class="px-2.5 py-1 rounded-lg border text-[11px] font-semibold ${sp.is_active ? 'border-rose-300 text-rose-700 bg-rose-50 hover:bg-rose-100' : 'border-emerald-300 text-emerald-700 bg-emerald-50 hover:bg-emerald-100'}">${sp.is_active ? 'Deactivate' : 'Activate'}</button>` : ''}
+          </div>` : ''}
       </div>`).join('');
 
     // Keep local login dropdown synced with active staff profiles
@@ -7785,12 +7890,31 @@ TryTrabby Team`;
   }
   window.renderStaffProfiles = renderStaffProfiles;
 
-  document.addEventListener('click', (e) => {
+  document.addEventListener('click', async (e) => {
+    const addBtn = e.target.closest('#btnAddStaffMember');
+    if (addBtn) {
+      if (currentUser?.role !== 'super_admin') {
+        if (typeof showToast === 'function') showToast('Only Super Admin can add staff.');
+        return;
+      }
+      openStaffModal(null);
+      return;
+    }
+    const editBtn = e.target.closest('[data-v2-staff-edit]');
+    if (editBtn) {
+      if (currentUser?.role !== 'super_admin') return;
+      const sp = (state.staffProfiles || []).find(x => x.id === editBtn.dataset.v2StaffEdit);
+      if (sp) openStaffModal(sp);
+      return;
+    }
     const t = e.target.closest('[data-v2-staff-toggle]');
     if (!t || currentUser?.role !== 'super_admin') return;
     const sp = (state.staffProfiles || []).find(x => x.id === t.dataset.v2StaffToggle);
     if (!sp) return;
     sp.is_active = !sp.is_active;
+    if (typeof sbClient !== 'undefined' && sbClient) {
+      try { await sbClient.from('staff_profiles').update({ is_active: sp.is_active }).eq('id', sp.id); } catch (_) {}
+    }
     if (typeof recordAudit === 'function') recordAudit('Staff Access Toggled', `${sp.full_name} -> ${sp.is_active ? 'Active' : 'Disabled'}`, '');
     if (typeof saveState === 'function') saveState();
     renderStaffProfiles();
