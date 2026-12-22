@@ -7478,10 +7478,13 @@ TryTrabby Team`;
 
     active.forEach(b => {
       (b.vendors || []).forEach(v => {
-        const vd = String(v.checkInDate || v.serviceDate || v.date || '').slice(0, 10);
-        if (v.type === 'ferry' && vd === d) ferries.push({ b, v });
-        if (v.type === 'hotel' && (vd === d || String(v.checkOutDate || '').slice(0, 10) === d)) hotels.push({ b, v, isOut: String(v.checkOutDate || '').slice(0, 10) === d && vd !== d });
-        if (v.type === 'extra' && vd === d) extras.push({ b, v });
+        if (!v || String(v.status || '').toLowerCase() === 'cancelled') return;
+        const vt = String(v.type || '').toLowerCase();
+        const vd = String(v.checkIn || v.checkInDate || v.serviceDate || v.date || '').slice(0, 10);
+        const vOut = String(v.checkOut || v.checkOutDate || '').slice(0, 10);
+        if (vt === 'ferry' && vd === d) ferries.push({ b, v });
+        if (vt === 'hotel' && (vd === d || vOut === d)) hotels.push({ b, v, isOut: vOut === d && vd !== d });
+        if (vt === 'extra' && vd === d) extras.push({ b, v });
       });
     });
 
