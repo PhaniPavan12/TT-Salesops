@@ -1051,22 +1051,69 @@ function getLocalTodayStr() {
           : 'Search client, ID, hotel, ferry...';
       }
 
-      const activeBookings = state.bookings.filter(b => b.status !== 'cancelled');
+      const activeBookings = state.bookings.filter(b => b.status !== 'cancelled' && b.status !== 'completed');
+      const completedBookings = state.bookings.filter(b => b.status === 'completed');
       const cancelledBookings = state.bookings.filter(b => b.status === 'cancelled');
       const activeCountEl = document.getElementById('pipeActiveCount');
+      const compCountEl = document.getElementById('pipeCompletedCount');
       const cancelCountEl = document.getElementById('pipeCancelledCount');
       if (activeCountEl) activeCountEl.textContent = String(activeBookings.length);
+      if (compCountEl) compCountEl.textContent = String(completedBookings.length);
       if (cancelCountEl) cancelCountEl.textContent = String(cancelledBookings.length);
 
       const btnAct = document.getElementById('btnPipeTabActive');
+      const btnComp = document.getElementById('btnPipeTabCompleted');
       const btnCan = document.getElementById('btnPipeTabCancelled');
       if (btnAct && btnCan) {
         btnAct.className = pipelineMode === 'active'
           ? 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-xs transition'
           : 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+        if (btnComp) {
+          btnComp.className = pipelineMode === 'completed'
+            ? 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-emerald-700 shadow-xs transition'
+            : 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+        }
         btnCan.className = pipelineMode === 'cancelled'
           ? 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-rose-700 shadow-xs transition'
           : 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+      }
+      if (pipelineMode === 'completed') {
+        document.getElementById('activeFiltersWrap')?.classList.add('hidden');
+        document.getElementById('cancelledFiltersWrap')?.classList.add('hidden');
+        document.getElementById('pipelineCancelSummaryBar')?.classList.add('hidden');
+        const compContainer = document.getElementById('pipelineContainer');
+        if (compContainer) {
+          const compList = completedBookings;
+          compContainer.innerHTML = compList.length ? compList.map(b => {
+            const phone = String(b.clientPhone || '').replace(/\D/g, '');
+            const reviewMsg = encodeURIComponent(`Hi ${b.clientName}! Thank you for travelling to the Andaman Islands with TryTrabby (${b.id}). We hope you had an unforgettable trip! Could you take 30 seconds to share a quick Google review for our team?`);
+            return `
+              <div class="bg-white rounded-2xl border border-emerald-200 shadow-sm p-4 space-y-2.5 text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">Completed</span>
+                    <span class="ml-1.5 font-bold text-slate-900">${escapeHtml(b.id)} — ${escapeHtml(b.clientName)}</span>
+                    <span class="ml-1.5 text-[11px] text-slate-500">${formatDateShort(b.startDate)}</span>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    ${phone ? `<a href="https://wa.me/${phone.length === 10 ? '91' + phone : phone}?text=${reviewMsg}" target="_blank" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">WhatsApp Review</a>` : ''}
+                    <button type="button" data-v2-reopen-trip="${escapeAttr(b.id)}" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 font-semibold text-slate-700">Reopen Trip</button>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 pt-1.5 border-t border-slate-100">
+                  <label class="font-semibold text-slate-600">NPS (1–5):</label>
+                  <select data-v2-nps="${escapeAttr(b.id)}" class="px-2 py-1 border border-slate-300 rounded-lg bg-white">
+                    <option value="">—</option>${[5,4,3,2,1].map(n => `<option value="${n}" ${String(b.feedbackNps||'')===String(n)?'selected':''}>${n} ★</option>`).join('')}
+                  </select>
+                  <label class="font-semibold text-slate-600 ml-2">Vendor Issue:</label>
+                  <select data-v2-issue="${escapeAttr(b.id)}" class="px-2 py-1 border border-slate-300 rounded-lg bg-white">
+                    ${['None','Hotel','Ferry','Cab','Activity','Other'].map(tag => `<option value="${tag}" ${(b.feedbackIssue||'None')===tag?'selected':''}>${tag}</option>`).join('')}
+                  </select>
+                </div>
+              </div>`;
+          }).join('') : '<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">No completed trips archived yet. Expand any active booking and click <b>Mark Completed</b>.</div>';
+        }
+        return;
       }
 
       const cancelBar = document.getElementById('pipelineCancelSummaryBar');
@@ -1324,6 +1371,7 @@ function getLocalTodayStr() {
                   ${clientDue > 0 ? `<button data-action="wa-remind" data-booking="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-semibold whitespace-nowrap transition">Remind (${formatINR(clientDue)})</button>` : '<span class="px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-200">Client Paid</span>'}
                   ${(currentUser?.role === 'super_admin' || currentUser?.role === 'ops' || (currentUser?.role === 'sales' && booking.salesExec === currentUser.name)) ? `<button data-action="edit-in-sales" data-booking="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold whitespace-nowrap transition"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i> Edit Trip</button>` : ''}
                   ${currentUser?.canEditOps ? `<button data-action="add-ontrip" data-booking="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white hover:bg-amber-50 text-amber-800 border border-amber-300 text-xs font-semibold whitespace-nowrap transition"><i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> On-Trip Add-On</button>` : ''}
+                  ${(currentUser?.role === 'super_admin' || currentUser?.role === 'ops' || currentUser?.canEditOps) ? `<button type="button" data-v2-mark-complete="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-semibold whitespace-nowrap transition"><i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> Mark Completed</button>` : ''}
                   ${currentUser?.canEditOps ? `<button data-action="cancel-trip" data-booking="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold whitespace-nowrap transition"><i data-lucide="x-circle" class="w-3.5 h-3.5"></i> Cancel Trip</button>` : ''}
                   <button data-action="group-wa" data-booking="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold whitespace-nowrap transition">
                     <i data-lucide="message-square-share" class="w-3.5 h-3.5"></i> Group WA
@@ -5743,6 +5791,12 @@ TryTrabby Team`;
 
     document.getElementById('btnPipeTabActive')?.addEventListener('click', () => {
       pipelineMode = 'active';
+      document.getElementById('activeFiltersWrap')?.classList.remove('hidden');
+      renderPipeline();
+      if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } };
+    });
+    document.getElementById('btnPipeTabCompleted')?.addEventListener('click', () => {
+      pipelineMode = 'completed';
       renderPipeline();
       if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } };
     });
@@ -7755,13 +7809,13 @@ TryTrabby Team`;
   }
   window.renderCompletedTab = renderCompletedTab;
 
-  document.getElementById('btnPipeTabCompleted')?.addEventListener('click', renderCompletedTab);
+  // handled natively in renderPipeline
   document.getElementById('btnPipeTabActive')?.addEventListener('click', () => {
-    setPipeTabStyles('btnPipeTabActive');
+    // handled natively in renderPipeline
     document.getElementById('activeFiltersWrap')?.classList.remove('hidden');
   });
   document.getElementById('btnPipeTabCancelled')?.addEventListener('click', () => {
-    setPipeTabStyles('btnPipeTabCancelled');
+    // handled natively in renderPipeline
   });
 
   // Inject "Mark Completed" button into every expanded Active Pipeline booking card
@@ -7797,7 +7851,7 @@ TryTrabby Team`;
   // Re-check for Mark Completed button whenever user expands a card
   document.addEventListener('click', (e) => {
     if (e.target.closest('#pipelineContainer')) {
-      setTimeout(injectMarkCompleteButtons, 60);
+      // button rendered natively in renderPipeline
     }
   });
 
