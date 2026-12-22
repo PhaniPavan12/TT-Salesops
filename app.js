@@ -2025,6 +2025,10 @@ function getLocalTodayStr() {
         document.getElementById('saleClientName').value = _sp.name;
       }
       document.getElementById('saleClientPhone').value = b.clientPhone || '';
+      if (document.getElementById('saleFlightInNo')) document.getElementById('saleFlightInNo').value = b.flightInNo || '';
+      if (document.getElementById('saleFlightInTime')) document.getElementById('saleFlightInTime').value = b.flightInTime || '';
+      if (document.getElementById('saleFlightOutNo')) document.getElementById('saleFlightOutNo').value = b.flightOutNo || '';
+      if (document.getElementById('saleFlightOutTime')) document.getElementById('saleFlightOutTime').value = b.flightOutTime || '';
       document.getElementById('salePackageTitle').value = cleanPackageTitleBase(b.packageTitle || '');
       document.getElementById('saleStartDate').value = b.startDate || TODAY;
       const nights = b.nights || 5;
@@ -4006,6 +4010,13 @@ ${url}`;
         document.getElementById('editVendorDate').onchange = ev => {
           document.getElementById('editVendorBalDate').value = v.type === 'ferry' ? v.advanceDueDate : addDays(ev.target.value, -1);
         };
+        if (typeof window.injectEditVendorStructuredFields === 'function') window.injectEditVendorStructuredFields();
+        if (document.getElementById('evVessel')) document.getElementById('evVessel').value = v.vessel || '';
+        if (document.getElementById('evPnr')) document.getElementById('evPnr').value = v.pnr || '';
+        if (document.getElementById('evSlot')) document.getElementById('evSlot').value = v.slot || '';
+        if (document.getElementById('evRoomCategory')) document.getElementById('evRoomCategory').value = v.roomCategory || '';
+        if (document.getElementById('evMealPlan')) document.getElementById('evMealPlan').value = v.mealPlan || '';
+        if (document.getElementById('evIsDelayed')) document.getElementById('evIsDelayed').checked = Boolean(v.isDelayed);
         pendingReverseTxnKey = null;
         renderEditVendorPayments(b, v);
         document.getElementById('modalEditVendor').classList.remove('hidden');
@@ -4713,6 +4724,12 @@ TryTrabby Team`;
           id: prev ? prev.id : ('V-' + Date.now() + '-' + idx),
           type: d.type,
           isOnTrip: Boolean(prev?.isOnTrip),
+          vessel: prev?.vessel || '',
+          pnr: prev?.pnr || '',
+          slot: prev?.slot || '',
+          roomCategory: prev?.roomCategory || '',
+          mealPlan: prev?.mealPlan || '',
+          isDelayed: Boolean(prev?.isDelayed),
           paidBy: prev?.paidBy || '',
           name: d.name,
           email: prev?.email || (d.type === 'hotel' ? 'reservations@hotel.com' : d.type === 'ferry' ? 'bookings@ferry.com' : 'ops@trytrabby.com'),
@@ -4774,7 +4791,14 @@ TryTrabby Team`;
         createdAt: existingBooking?.createdAt || TODAY,
         isLegacy: saleIsLegacy,
         status: existingBooking?.status,
+        completedAt: existingBooking?.completedAt,
+        feedbackNps: existingBooking?.feedbackNps,
+        feedbackIssue: existingBooking?.feedbackIssue,
         cancellation: existingBooking?.cancellation,
+        flightInNo: document.getElementById('saleFlightInNo')?.value.trim() || existingBooking?.flightInNo || '',
+        flightInTime: document.getElementById('saleFlightInTime')?.value.trim() || existingBooking?.flightInTime || '',
+        flightOutNo: document.getElementById('saleFlightOutNo')?.value.trim() || existingBooking?.flightOutNo || '',
+        flightOutTime: document.getElementById('saleFlightOutTime')?.value.trim() || existingBooking?.flightOutTime || '',
         vendors
       };
 
@@ -5168,6 +5192,12 @@ TryTrabby Team`;
           sheet.totalCost = v.totalCost;
         }
       }
+      if (document.getElementById('evVessel')) v.vessel = document.getElementById('evVessel').value;
+      if (document.getElementById('evPnr')) v.pnr = document.getElementById('evPnr').value.trim();
+      if (document.getElementById('evSlot')) v.slot = document.getElementById('evSlot').value.trim();
+      if (document.getElementById('evRoomCategory')) v.roomCategory = document.getElementById('evRoomCategory').value.trim();
+      if (document.getElementById('evMealPlan')) v.mealPlan = document.getElementById('evMealPlan').value;
+      if (document.getElementById('evIsDelayed')) v.isDelayed = Boolean(document.getElementById('evIsDelayed').checked);
       v.balanceDueDate = v.type === 'ferry' ? v.advanceDueDate : addDays(v.checkIn, -1);
       if (v.paidAmount >= v.totalCost && v.totalCost > 0) v.status = 'settled';
       recordAudit('Vendor Edited', `Updated ${v.name} (Cost: ${formatINR(v.totalCost)}, Charged: ${formatINR(v.chargedAmount)})`, b.id);
@@ -5310,10 +5340,11 @@ TryTrabby Team`;
         sellingApplied: cabCharged > 0,
         totalCost: 0
       };
+      if (typeof window.ensureCabSheetSecurity === 'function') window.ensureCabSheetSecurity(sheet);
       state.cabSheets.unshift(sheet);
       saveState();
       if (sbClient) {
-        try { sbClient.from('trytrabby_cab_forms').upsert({ id: sheet.id, booking_id: sheet.bookingId, data: sheet, updated_at: new Date().toISOString() }).then(() => {}, () => {}); } catch (err) { console.warn('SalesOps:', err?.message || err); }
+        try { sbClient.from('trytrabby_cab_forms').upsert({ id: sheet.id, booking_id: sheet.bookingId, data: sheet, expires_at: sheet.expiresAt || null, pin_code: sheet.pinCode || null, is_locked: !!sheet.isLocked, updated_at: new Date().toISOString() }).then(() => {}, () => {}); } catch (err) { console.warn('SalesOps:', err?.message || err); }
       }
       e.target.reset();
       syncCabLegacyUI();
@@ -7648,6 +7679,7 @@ TryTrabby Team`;
 
   // --- 3. Structured Ferry / Hotel Fields inside #modalEditVendor ---
   function injectEditVendorStructuredFields() {
+    window.injectEditVendorStructuredFields = injectEditVendorStructuredFields;
     const form = document.querySelector('#modalEditVendor form') || document.getElementById('modalEditVendor');
     if (!form || document.getElementById('v2VendorStructuredWrap')) return;
     const wrap = document.createElement('div');
@@ -7780,6 +7812,9 @@ TryTrabby Team`;
           createdAt: new Date().toISOString(),
         };
         state.imprestEntries.unshift(entry);
+        if (typeof sbClient !== 'undefined' && sbClient) {
+          try { sbClient.from('imprest_entries').upsert({ id: entry.id, coordinator: entry.coordinator, entry_type: entry.entryType, amount: entry.amount, entry_date: entry.date, approval_status: entry.approvalStatus, notes: entry.notes, data: entry }).then(() => {}, () => {}); } catch (_) {}
+        }
         if (typeof recordAudit === 'function') recordAudit('Imprest Entry Added', `${entry.coordinator} ${entry.entryType} ₹${entry.amount} (${entry.notes})`, '');
         if (typeof saveState === 'function') saveState();
         renderImprestLedger();
@@ -7799,6 +7834,9 @@ TryTrabby Team`;
     if (!en) return;
     en.approvalStatus = appBtn ? 'approved' : 'rejected';
     en.approvedBy = currentUser?.name || 'Admin';
+    if (typeof sbClient !== 'undefined' && sbClient) {
+      try { sbClient.from('imprest_entries').update({ approval_status: en.approvalStatus, approved_by: en.approvedBy, data: en }).eq('id', en.id).then(() => {}, () => {}); } catch (_) {}
+    }
     if (typeof recordAudit === 'function') recordAudit(`Imprest ${en.approvalStatus}`, `${en.coordinator} ₹${en.amount}`, '');
     if (typeof saveState === 'function') saveState();
     renderImprestLedger();
@@ -8093,34 +8131,6 @@ TryTrabby Team`;
     renderStaffProfiles();
   });
 
-  document.getElementById('btnMigrateToV2Tables')?.addEventListener('click', async () => {
-    const st = document.getElementById('v2BackupStatus');
-    if (st) st.classList.remove('hidden');
-    if (currentUser?.role !== 'super_admin') { if (st) st.textContent = 'Super Admin access required.'; return; }
-    if (typeof sbClient === 'undefined' || !sbClient) { if (st) st.textContent = 'Supabase client not connected.'; return; }
-    if (st) st.textContent = 'Migrating records into normalized tables...';
-    try {
-      const bookings = (state.bookings || []).map(b => ({
-        id: b.id, status: b.status || 'active', client_name: b.clientName || '', client_phone: b.clientPhone || '',
-        start_date: b.startDate || null, end_date: b.endDate || null, is_legacy: !!b.isLegacy,
-        sales_owner: b.salesOwner || '', package_total: Number(b.totalPackagePrice || b.packageTotal || 0), data: b
-      }));
-      if (bookings.length) await sbClient.from('bookings').upsert(bookings);
-      const staff = (state.staffProfiles || []).map(s => ({ id: s.id, full_name: s.full_name, email: s.email, role: s.role, is_active: !!s.is_active }));
-      if (staff.length) await sbClient.from('staff_profiles').upsert(staff);
-      const imprest = (state.imprestEntries || []).map(i => ({
-        id: i.id, coordinator: i.coordinator || '', entry_type: i.entryType || 'spent',
-        amount: Number(i.amount) || 0, entry_date: i.date || new Date().toISOString().slice(0, 10),
-        approval_status: i.approvalStatus || 'pending', notes: i.notes || '', data: i
-      }));
-      if (imprest.length) await sbClient.from('imprest_entries').upsert(imprest);
-      state.v2Meta.normalizedMigratedAt = new Date().toISOString();
-      if (typeof saveState === 'function') saveState();
-      if (st) st.innerHTML = `Migrated cleanly: <b>${bookings.length}</b> bookings, <b>${staff.length}</b> staff, <b>${imprest.length}</b> imprest rows. Legacy JSON backup kept intact.`;
-    } catch (err) {
-      if (st) st.textContent = 'Migration error (confirm supabase_migration_v2.sql was run): ' + (err?.message || err);
-    }
-  });
 
   document.getElementById('btnRunCloudBackup')?.addEventListener('click', async () => {
     const st = document.getElementById('v2BackupStatus');
@@ -8171,8 +8181,17 @@ TryTrabby Team`;
     }
   });
 
-  document.getElementById('btnExportAuditCsv')?.addEventListener('click', () => {
-    const logs = state?.auditLog || [];
+  document.getElementById('btnExportAuditCsv')?.addEventListener('click', async () => {
+    let logs = [];
+    if (typeof sbClient !== 'undefined' && sbClient) {
+      try {
+        const { data, error } = await sbClient.from('audit_logs').select('created_at, actor_name, actor_role, action, booking_id, detail').order('created_at', { ascending: false }).limit(5000);
+        if (!error && Array.isArray(data) && data.length > 0) {
+          logs = data.map(r => ({ when: r.created_at, by: `${r.actor_name}${r.actor_role ? ' (' + r.actor_role + ')' : ''}`, action: r.action, bookingId: r.booking_id || '', detail: r.detail || '' }));
+        }
+      } catch (_) {}
+    }
+    if (!logs.length) logs = state?.auditLog || [];
     const header = ['Timestamp', 'Actor', 'Action', 'Booking ID', 'Detail'];
     const csv = [header.join(',')].concat(logs.map(l => [
       JSON.stringify(l.when || ''), JSON.stringify(l.by || l.actor || ''),
@@ -8183,6 +8202,7 @@ TryTrabby Team`;
     a.href = URL.createObjectURL(blob);
     a.download = `trytrabby-audit-log-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
+    if (typeof showToast === 'function') showToast(`Exported ${logs.length} audit log rows!`);
   });
 
   // Mirror every recordAudit() into unlimited append-only Supabase audit_logs table
