@@ -7832,7 +7832,17 @@ TryTrabby Team`;
       let errMsg = '';
       if (typeof sbClient !== 'undefined' && sbClient && sbClient.functions && typeof sbClient.functions.invoke === 'function') {
         const { data: fnData, error: fnErr } = await sbClient.functions.invoke('salesops-backup', { method: 'POST' });
-        if (fnErr) errMsg = fnErr.message || String(fnErr);
+        if (fnErr) {
+          errMsg = fnErr.message || String(fnErr);
+          try {
+            if (fnErr.context && typeof fnErr.context.json === 'function') {
+              const ctxBody = await fnErr.context.json();
+              if (ctxBody && (ctxBody.error || ctxBody.message)) {
+                errMsg = `${ctxBody.stage ? '[' + ctxBody.stage + '] ' : ''}${ctxBody.error || ctxBody.message}`;
+              }
+            }
+          } catch (_) {}
+        }
         else data = fnData;
       } else {
         const baseUrl = (typeof SUPABASE_URL !== 'undefined' && SUPABASE_URL) ? SUPABASE_URL : (localStorage.getItem('trytrabby_sb_url') || 'https://dfnjqifpvendfcwwtynz.supabase.co');
