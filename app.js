@@ -7704,9 +7704,26 @@ TryTrabby Team`;
     if (cEl) cEl.textContent = String((state?.bookings || []).filter(b => b.status === 'completed').length);
   }
 
-  document.getElementById('btnPipeTabCompleted')?.addEventListener('click', () => {
-    const list = document.getElementById('pipelineList');
+  function setPipeTabStyles(activeId) {
+    ['btnPipeTabActive', 'btnPipeTabCompleted', 'btnPipeTabCancelled'].forEach(id => {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+      if (id === activeId) {
+        btn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-xs transition';
+      } else {
+        btn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+      }
+    });
+  }
+
+  function renderCompletedTab() {
+    const list = document.getElementById('pipelineContainer');
     if (!list) return;
+    setPipeTabStyles('btnPipeTabCompleted');
+    document.getElementById('activeFiltersWrap')?.classList.add('hidden');
+    document.getElementById('cancelledFiltersWrap')?.classList.add('hidden');
+    document.getElementById('pipelineCancelSummaryBar')?.classList.add('hidden');
+
     const completed = (state?.bookings || []).filter(b => b.status === 'completed');
     list.innerHTML = completed.length ? completed.map(b => {
       const phone = String(b.clientPhone || '').replace(/\D/g, '');
@@ -7734,7 +7751,54 @@ TryTrabby Team`;
             </select>
           </div>
         </div>`;
-    }).join('') : '<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">No completed trips archived yet.</div>';
+    }).join('') : '<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">No completed trips archived yet. Expand any active booking and click <b>Mark Completed</b>.</div>';
+  }
+  window.renderCompletedTab = renderCompletedTab;
+
+  document.getElementById('btnPipeTabCompleted')?.addEventListener('click', renderCompletedTab);
+  document.getElementById('btnPipeTabActive')?.addEventListener('click', () => {
+    setPipeTabStyles('btnPipeTabActive');
+    document.getElementById('activeFiltersWrap')?.classList.remove('hidden');
+  });
+  document.getElementById('btnPipeTabCancelled')?.addEventListener('click', () => {
+    setPipeTabStyles('btnPipeTabCancelled');
+  });
+
+  // Inject "Mark Completed" button into every expanded Active Pipeline booking card
+  function injectMarkCompleteButtons() {
+    document.querySelectorAll('#pipelineContainer button[data-action="cancel-trip"], #pipelineContainer button[onclick*="cancelTrip"]').forEach(btn => {
+      const bar = btn.parentElement;
+      if (!bar || bar.querySelector('[data-v2-mark-complete]')) return;
+      const bId = btn.dataset.id || btn.dataset.bookingId || (btn.getAttribute('onclick') || '').match(/'([^']+)'/)?.[1];
+      if (!bId) return;
+      const b = (state?.bookings || []).find(x => x.id === bId);
+      if (!b || b.status === 'cancelled' || b.status === 'completed') return;
+      const mk = document.createElement('button');
+      mk.type = 'button';
+      mk.dataset.v2MarkComplete = bId;
+      mk.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-[11px] font-semibold text-emerald-800 transition';
+      mk.textContent = 'Mark Completed';
+      bar.insertBefore(mk, btn);
+    });
+  }
+  document.addEventListener('click', (e) => {
+    const mk = e.target.closest('[data-v2-mark-complete]');
+    if (!mk) return;
+    const b = (state?.bookings || []).find(x => x.id === mk.dataset.v2MarkComplete);
+    if (!b) return;
+    b.status = 'completed';
+    b.completedAt = new Date().toISOString();
+    if (typeof recordAudit === 'function') recordAudit('Trip Completed', `${b.id} moved to Completed Pipeline`, b.id);
+    if (typeof saveState === 'function') saveState();
+    if (typeof renderPipeline === 'function') renderPipeline();
+    updatePipelineCountsV2();
+    if (typeof showToast === 'function') showToast(`${b.id} marked Completed!`);
+  });
+  // Re-check for Mark Completed button whenever user expands a card
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('#pipelineContainer')) {
+      setTimeout(injectMarkCompleteButtons, 60);
+    }
   });
 
   document.addEventListener('change', (e) => {
