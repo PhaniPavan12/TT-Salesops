@@ -7828,17 +7828,37 @@ TryTrabby Team`;
     const st = document.getElementById('v2MigrationStatus');
     if (st) st.textContent = 'Running off-site snapshot via salesops-backup...';
     try {
-      const url = `${(typeof SUPABASE_URL !== 'undefined' ? SUPABASE_URL : 'https://dfnjqifpvendfcwwtynz.supabase.co')}/functions/v1/salesops-backup`;
-      const resp = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' } });
-      const data = await resp.json();
+      let data = null;
+      let errMsg = '';
+      if (typeof sbClient !== 'undefined' && sbClient && sbClient.functions && typeof sbClient.functions.invoke === 'function') {
+        const { data: fnData, error: fnErr } = await sbClient.functions.invoke('salesops-backup', { method: 'POST' });
+        if (fnErr) errMsg = fnErr.message || String(fnErr);
+        else data = fnData;
+      } else {
+        const baseUrl = (typeof SUPABASE_URL !== 'undefined' && SUPABASE_URL) ? SUPABASE_URL : (localStorage.getItem('trytrabby_sb_url') || 'https://dfnjqifpvendfcwwtynz.supabase.co');
+        const anonKey = (typeof SUPABASE_ANON_KEY !== 'undefined' && SUPABASE_ANON_KEY) ? SUPABASE_ANON_KEY : (localStorage.getItem('trytrabby_sb_key') || '');
+        const headers = { 'Content-Type': 'application/json' };
+        if (anonKey) {
+          headers['apikey'] = anonKey;
+          headers['Authorization'] = `Bearer ${anonKey}`;
+        }
+        const resp = await fetch(`${baseUrl}/functions/v1/salesops-backup`, { method: 'POST', headers });
+        const rawText = await resp.text();
+        try { data = JSON.parse(rawText); } catch (_) { data = { raw: rawText }; }
+        if (!resp.ok && !errMsg) {
+          errMsg = data?.error || data?.message || data?.msg || `HTTP ${resp.status}: ${resp.statusText}`;
+        }
+      }
       if (data && data.ok) {
         state.v2Meta.lastCloudBackupAt = new Date().toISOString();
+        if (typeof saveState === 'function') saveState();
         if (st) st.innerHTML = `Backup saved: <b>${data.filename}</b> (pruned ${data.pruned || 0} old snapshots).`;
       } else {
-        if (st) st.textContent = 'Backup response: ' + (data?.error || 'Deploy salesops-backup Edge Function first.');
+        const detail = errMsg || data?.error || data?.message || data?.msg || 'Unknown response from salesops-backup';
+        if (st) st.textContent = `Backup error: ${detail} (Tip: In Supabase → Edge Functions → salesops-backup → Settings, turn OFF "Verify JWT with legacy secret" if using anon key.)`;
       }
     } catch (err) {
-      if (st) st.textContent = 'Backup call failed (confirm salesops-backup Edge Function is deployed): ' + (err?.message || err);
+      if (st) st.textContent = 'Backup call failed: ' + (err?.message || err);
     }
   });
 
