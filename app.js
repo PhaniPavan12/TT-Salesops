@@ -2412,6 +2412,7 @@ function getLocalTodayStr() {
           </td>
         </tr>
       `; }).join('');
+      if (window.lucide && typeof window.lucide.createIcons === 'function') { try { window.lucide.createIcons(); } catch (e) {} }
     }
 
     function downloadVendorReportCsv(vendorOverride) {
@@ -5623,25 +5624,70 @@ TryTrabby Team`;
       }
 
       document.getElementById('btnVpAddExtra').addEventListener('click', () => addVpExtraRow());
-      document.getElementById('btnVpSaveDraft').addEventListener('click', () => {
+      async function persistVpSheetToCloud(updated) {
+        if (!sbClient) return { ok: true };
+        try {
+          const { data: rpcRes, error: rpcErr } = await sbClient.rpc('submit_cab_form_secure', {
+            p_id: updated.id,
+            p_pin: window.__VP_UNLOCKED_PIN__ || '',
+            p_payload: updated
+          });
+          if (!rpcErr && (!rpcRes || rpcRes.ok !== false)) {
+            return { ok: true };
+          }
+          const reason = rpcRes?.error || rpcErr?.message || '';
+          if (reason === 'locked' || reason === 'expired' || reason === 'invalid_pin') {
+            return { ok: false, message: `Cannot save (${reason}). Please ask TryTrabby Ops to reopen or verify the link.` };
+          }
+          // Authenticated staff fallback inside the app
+          if (currentUser) {
+            const { error: upErr } = await sbClient.from('trytrabby_cab_forms').upsert({
+              id: updated.id,
+              booking_id: updated.bookingId,
+              data: updated,
+              expires_at: updated.expiresAt || null,
+              pin_code: updated.pinCode || null,
+              is_locked: !!updated.isLocked,
+              updated_at: new Date().toISOString()
+            });
+            if (!upErr) return { ok: true };
+            return { ok: false, message: upErr.message || 'Could not save cab form to cloud.' };
+          }
+          return { ok: false, message: reason || 'Could not save cab form. Please check your connection and try again.' };
+        } catch (err) {
+          return { ok: false, message: err?.message || 'Network error while saving cab form.' };
+        }
+      }
+
+      document.getElementById('btnVpSaveDraft').addEventListener('click', async () => {
+        const btn = document.getElementById('btnVpSaveDraft');
         const updated = collectVpSheet(false);
-        if (sbClient) {
-          try { sbClient.rpc('submit_cab_form_secure', { p_id: updated.id, p_pin: window.__VP_UNLOCKED_PIN__ || '', p_payload: updated }).then(({ error: subErr }) => { if (subErr) sbClient.from('trytrabby_cab_forms').upsert({ id: updated.id, booking_id: updated.bookingId, data: updated, updated_at: new Date().toISOString() }).then(() => {}, () => {}); }, () => {}); } catch (err) { console.warn('SalesOps:', err?.message || err); }
+        btn.disabled = true;
+        const res = await persistVpSheetToCloud(updated);
+        btn.disabled = false;
+        if (!res.ok) {
+          showToast('Save failed: ' + res.message);
+          return;
         }
         const resumeUrl = getCabShareUrl(updated);
         document.getElementById('vpResumeLinkInput').value = resumeUrl;
         document.getElementById('vpDraftSavedBox').classList.remove('hidden');
-        showToast('Draft saved.');
+        showToast('Draft saved to cloud.');
       });
       document.getElementById('btnCopyVpResume').addEventListener('click', () => {
         const inp = document.getElementById('vpResumeLinkInput');
         copyTextSafely(inp.value, inp);
         showToast('Resume link copied!');
       });
-      document.getElementById('btnVpSubmitPay').addEventListener('click', () => {
+      document.getElementById('btnVpSubmitPay').addEventListener('click', async () => {
+        const btn = document.getElementById('btnVpSubmitPay');
         const updated = collectVpSheet(true);
-        if (sbClient) {
-          try { sbClient.rpc('submit_cab_form_secure', { p_id: updated.id, p_pin: window.__VP_UNLOCKED_PIN__ || '', p_payload: updated }).then(({ error: subErr }) => { if (subErr) sbClient.from('trytrabby_cab_forms').upsert({ id: updated.id, booking_id: updated.bookingId, data: updated, updated_at: new Date().toISOString() }).then(() => {}, () => {}); }, () => {}); } catch (err) { console.warn('SalesOps:', err?.message || err); }
+        btn.disabled = true;
+        const res = await persistVpSheetToCloud(updated);
+        btn.disabled = false;
+        if (!res.ok) {
+          showToast('Submit failed: ' + res.message);
+          return;
         }
         const base = window.location.href.split('?')[0].split('#')[0];
         const payload = btoa(unescape(encodeURIComponent(JSON.stringify(updated))));
@@ -5651,6 +5697,7 @@ TryTrabby Team`;
         document.getElementById('vpSubmittedMeta').textContent = `Total Bill: ${formatINR(updated.totalCost)} • Clearance Due By: ${formatDateShort(updated.dueBy)} (3-Day SLA)`;
         document.getElementById('vpFormBody').classList.add('hidden');
         document.getElementById('vpSubmittedBody').classList.remove('hidden');
+        showToast('Cab bill submitted successfully.');
       });
       if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } };
     }
@@ -8003,7 +8050,7 @@ TryTrabby Team`;
         };
         state.imprestEntries.unshift(entry);
         if (typeof sbClient !== 'undefined' && sbClient) {
-          try { sbClient.from('imprest_entries').upsert({ id: entry.id, coordinator: entry.coordinator, entry_type: entry.entryType, amount: entry.amount, entry_date: entry.date, approval_status: entry.approvalStatus, notes: entry.notes, data: entry }).then(() => {}, () => {}); } catch (_) {}
+          try { if (currentUser) sbClient.from('imprest_entries').upsert({ id: entry.id, coordinator: entry.coordinator, entry_type: entry.entryType, amount: entry.amount, entry_date: entry.date, approval_status: entry.approvalStatus, notes: entry.notes, data: entry }).then(() => {}, () => {}); } catch (_) {}
         }
         if (typeof recordAudit === 'function') recordAudit('Imprest Entry Added', `${entry.coordinator} ${entry.entryType} ₹${entry.amount} (${entry.notes})`, '');
         if (typeof saveState === 'function') saveState();
@@ -8025,7 +8072,7 @@ TryTrabby Team`;
     en.approvalStatus = appBtn ? 'approved' : 'rejected';
     en.approvedBy = currentUser?.name || 'Admin';
     if (typeof sbClient !== 'undefined' && sbClient) {
-      try { sbClient.from('imprest_entries').update({ approval_status: en.approvalStatus, approved_by: en.approvedBy, data: en }).eq('id', en.id).then(() => {}, () => {}); } catch (_) {}
+      try { if (currentUser) sbClient.from('imprest_entries').update({ approval_status: en.approvalStatus, approved_by: en.approvedBy, data: en }).eq('id', en.id).then(() => {}, () => {}); } catch (_) {}
     }
     if (typeof recordAudit === 'function') recordAudit(`Imprest ${en.approvalStatus}`, `${en.coordinator} ₹${en.amount}`, '');
     if (typeof saveState === 'function') saveState();
@@ -8169,7 +8216,14 @@ TryTrabby Team`;
     if (!(await hasValidCloudSession())) return;
     try {
       const { data, error } = await sbClient.from('staff_profiles').select('*').order('full_name');
-      if (!error && Array.isArray(data) && data.length > 0) {
+      if (error) {
+        if (error.code === '42501' || /permission denied|row-level security/i.test(error.message || '')) {
+          _v2StaffSyncedOnce = true;
+          console.warn('SalesOps staff_profiles access denied (run GRANT SQL once):', error.message);
+        }
+        return;
+      }
+      if (Array.isArray(data) && data.length > 0) {
         state.staffProfiles = data;
         _v2StaffSyncedOnce = true;
         renderStaffProfiles();
@@ -8403,7 +8457,7 @@ TryTrabby Team`;
       const res = window.__ORIG_RECORD_AUDIT__(action, detail, bookingId);
       try {
         if (typeof sbClient !== 'undefined' && sbClient && currentUser) {
-          sbClient.from('audit_logs').insert({
+          if (currentUser) sbClient.from('audit_logs').insert({
             actor_name: currentUser.name || 'Staff',
             actor_role: currentUser.role || '',
             action: String(action || ''),
