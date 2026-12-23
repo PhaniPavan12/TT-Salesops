@@ -597,6 +597,7 @@ function getLocalTodayStr() {
     }
 
     function applyRolePermissions() {
+      updateDashboardGreeting();
       const user = currentUser || TEAM_DIRECTORY['Rishab Kumar Nandi'];
       document.getElementById('hdrUserName').textContent = user.name;
       document.getElementById('hdrUserRole').textContent = user.roleLabel;
@@ -6258,6 +6259,68 @@ TryTrabby Team`;
       renderAll();
     });
 
+
+    // === Time-Based Greeting & Login Portal Helpers (IST) ===
+    function getTimeBasedGreeting() {
+      const now = new Date();
+      let hour = now.getHours();
+      let dateStr = '';
+      try {
+        hour = parseInt(new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', hour12: false }).format(now), 10);
+        dateStr = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now);
+      } catch (e) {
+        dateStr = now.toDateString();
+      }
+      if (hour >= 5 && hour < 12) return { salutation: 'Good morning', icon: '🌅', dateStr };
+      if (hour >= 12 && hour < 17) return { salutation: 'Good afternoon', icon: '☀️', dateStr };
+      if (hour >= 17 && hour < 21) return { salutation: 'Good evening', icon: '🌇', dateStr };
+      return { salutation: 'Good night', icon: '🌙', dateStr };
+    }
+
+    function updateDashboardGreeting() {
+      const textEl = document.getElementById('welcomeGreetingText');
+      const metaEl = document.getElementById('welcomeGreetingMeta');
+      const iconEl = document.getElementById('welcomeGreetingIcon');
+      const roleEl = document.getElementById('welcomeRolePill');
+      if (!textEl || !currentUser) return;
+      const g = getTimeBasedGreeting();
+      textEl.textContent = `${g.salutation}, ${currentUser.name}`;
+      if (metaEl) metaEl.textContent = `${g.dateStr} • Sri Vijaya Puram`;
+      if (iconEl) iconEl.textContent = g.icon;
+      if (roleEl) roleEl.textContent = currentUser.roleLabel || 'Staff';
+    }
+
+    function updateLoginISTClock() {
+      try {
+        const timeStr = new Date().toLocaleTimeString('en-IN', {
+          timeZone: 'Asia/Kolkata',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: true
+        });
+        const dEl = document.getElementById('istClockDesktop');
+        const mEl = document.getElementById('istClockMobile');
+        if (dEl) dEl.textContent = `${timeStr} IST`;
+        if (mEl) mEl.textContent = `${timeStr} IST`;
+      } catch (e) {}
+    }
+
+    function setLoginSubmitLoading(btnId, loading) {
+      const btn = document.getElementById(btnId);
+      if (!btn) return;
+      btn.disabled = Boolean(loading);
+      const label = btn.querySelector('.tt-btn-label');
+      const arrow = btn.querySelector('.tt-btn-arrow');
+      const spinner = btn.querySelector('.tt-btn-spinner');
+      if (label) label.textContent = loading ? 'Signing in…' : 'Sign In to SalesOps';
+      if (arrow) arrow.classList.toggle('hidden', Boolean(loading));
+      if (spinner) spinner.classList.toggle('hidden', !loading);
+    }
+
+    updateLoginISTClock();
+    setInterval(updateLoginISTClock, 30000);
+    setInterval(updateDashboardGreeting, 60000);
+
     // Role Login & Cloud Sync Listeners
     function openStaffLoginModal() {
       const cfg = getSbConfig();
@@ -6268,18 +6331,88 @@ TryTrabby Team`;
       document.getElementById('localLoginErrMsg').classList.add('hidden');
       document.getElementById('localLoginPin').value = '';
       document.getElementById('loginPassword').value = '';
+      document.getElementById('loginPassword').type = 'password';
+      document.getElementById('localLoginPin').type = 'password';
+      document.querySelectorAll('.login-eye-btn').forEach(btn => {
+        const openIcon = btn.querySelector('[data-eye-open]');
+        const closedIcon = btn.querySelector('[data-eye-closed]');
+        if (openIcon) openIcon.classList.remove('hidden');
+        if (closedIcon) closedIcon.classList.add('hidden');
+        btn.setAttribute('aria-label', btn.dataset.target === 'localLoginPin' ? 'Show passcode' : 'Show password');
+      });
       document.getElementById('loginBrandLogo').src = document.getElementById('appBrandLogo').src;
-      document.getElementById('modalStaffLogin').classList.remove('hidden');
+      const loginModal = document.getElementById('modalStaffLogin');
+      loginModal.classList.remove('hidden', 'tt-logging-in', 'tt-fade-out');
+      const successOverlay = document.getElementById('loginSuccessOverlay');
+      if (successOverlay) successOverlay.classList.add('hidden');
+      setLoginSubmitLoading('btnSbLoginSubmit', false);
+      setLoginSubmitLoading('btnLocalLoginSubmit', false);
+      updateLoginISTClock();
     }
 
-    function completeUserLogin(name) {
+
+    // Show/hide password eye toggles on login portal
+    document.querySelectorAll('.login-eye-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const input = document.getElementById(btn.dataset.target);
+        if (!input) return;
+        const showing = input.type === 'text';
+        input.type = showing ? 'password' : 'text';
+        const openIcon = btn.querySelector('[data-eye-open]');
+        const closedIcon = btn.querySelector('[data-eye-closed]');
+        if (openIcon) openIcon.classList.toggle('hidden', !showing);
+        if (closedIcon) closedIcon.classList.toggle('hidden', showing);
+        const noun = btn.dataset.target === 'localLoginPin' ? 'passcode' : 'password';
+        btn.setAttribute('aria-label', showing ? `Show ${noun}` : `Hide ${noun}`);
+      });
+    });
+
+    function completeUserLogin(name, options) {
       if (!TEAM_DIRECTORY[name]) return;
       currentUser = TEAM_DIRECTORY[name];
       try { localStorage.setItem(ACTIVE_USER_KEY, currentUser.name); } catch (e) { console.warn('SalesOps:', e?.message || e); }
-      document.getElementById('modalStaffLogin').classList.add('hidden');
       applyRolePermissions();
+      updateDashboardGreeting();
       switchTab(currentUser.allowedTabs[0]);
-      showToast(`Signed in as ${currentUser.name} (${currentUser.roleLabel})`);
+
+      const modal = document.getElementById('modalStaffLogin');
+      const overlay = document.getElementById('loginSuccessOverlay');
+      const shouldAnimate = options && options.animate === true && modal && overlay && !modal.classList.contains('hidden');
+
+      if (!shouldAnimate) {
+        if (modal) modal.classList.add('hidden');
+        showToast(`Signed in as ${currentUser.name} (${currentUser.roleLabel})`);
+        return;
+      }
+
+      const g = getTimeBasedGreeting();
+      const sTitle = document.getElementById('loginSuccessTitle');
+      const sSub = document.getElementById('loginSuccessSub');
+      if (sTitle) sTitle.textContent = `${g.salutation}, ${currentUser.name}`;
+      if (sSub) sSub.textContent = 'Opening your SalesOps workspace…';
+
+      // Re-trigger CSS bar/checkmark animations cleanly
+      const bar = document.getElementById('loginSuccessBar');
+      if (bar) {
+        bar.style.animation = 'none';
+        void bar.offsetWidth;
+        bar.style.animation = '';
+      }
+
+      modal.classList.add('tt-logging-in');
+      overlay.classList.remove('hidden');
+
+      setTimeout(() => {
+        modal.classList.add('tt-fade-out');
+        setTimeout(() => {
+          modal.classList.add('hidden');
+          modal.classList.remove('tt-logging-in', 'tt-fade-out');
+          overlay.classList.add('hidden');
+          setLoginSubmitLoading('btnSbLoginSubmit', false);
+          setLoginSubmitLoading('btnLocalLoginSubmit', false);
+          showToast(`Signed in as ${currentUser.name} (${currentUser.roleLabel})`);
+        }, 320);
+      }, 1150);
     }
 
     document.getElementById('formLocalLogin').addEventListener('submit', e => {
@@ -6294,7 +6427,8 @@ TryTrabby Team`;
         errEl.classList.remove('hidden');
         return;
       }
-      completeUserLogin(name);
+      setLoginSubmitLoading('btnLocalLoginSubmit', true);
+      completeUserLogin(name, { animate: true });
     });
 
     function resolveStaffFromSupabaseUser(user, email) {
@@ -6318,28 +6452,32 @@ TryTrabby Team`;
       const password = document.getElementById('loginPassword').value;
       const errEl = document.getElementById('loginErrMsg');
       errEl.classList.add('hidden');
+      setLoginSubmitLoading('btnSbLoginSubmit', true);
       let data, error;
       try {
         ({ data, error } = await sbClient.auth.signInWithPassword({ email, password }));
       } catch (netErr) {
+        setLoginSubmitLoading('btnSbLoginSubmit', false);
         errEl.textContent = 'Connection blocked in preview. Open the live GitHub link to sign in.';
         errEl.classList.remove('hidden');
         return;
       }
       if (error || !data?.user) {
+        setLoginSubmitLoading('btnSbLoginSubmit', false);
         errEl.textContent = error?.message || 'Invalid login credentials';
         errEl.classList.remove('hidden');
         return;
       }
       const matched = resolveStaffFromSupabaseUser(data.user, email);
       if (!matched) {
+        setLoginSubmitLoading('btnSbLoginSubmit', false);
         try { await sbClient.auth.signOut(); } catch (err) { console.warn('SalesOps:', err?.message || err); }
         errEl.textContent = 'Account not authorized for TryTrabby SalesOps';
         errEl.classList.remove('hidden');
         return;
       }
       await pullStateFromCloud();
-      completeUserLogin(matched);
+      completeUserLogin(matched, { animate: true });
     });
 
     ['btnLogoutUser', 'btnMobLogout'].forEach(id => {
