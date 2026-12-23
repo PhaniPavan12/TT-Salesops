@@ -50,3 +50,177 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .on-island-scroll::-webkit-scrollbar-thumb:hover {
   background-color: #94a3b8;
 }
+
+/* ============================================================================
+   TRYTRABBY SALESOPS — MOBILE & TABLET NATIVE POLISH LAYER
+   Desktop (>= 1024px) remains 100% unchanged.
+   ============================================================================ */
+
+/* Global smooth touch feel */
+button, a, select, input {
+  -webkit-tap-highlight-color: transparent;
+}
+button:active {
+  transform: scale(0.98);
+}
+
+/* Mobile & Tablet: Prevent iOS Safari auto-zoom (requires >= 16px inputs) & ensure 44px touch targets */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not(.hdr-date-input),
+  select,
+  textarea {
+    font-size: 16px !important;
+    min-height: 44px;
+    border-radius: 0.75rem;
+  }
+
+  /* Generous clearance below main content so cards never hide behind bottom nav / AI FAB */
+  #internalAppMain {
+    padding-bottom: calc(108px + env(safe-area-inset-bottom)) !important;
+  }
+
+  /* Frosted native-style bottom tab bar */
+  #internalMobileNav {
+    background: rgba(255, 255, 255, 0.92) !important;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-top: 1px solid rgba(226, 232, 240, 0.9) !important;
+    box-shadow: 0 -6px 24px rgba(15, 23, 42, 0.06) !important;
+    padding-top: 4px;
+    padding-bottom: max(8px, env(safe-area-inset-bottom)) !important;
+  }
+  #internalMobileNav button {
+    min-height: 52px;
+    font-size: 11px;
+    gap: 2px;
+  }
+  #internalMobileNav button.nav-tab-active-mob {
+    color: #084c6e !important;
+    font-weight: 700 !important;
+  }
+
+  /* Reposition floating Ask SalesOps AI button cleanly ABOVE mobile bottom nav */
+  #btnAiCopilotFab,
+  button[id*="AiCopilot"] {
+    bottom: calc(74px + env(safe-area-inset-bottom)) !important;
+    left: 12px !important;
+    min-height: 40px;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.24) !important;
+  }
+  #aiCopilotPanel {
+    bottom: calc(122px + env(safe-area-inset-bottom)) !important;
+    max-height: 70dvh !important;
+    border-radius: 1.25rem !important;
+  }
+
+  /* 2. Native Slide-Up Bottom-Sheet Modals on phones (< 640px) */
+  @media (max-width: 639px) {
+    div.fixed.inset-0.z-50 {
+      align-items: flex-end !important;
+      padding: 0 !important;
+    }
+    div.fixed.inset-0.z-50 > div,
+    div.fixed.inset-0.z-50 > form {
+      width: 100% !important;
+      max-width: 100% !important;
+      max-height: 92dvh !important;
+      overflow-y: auto !important;
+      border-radius: 22px 22px 0 0 !important;
+      padding-bottom: max(16px, env(safe-area-inset-bottom)) !important;
+      animation: ttSheetSlideUp 0.22s cubic-bezier(0.22, 1, 0.36, 1) !important;
+      box-shadow: 0 -12px 40px rgba(15, 23, 42, 0.22) !important;
+      position: relative;
+    }
+    div.fixed.inset-0.z-50 > div::before,
+    div.fixed.inset-0.z-50 > form::before {
+      content: "";
+      display: block;
+      width: 40px;
+      height: 4px;
+      border-radius: 9999px;
+      background: #cbd5e1;
+      margin: 8px auto 4px auto;
+    }
+    @keyframes ttSheetSlideUp {
+      from { transform: translateY(32px); opacity: 0.7; }
+      to   { transform: translateY(0);    opacity: 1; }
+    }
+  }
+
+  /* 5a. Swipe-snap horizontal carousel for On-Island Today Board on phones */
+  #onIslandBoardBody {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    gap: 10px !important;
+    padding: 12px !important;
+    scrollbar-width: none;
+  }
+  #onIslandBoardBody::-webkit-scrollbar { display: none; }
+  #onIslandBoardBody > div {
+    flex: 0 0 82vw !important;
+    scroll-snap-align: start;
+  }
+
+  /* 5b. Clean stacked card rows for Imprest & Accounting Ledger tables on mobile */
+  #imprestLedgerSection table thead,
+  #view-accounting table thead {
+    display: none !important;
+  }
+  #imprestLedgerSection table,
+  #imprestLedgerSection table tbody,
+  #imprestLedgerSection table tr,
+  #view-accounting table,
+  #view-accounting table tbody,
+  #view-accounting table tr {
+    display: block !important;
+    width: 100% !important;
+  }
+  #imprestLedgerSection table tbody tr,
+  #view-accounting table tbody tr {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 10px 12px;
+    margin: 8px 10px;
+    width: auto !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  }
+  #imprestLedgerSection table tbody td,
+  #view-accounting table tbody td {
+    display: flex !important;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 0 !important;
+    border: 0 !important;
+    font-size: 13px !important;
+    text-align: right;
+  }
+
+  /* 6. Clean 2-column balanced action bar on expanded Pipeline cards (phones) */
+  #pipelineContainer button[data-action="wa-remind"],
+  #pipelineContainer button[data-action="edit-in-sales"],
+  #pipelineContainer button[data-action="add-ontrip"],
+  #pipelineContainer button[data-v2-mark-complete],
+  #pipelineContainer button[data-action="cancel-trip"],
+  #pipelineContainer button[data-action="group-wa"],
+  #pipelineContainer button[data-action="delete-booking"] {
+    min-height: 40px !important;
+    justify-content: center;
+    flex: 1 1 46% !important;
+    font-size: 12px !important;
+  }
+}
+
+/* Tablet Portrait (768px - 1023px): balanced 2-3 column layout instead of 5 skinny columns */
+@media (min-width: 768px) and (max-width: 1023px) {
+  #onIslandBoardBody {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  #internalAppMain {
+    padding-left: 16px !important;
+    padding-right: 16px !important;
+  }
+}

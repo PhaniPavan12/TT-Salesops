@@ -8252,3 +8252,32 @@ TryTrabby Team`;
     try { injectEditVendorStructuredFields(); } catch (_) {}
   }, 150);
 })();
+
+
+  // --- Mobile More Bottom Sheet (5-tab native navigation) ---
+  (function wireMobileMoreSheet() {
+    const btnMore = document.getElementById('btnMobileMore');
+    const sheet = document.getElementById('modalMobileMore');
+    const btnClose = document.getElementById('closeMobileMore');
+    if (btnMore && sheet) {
+      btnMore.addEventListener('click', () => sheet.classList.remove('hidden'));
+      btnClose?.addEventListener('click', () => sheet.classList.add('hidden'));
+      sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.classList.add('hidden'); });
+      sheet.querySelectorAll('[data-more-tab]').forEach(b => {
+        b.addEventListener('click', () => {
+          sheet.classList.add('hidden');
+          if (typeof switchTab === 'function') switchTab(b.dataset.moreTab);
+          btnMore.classList.add('text-brand-600', 'font-semibold');
+          btnMore.classList.remove('text-slate-500', 'font-medium');
+        });
+      });
+    }
+    document.querySelectorAll('#internalMobileNav button[data-tab]').forEach(b => {
+      b.addEventListener('click', () => {
+        if (btnMore) {
+          btnMore.classList.remove('text-brand-600', 'font-semibold');
+          btnMore.classList.add('text-slate-500', 'font-medium');
+        }
+      });
+    });
+  })();
