@@ -1513,6 +1513,7 @@ function getLocalTodayStr() {
           if (expandedPipelineIds.has(id)) expandedPipelineIds.delete(id);
           else expandedPipelineIds.add(id);
           renderPipeline();
+          if (window.lucide && typeof window.lucide.createIcons === 'function') { try { window.lucide.createIcons(); } catch (e) {} }
         });
       });
 
@@ -3746,6 +3747,8 @@ ${url}`;
           </div>
         </div>
       `).join('');
+      if (typeof enhanceCabCards === 'function') enhanceCabCards();
+      if (window.lucide && typeof window.lucide.createIcons === 'function') { try { window.lucide.createIcons(); } catch (e) {} }
     }
 
     function renderAll() {
@@ -7706,7 +7709,7 @@ TryTrabby Team`;
   function enhanceCabCards() {
     ensureV2State();
     (state.cabSheets || []).forEach(c => ensureCabSheetSecurity(c));
-    document.querySelectorAll('#cabTrackerList > div').forEach((card, idx) => {
+    document.querySelectorAll('#cabSheetsList > div').forEach((card, idx) => {
       if (card.querySelector('.v2-cab-sec-bar')) return;
       const text = card.textContent || '';
       const sheet = (state.cabSheets || []).find(s => s.id && text.includes(s.id));
@@ -7739,6 +7742,13 @@ TryTrabby Team`;
       const sheet = (state.cabSheets || []).find(s => s.id === lockBtn.dataset.v2CabToggleLock);
       if (!sheet) return;
       sheet.isLocked = !sheet.isLocked;
+      sheet.updatedAt = Date.now();
+      if (sbClient && currentUser) {
+        sbClient.from('trytrabby_cab_forms').upsert({ id: sheet.id, booking_id: sheet.bookingId, data: sheet, expires_at: sheet.expiresAt || null, pin_code: sheet.pinCode || null, is_locked: !!sheet.isLocked, updated_at: new Date().toISOString() }).then(({ error }) => {
+          if (error) showToast('Failed to sync lock state: ' + error.message);
+          else showToast(sheet.isLocked ? 'Cab link locked' : 'Cab link unlocked');
+        });
+      }
       if (typeof recordAudit === 'function') recordAudit(sheet.isLocked ? 'Cab Link Locked' : 'Cab Link Unlocked', `${sheet.id}`, sheet.bookingId);
       if (typeof saveState === 'function') saveState();
       if (typeof renderCabs === 'function') renderCabs();
@@ -7752,6 +7762,13 @@ TryTrabby Team`;
       dt.setDate(dt.getDate() + 20);
       sheet.expiresAt = dt.toISOString();
       sheet.isLocked = false;
+      sheet.updatedAt = Date.now();
+      if (sbClient && currentUser) {
+        sbClient.from('trytrabby_cab_forms').upsert({ id: sheet.id, booking_id: sheet.bookingId, data: sheet, expires_at: sheet.expiresAt || null, pin_code: sheet.pinCode || null, is_locked: false, updated_at: new Date().toISOString() }).then(({ error }) => {
+          if (error) showToast('Failed to extend link: ' + error.message);
+          else showToast(`Link reopened until ${formatExpiryShort(sheet.expiresAt)}`);
+        });
+      }
       if (typeof recordAudit === 'function') recordAudit('Cab Link Extended', `${sheet.id} valid until ${formatExpiryShort(sheet.expiresAt)}`, sheet.bookingId);
       if (typeof saveState === 'function') saveState();
       if (typeof renderCabs === 'function') renderCabs();
