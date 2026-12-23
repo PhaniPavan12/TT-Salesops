@@ -310,8 +310,24 @@ function getLocalTodayStr() {
       return Array.from(map.values());
     }
 
+    async function hasValidCloudSession() {
+      if (!sbClient) return false;
+      const cfg = getSbConfig();
+      if (cfg && cfg.requireAuth !== false) {
+        if (!currentUser) return false;
+        try {
+          const { data } = await sbClient.auth.getSession();
+          return Boolean(data && data.session && data.session.user);
+        } catch (e) {
+          return false;
+        }
+      }
+      return Boolean(currentUser);
+    }
+
     async function syncStateToCloud() {
       if (!sbClient) return;
+      if (!(await hasValidCloudSession())) return;
       if (_cloudSyncInFlight) {
         _cloudSyncPending = true;
         return;
@@ -411,6 +427,7 @@ function getLocalTodayStr() {
 
     async function pullStateFromCloud() {
       if (!sbClient) return false;
+      if (!(await hasValidCloudSession())) return false;
       if (_cloudPullInFlight || _cloudSyncInFlight) {
         _cloudPullPending = true;
         return false;
@@ -6484,11 +6501,17 @@ TryTrabby Team`;
         errEl.classList.remove('hidden');
         return;
       }
+      if (TEAM_DIRECTORY[matched]) {
+        currentUser = TEAM_DIRECTORY[matched];
+      }
       try {
         await pullStateFromCloud();
       } catch (pullErr) {
         console.warn('SalesOps cloud pull warning:', pullErr?.message || pullErr);
       }
+      try {
+        await syncStaffProfilesFromCloud(true);
+      } catch (_) {}
       completeUserLogin(matched, { animate: true });
     });
 
@@ -6505,13 +6528,13 @@ TryTrabby Team`;
     if (sbClient) {
       try {
         sbClient.channel('trytrabby-live')
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'trytrabby_app_state' }, () => { pullStateFromCloud(); })
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'trytrabby_cab_forms' }, () => { pullStateFromCloud(); })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'trytrabby_app_state' }, () => { if (currentUser) pullStateFromCloud(); })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'trytrabby_cab_forms' }, () => { if (currentUser) pullStateFromCloud(); })
           .subscribe();
       } catch (e) { console.warn('SalesOps:', e?.message || e); }
-      window.addEventListener('focus', () => { pullStateFromCloud(); });
+      window.addEventListener('focus', () => { if (currentUser) pullStateFromCloud(); });
       document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) pullStateFromCloud();
+        if (!document.hidden && currentUser) pullStateFromCloud();
       });
       setInterval(() => {
         if (!document.hidden && currentUser) pullStateFromCloud();
@@ -6550,7 +6573,7 @@ TryTrabby Team`;
       } else {
         applyRolePermissions();
       }
-      if (sbClient) pullStateFromCloud();
+      if (sbClient && currentUser) pullStateFromCloud();
     })();
 
 
@@ -8126,6 +8149,7 @@ TryTrabby Team`;
   async function syncStaffProfilesFromCloud(force = false) {
     if (_v2StaffSyncedOnce && !force) return;
     if (typeof sbClient === 'undefined' || !sbClient) return;
+    if (!(await hasValidCloudSession())) return;
     try {
       const { data, error } = await sbClient.from('staff_profiles').select('*').order('full_name');
       if (!error && Array.isArray(data) && data.length > 0) {
