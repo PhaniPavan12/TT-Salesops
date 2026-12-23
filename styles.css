@@ -315,3 +315,16 @@ button:active {
 #vendorStandalonePage {
   padding-top: max(12px, env(safe-area-inset-top)) !important;
 }
+
+/* === Compact Mobile On-Island Today Carousel (no giant stretched empty cards) === */
+@media (max-width: 767px) {
+  #onIslandBoardBody {
+    align-items: flex-start !important;
+  }
+  #onIslandBoardBody > div {
+    flex: 0 0 74vw !important;
+    height: auto !important;
+    max-height: 240px !important;
+    overflow-y: auto !important;
+  }
+}
