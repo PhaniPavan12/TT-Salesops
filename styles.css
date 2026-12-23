@@ -330,7 +330,21 @@ button:active {
 }
 
 /* === TryTrabby Live Andaman Lagoon Login & Transition Animation === */
-#modalStaffLogin {
+#modalStaffLogin.hidden {
+  display: none !important;
+}
+
+.tt-success-overlay.hidden,
+#loginSuccessOverlay.hidden {
+  display: none !important;
+}
+
+.tt-btn-spinner.hidden,
+.tt-btn-arrow.hidden {
+  display: none !important;
+}
+
+#modalStaffLogin:not(.hidden) {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -691,7 +705,7 @@ button:active {
 }
 
 /* Sign-In Success Transition Overlay */
-.tt-success-overlay {
+.tt-success-overlay:not(.hidden) {
   position: absolute;
   inset: 0;
   z-index: 30;

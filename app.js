@@ -6340,7 +6340,15 @@ TryTrabby Team`;
         if (closedIcon) closedIcon.classList.add('hidden');
         btn.setAttribute('aria-label', btn.dataset.target === 'localLoginPin' ? 'Show passcode' : 'Show password');
       });
-      document.getElementById('loginBrandLogo').src = document.getElementById('appBrandLogo').src;
+      const appLogoEl = document.getElementById('appBrandLogo');
+      const loginLogoEl = document.getElementById('loginBrandLogo');
+      if (loginLogoEl) {
+        if (appLogoEl && appLogoEl.src && appLogoEl.src.startsWith('data:image')) {
+          loginLogoEl.src = appLogoEl.src;
+        } else {
+          loginLogoEl.src = 'logo.png';
+        }
+      }
       const loginModal = document.getElementById('modalStaffLogin');
       loginModal.classList.remove('hidden', 'tt-logging-in', 'tt-fade-out');
       const successOverlay = document.getElementById('loginSuccessOverlay');
@@ -6476,7 +6484,11 @@ TryTrabby Team`;
         errEl.classList.remove('hidden');
         return;
       }
-      await pullStateFromCloud();
+      try {
+        await pullStateFromCloud();
+      } catch (pullErr) {
+        console.warn('SalesOps cloud pull warning:', pullErr?.message || pullErr);
+      }
       completeUserLogin(matched, { animate: true });
     });
 
