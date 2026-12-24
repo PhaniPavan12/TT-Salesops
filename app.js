@@ -310,7 +310,7 @@ function getLocalTodayStr() {
       return Array.from(map.values());
     }
 
-    const APP_BUILD_VERSION = '1798130259';
+    const APP_BUILD_VERSION = '1798130942';
     const UNSAVED_FLAG_KEY = 'tt_has_unsaved_changes';
     let _hasUnsavedChanges = false;
     try { _hasUnsavedChanges = localStorage.getItem(UNSAVED_FLAG_KEY) === '1'; } catch (_) {}
@@ -6755,36 +6755,57 @@ TryTrabby Team`;
 
     // ==================== SMART AI SUITE (Zero DB Image Storage) ====================
     // Calls Supabase Edge Function 'salesops-ai' when deployed; falls back seamlessly to local deterministic engines.
-    async function callSalesOpsAiEdge(payload) {
+    async function callSalesOpsAiEdge(payload, opts = {}) {
       if (!sbClient || !sbClient.functions || typeof sbClient.functions.invoke !== 'function') {
         return { _error: 'Supabase client not ready.' };
       }
-      try {
-        const { data, error } = await sbClient.functions.invoke('Salesops-ai', { body: payload });
-        if (error) {
-          let detail = error.message || 'Edge Function request failed';
-          try {
-            if (error.context && typeof error.context.json === 'function') {
-              const errBody = await error.context.json();
-              if (errBody && errBody.error) detail = `${error.context.status || ''} ${errBody.error}`.trim();
-              else if (error.context.status) detail = `HTTP ${error.context.status}: ${detail}`;
-            } else if (error.context && typeof error.context.text === 'function') {
-              const txt = await error.context.text();
-              if (txt) detail = txt.slice(0, 200);
-            }
-          } catch (e2) { console.warn('SalesOps:', e2?.message || e2); }
-          console.warn('Salesops-ai invoke error:', detail, error);
-          return { _error: detail };
+      const timeoutMs = Number(opts.timeoutMs) || 15000;
+      const maxRetries = typeof opts.retries === 'number' ? opts.retries : 1;
+      let lastError = 'Edge Function request failed';
+
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        try {
+          const invokePromise = sbClient.functions.invoke('Salesops-ai', { body: payload });
+          const timeoutPromise = new Promise((_, reject) =>
+            setTimeout(() => reject(new Error('Request timed out after ' + Math.round(timeoutMs / 1000) + 's')), timeoutMs)
+          );
+          const { data, error } = await Promise.race([invokePromise, timeoutPromise]);
+          if (error) {
+            let detail = error.message || 'Edge Function request failed';
+            let status = 0;
+            try {
+              if (error.context && typeof error.context.status === 'number') status = error.context.status;
+              if (error.context && typeof error.context.json === 'function') {
+                const errBody = await error.context.json();
+                if (errBody && errBody.error) detail = `${status || ''} ${errBody.error}`.trim();
+                else if (status) detail = `HTTP ${status}: ${detail}`;
+              } else if (error.context && typeof error.context.text === 'function') {
+                const txt = await error.context.text();
+                if (txt) detail = txt.slice(0, 200);
+              }
+            } catch (e2) { console.warn('SalesOps:', e2?.message || e2); }
+            lastError = detail;
+            console.warn(`Salesops-ai invoke error (attempt ${attempt + 1}):`, detail, error);
+            // Don't retry client/config/auth errors
+            if (status >= 400 && status < 500 && status !== 429) return { _error: detail };
+          } else if (data && data.error) {
+            lastError = data.error;
+            console.warn(`Salesops-ai response error (attempt ${attempt + 1}):`, data.error);
+            if (/not set|unsupported|unauthorized/i.test(data.error)) return { _error: data.error };
+          } else if (data) {
+            return data;
+          } else {
+            lastError = 'Empty AI response.';
+          }
+        } catch (e) {
+          lastError = e?.message || 'Network error calling AI.';
+          console.warn(`Salesops-ai exception (attempt ${attempt + 1}):`, e);
         }
-        if (data && data.error) {
-          console.warn('Salesops-ai response error:', data.error);
-          return { _error: data.error };
+        if (attempt < maxRetries) {
+          await new Promise(r => setTimeout(r, 450));
         }
-        return data || { _error: 'Empty AI response.' };
-      } catch (e) {
-        console.warn('Salesops-ai exception:', e);
-        return { _error: e?.message || 'Network error calling AI.' };
       }
+      return { _error: lastError };
     }
 
     function parseReceiptTextLocal(raw) {
@@ -6938,6 +6959,38 @@ TryTrabby Team`;
       });
     }
 
+    async function compressImageToJpegBase64(file, maxWidth = 1200, quality = 0.78) {
+      const objectUrl = URL.createObjectURL(file);
+      try {
+        const img = await new Promise((resolve, reject) => {
+          const el = new Image();
+          el.onload = () => resolve(el);
+          el.onerror = () => reject(new Error('Image decode failed'));
+          el.src = objectUrl;
+        });
+        const srcW = img.naturalWidth || img.width || 1;
+        const srcH = img.naturalHeight || img.height || 1;
+        const maxH = 1600;
+        const scale = Math.min(1, maxWidth / srcW, maxH / srcH);
+        const dstW = Math.max(1, Math.round(srcW * scale));
+        const dstH = Math.max(1, Math.round(srcH * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = dstW;
+        canvas.height = dstH;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('Canvas unavailable');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, dstW, dstH);
+        ctx.drawImage(img, 0, 0, dstW, dstH);
+        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+        const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+        const sizeKB = Math.max(1, Math.round((base64.length * 0.75) / 1024));
+        return { base64, mimeType: 'image/jpeg', sizeKB };
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    }
+
     function checkPayVendorDuplicateWarning() {
       const banner = document.getElementById('payAnomalyBanner');
       if (!banner) return;
@@ -7083,10 +7136,26 @@ TryTrabby Team`;
     async function handleReceiptScan(fileInput, statusEl, target) {
       const file = fileInput?.files?.[0];
       if (!file) return;
-      if (statusEl) { statusEl.classList.remove('hidden'); statusEl.textContent = 'Scanning image in memory (not saved to Supabase)...'; }
+      const startedAt = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+      if (statusEl) { statusEl.classList.remove('hidden'); statusEl.textContent = 'Compressing screenshot…'; }
       try {
-        const b64 = await fileToBase64NoStore(file);
-        const edgeRes = await callSalesOpsAiEdge({ action: 'scan_receipt', imageBase64: b64, mimeType: file.type || 'image/jpeg' });
+        let imgPayload;
+        try {
+          imgPayload = await compressImageToJpegBase64(file, 1200, 0.78);
+        } catch (compErr) {
+          console.warn('Receipt compression fallback:', compErr?.message || compErr);
+          const rawB64 = await fileToBase64NoStore(file);
+          imgPayload = {
+            base64: rawB64,
+            mimeType: file.type || 'image/jpeg',
+            sizeKB: Math.max(1, Math.round((rawB64.length * 0.75) / 1024)),
+          };
+        }
+        if (statusEl) statusEl.textContent = `Reading receipt (${imgPayload.sizeKB} KB)…`;
+        const edgeRes = await callSalesOpsAiEdge(
+          { action: 'scan_receipt', imageBase64: imgPayload.base64, mimeType: imgPayload.mimeType },
+          { timeoutMs: 15000, retries: 1 }
+        );
         if (edgeRes && edgeRes.receipt) {
           const r = edgeRes.receipt;
           if (target === 'pay') {
@@ -7101,7 +7170,9 @@ TryTrabby Team`;
             if (r.ref) document.getElementById('clientReceiptRef').value = r.ref;
             if (r.mode) { document.getElementById('clientReceiptMode').value = r.mode; if (typeof updateClientReceiptGst === 'function') updateClientReceiptGst(); }
           }
-          if (statusEl) statusEl.textContent = 'Extracted & discarded image from memory. Please verify before saving.';
+          const elapsedMs = ((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - startedAt;
+          const secs = Math.max(0.1, elapsedMs / 1000).toFixed(1);
+          if (statusEl) statusEl.textContent = `Extracted in ${secs}s (${imgPayload.sizeKB} KB) — please verify before saving.`;
         } else {
           const reason = edgeRes?._error ? ` (${edgeRes._error})` : '';
           if (statusEl) statusEl.textContent = `Could not scan image${reason} — check Salesops-ai logs/settings or paste SMS text below.`;
