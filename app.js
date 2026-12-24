@@ -310,7 +310,7 @@ function getLocalTodayStr() {
       return Array.from(map.values());
     }
 
-    const APP_BUILD_VERSION = '1798134518';
+    const APP_BUILD_VERSION = '1798135018';
     const UNSAVED_FLAG_KEY = 'tt_has_unsaved_changes';
     let _hasUnsavedChanges = false;
     try { _hasUnsavedChanges = localStorage.getItem(UNSAVED_FLAG_KEY) === '1'; } catch (_) {}
@@ -390,6 +390,7 @@ function getLocalTodayStr() {
       try {
         const u = new URL(window.location.href);
         u.searchParams.set('r', String(Date.now()));
+        if (activeTab) u.hash = '#' + activeTab;
         window.location.replace(u.toString());
       } catch (_) {
         window.location.reload();
@@ -756,6 +757,15 @@ function getLocalTodayStr() {
       if (!user.allowedTabs.includes(activeTab)) {
         activeTab = user.allowedTabs[0];
       }
+    }
+
+    function getPreferredStartTab(user) {
+      const allowed = (user && Array.isArray(user.allowedTabs) && user.allowedTabs.length) ? user.allowedTabs : ['radar'];
+      const hashTab = (window.location.hash || '').replace('#', '').trim();
+      let savedTab = '';
+      try { savedTab = localStorage.getItem('trytrabby_active_tab') || ''; } catch (e) {}
+      const pick = [hashTab, savedTab].find(t => t && allowed.includes(t));
+      return pick || allowed[0];
     }
 
     function switchTab(tabName) {
@@ -6895,11 +6905,7 @@ TryTrabby Team`;
       try { localStorage.setItem(ACTIVE_USER_KEY, currentUser.name); } catch (e) { console.warn('SalesOps:', e?.message || e); }
       applyRolePermissions();
       updateDashboardGreeting();
-      const _hashTab = (window.location.hash || '').replace('#', '').trim();
-      let _savedTab = '';
-      try { _savedTab = localStorage.getItem('trytrabby_active_tab') || ''; } catch (e) {}
-      const _preferredTab = [_hashTab, _savedTab].find(t => t && currentUser.allowedTabs.includes(t));
-      switchTab(_preferredTab || currentUser.allowedTabs[0]);
+      switchTab(getPreferredStartTab(currentUser));
 
       const modal = document.getElementById('modalStaffLogin');
       const overlay = document.getElementById('loginSuccessOverlay');
@@ -7076,6 +7082,7 @@ TryTrabby Team`;
         openStaffLoginModal();
       } else {
         applyRolePermissions();
+        switchTab(getPreferredStartTab(currentUser));
       }
       if (sbClient && currentUser) pullStateFromCloud();
     })();
