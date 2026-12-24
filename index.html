@@ -42,7 +42,7 @@
       }
     };
   </script>
-  <link rel="stylesheet" href="styles.css?v=1798133295" />
+  <link rel="stylesheet" href="styles.css?v=1798133703" />
 </head>
 <body class="min-h-screen flex flex-col overflow-x-hidden">
   <!-- Top Header -->
@@ -2216,27 +2216,36 @@
     <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
     <span>Ask SalesOps AI</span>
   </button>
-  <div id="aiCopilotPanel" class="hidden fixed bottom-28 md:bottom-16 left-4 right-4 sm:right-auto sm:w-[390px] max-h-[75vh] z-50 bg-white rounded-2xl border border-slate-200 shadow-2xl flex flex-col overflow-hidden">
-    <div class="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2">
+  <div id="aiCopilotPanel" class="hidden fixed bottom-24 md:bottom-16 left-3 right-3 sm:left-4 sm:right-auto sm:w-[420px] max-h-[80dvh] z-50 bg-white rounded-2xl border border-slate-200 shadow-2xl flex flex-col overflow-hidden">
+    <div class="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2 shrink-0">
       <div>
-        <div class="text-xs font-bold">SalesOps Smart Assistant</div>
-        <div class="text-[10px] text-slate-300">Live math on your data • 0 images saved to Supabase</div>
+        <div class="text-xs font-bold flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span>SalesOps Smart Assistant</span>
+        </div>
+        <div class="text-[10px] text-slate-300">Powered by Gemini &bull; Live on your TryTrabby data</div>
       </div>
-      <button id="btnCloseAiCopilot" type="button" class="px-2 py-1 text-xs rounded-lg bg-white/10 hover:bg-white/20">Close</button>
+      <div class="flex items-center gap-1.5">
+        <button id="btnClearAiCopilot" type="button" class="px-2 py-1 text-[11px] rounded-lg bg-white/10 hover:bg-white/20">Clear</button>
+        <button id="btnCloseAiCopilot" type="button" class="px-2 py-1 text-[11px] rounded-lg bg-white/10 hover:bg-white/20">Close</button>
+      </div>
     </div>
-    <div class="px-3 py-2 bg-slate-50 border-b border-slate-200 flex flex-wrap gap-1.5">
-      <button type="button" data-ai-prompt="What T-1 hotel balances are due tomorrow?" class="px-2 py-1 rounded-md bg-white border border-slate-200 hover:border-indigo-300 text-[10px] font-semibold text-slate-700">T-1 Due Tomorrow</button>
-      <button type="button" data-ai-prompt="How much did we pay Green Ocean?" class="px-2 py-1 rounded-md bg-white border border-slate-200 hover:border-indigo-300 text-[10px] font-semibold text-slate-700">Green Ocean Spend</button>
-      <button type="button" data-ai-prompt="Run anomaly check" class="px-2 py-1 rounded-md bg-amber-50 border border-amber-200 hover:border-amber-400 text-[10px] font-semibold text-amber-800">Anomaly Check</button>
-      <button type="button" data-ai-prompt="Show cancelled trips with pending refunds" class="px-2 py-1 rounded-md bg-rose-50 border border-rose-200 hover:border-rose-400 text-[10px] font-semibold text-rose-800">Pending Refunds</button>
-      <button type="button" data-ai-prompt="Draft vendor refund follow-up WhatsApp" class="px-2 py-1 rounded-md bg-emerald-50 border border-emerald-200 hover:border-emerald-400 text-[10px] font-semibold text-emerald-800">Draft Refund WA</button>
+    <div class="px-3 py-2 bg-slate-50 border-b border-slate-200 flex gap-1.5 overflow-x-auto shrink-0" style="-webkit-overflow-scrolling:touch;">
+      <button type="button" data-ai-prompt="Give me today's SalesOps briefing: overdue payouts, upcoming T-1 dues, today/tomorrow cab duties, and top guest balances pending." class="shrink-0 px-2.5 py-1 rounded-full bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 text-[10px] font-semibold text-indigo-800">Today's Briefing</button>
+      <button type="button" data-ai-prompt="List all overdue and T-1 vendor balances due soon with booking ID, guest, vendor, amount, and due date." class="shrink-0 px-2.5 py-1 rounded-full bg-white border border-slate-200 hover:border-indigo-300 text-[10px] font-semibold text-slate-700">Overdue &amp; T-1</button>
+      <button type="button" data-ai-prompt="Show all open vendor credit notes and which bookings they came from." class="shrink-0 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-[10px] font-semibold text-emerald-800">Open Credits</button>
+      <button type="button" data-ai-prompt="Show tomorrow's cab movements with guest, island, vendor, pickup time, vehicle, and route." class="shrink-0 px-2.5 py-1 rounded-full bg-white border border-slate-200 hover:border-indigo-300 text-[10px] font-semibold text-slate-700">Tomorrow's Cabs</button>
+      <button type="button" data-ai-prompt="Which guests still have pending balance to pay us? Rank highest first." class="shrink-0 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 hover:bg-amber-100 text-[10px] font-semibold text-amber-800">Guest Balances</button>
+      <button type="button" data-ai-prompt="Give a margin and sales executive performance summary across active bookings." class="shrink-0 px-2.5 py-1 rounded-full bg-white border border-slate-200 hover:border-indigo-300 text-[10px] font-semibold text-slate-700">Margins &amp; Execs</button>
+      <button type="button" data-ai-prompt="Show cancelled trips with pending refunds or recoveries." class="shrink-0 px-2.5 py-1 rounded-full bg-rose-50 border border-rose-200 hover:bg-rose-100 text-[10px] font-semibold text-rose-800">Pending Refunds</button>
+      <button type="button" data-ai-prompt="Draft a polite WhatsApp message following up with our top overdue vendor payment or pending refund using the real booking details." class="shrink-0 px-2.5 py-1 rounded-full bg-teal-50 border border-teal-200 hover:bg-teal-100 text-[10px] font-semibold text-teal-800">Draft WA Follow-Up</button>
     </div>
-    <div id="aiCopilotMessages" class="flex-1 overflow-y-auto p-3 space-y-2.5 text-xs">
-      <div class="bg-slate-100 rounded-xl px-3 py-2 text-slate-700">Ask about vendor payouts, T-1 balances due, margins, pending refunds, tomorrow's cab movements, or click a quick action above.</div>
+    <div id="aiCopilotMessages" class="flex-1 overflow-y-auto p-3 space-y-2.5 text-xs bg-white">
+      <div class="bg-slate-100 rounded-xl px-3 py-2.5 text-slate-700 leading-relaxed">Ask me anything about your bookings, vendor payouts, open credits, margins, cab schedules, or ask me to draft a WhatsApp message. I answer from your live TryTrabby data.</div>
     </div>
-    <form id="formAiCopilot" class="p-2.5 border-t border-slate-200 flex gap-1.5 bg-white">
-      <input id="aiCopilotInput" type="text" placeholder="Ask e.g. Total paid to Makruzz..." class="flex-1 min-w-0 px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-      <button type="submit" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Ask</button>
+    <form id="formAiCopilot" class="p-2.5 border-t border-slate-200 flex gap-1.5 bg-white shrink-0">
+      <input id="aiCopilotInput" type="text" placeholder="Ask anything or say 'Draft WA for...'" class="flex-1 min-w-0 px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+      <button id="btnSendAiCopilot" type="submit" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shrink-0">Ask</button>
     </form>
   </div>
 
@@ -2246,7 +2255,7 @@
     <span id="toastMsg">Saved</span>
   </div>
 
-  <script src="app.js?v=1798133295"></script>
+  <script src="app.js?v=1798133703"></script>
   <!-- Persistent Unsaved / Session-Expired Warning Banner -->
   <div id="ttUnsavedBanner" class="hidden fixed top-0 inset-x-0 z-40 px-3 pt-2 pointer-events-none" style="padding-top: max(8px, env(safe-area-inset-top));">
     <div class="pointer-events-auto max-w-2xl mx-auto flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-2xl bg-amber-600 text-white shadow-xl border border-amber-400/50 text-xs font-semibold">

@@ -310,7 +310,7 @@ function getLocalTodayStr() {
       return Array.from(map.values());
     }
 
-    const APP_BUILD_VERSION = '1798133295';
+    const APP_BUILD_VERSION = '1798133703';
     const UNSAVED_FLAG_KEY = 'tt_has_unsaved_changes';
     let _hasUnsavedChanges = false;
     try { _hasUnsavedChanges = localStorage.getItem(UNSAVED_FLAG_KEY) === '1'; } catch (_) {}
@@ -7423,16 +7423,196 @@ TryTrabby Team`;
       return `Live snapshot: ${activeCnt} active bookings • Collected: ${formatINR(totalCollected)} • Vendor payouts: ${formatINR(totalPaid)}. Try asking about "T-1 due tomorrow", "Green Ocean spend", "pending refunds", or "anomaly check".`;
     }
 
-    function appendCopilotMsg(text, isUser = false) {
+    let aiCopilotHistory = [];
+
+    function renderCopilotMarkdownSafe(raw) {
+      const escaped = String(raw || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+      return escaped
+        .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/(^|\n)[-*]\s+/g, '$1• ');
+    }
+
+    function appendCopilotMsg(text, isUser = false, meta = '') {
       const box = document.getElementById('aiCopilotMessages');
-      if (!box) return;
+      if (!box) return null;
       const div = document.createElement('div');
-      div.className = isUser
-        ? 'ml-8 rounded-xl bg-indigo-600 text-white px-3 py-2 whitespace-pre-line'
-        : 'mr-4 rounded-xl bg-slate-100 text-slate-800 px-3 py-2 whitespace-pre-line';
-      div.textContent = text;
+      if (isUser) {
+        div.className = 'ml-8 rounded-xl bg-indigo-600 text-white px-3 py-2 whitespace-pre-line leading-relaxed';
+        div.textContent = text;
+      } else {
+        div.className = 'mr-3 rounded-xl bg-slate-100 text-slate-800 px-3 py-2.5 space-y-1.5';
+        const body = document.createElement('div');
+        body.className = 'whitespace-pre-line leading-relaxed';
+        body.innerHTML = renderCopilotMarkdownSafe(text);
+        div.appendChild(body);
+        if (meta !== 'loading') {
+          const foot = document.createElement('div');
+          foot.className = 'flex items-center justify-between gap-2 pt-1 border-t border-slate-200/80 text-[10px] text-slate-500';
+          const tag = document.createElement('span');
+          tag.textContent = meta || '';
+          const copyBtn = document.createElement('button');
+          copyBtn.type = 'button';
+          copyBtn.className = 'font-semibold text-indigo-700 hover:underline';
+          copyBtn.textContent = 'Copy';
+          copyBtn.addEventListener('click', () => {
+            copyTextSafely(text);
+            copyBtn.textContent = 'Copied!';
+            setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1500);
+          });
+          foot.appendChild(tag);
+          foot.appendChild(copyBtn);
+          div.appendChild(foot);
+        }
+      }
       box.appendChild(div);
       box.scrollTop = box.scrollHeight;
+      return div;
+    }
+
+    function buildSalesOpsAiContext() {
+      const tomorrow = addDays(TODAY, 1);
+      const bookings = state.bookings || [];
+      const active = bookings.filter(b => b.status !== 'cancelled');
+      const cancelled = bookings.filter(b => b.status === 'cancelled');
+      const ledger = state.ledger || [];
+      const cabSheets = state.cabSheets || [];
+
+      const totalSelling = active.reduce((s, b) => s + (Number(b.sellingPrice) || 0), 0);
+      const totalCollected = active.reduce((s, b) => s + (Number(b.clientPaid) || 0), 0);
+      let totalVendorCost = 0, totalVendorPaid = 0;
+      const vendorDues = [];
+      const vendorSpendMap = {};
+      const execMap = {};
+
+      active.forEach(b => {
+        const exec = b.salesExec || 'Unassigned';
+        if (!execMap[exec]) execMap[exec] = { bookings: 0, selling: 0, collected: 0, vendorCost: 0 };
+        execMap[exec].bookings += 1;
+        execMap[exec].selling += Number(b.sellingPrice) || 0;
+        execMap[exec].collected += Number(b.clientPaid) || 0;
+        (b.vendors || []).forEach(v => {
+          const cost = Number(v.totalCost) || 0;
+          const paid = Number(v.paidAmount) || 0;
+          totalVendorCost += cost;
+          totalVendorPaid += paid;
+          execMap[exec].vendorCost += cost;
+          const rem = Math.max(0, cost - paid);
+          if (rem > 0) {
+            const due = (typeof effectiveBalanceDueDate === 'function' ? effectiveBalanceDueDate(v) : (v.balanceDueDate || v.checkIn || b.startDate)) || b.startDate || '';
+            vendorDues.push({ bId: b.id, guest: b.clientName, vendor: v.name, type: v.type, due, balance: rem });
+          }
+        });
+      });
+      vendorDues.sort((a, b) => String(a.due || '9999').localeCompare(String(b.due || '9999')));
+
+      ledger.filter(t => t.type === 'outflow').forEach(t => {
+        const p = String(t.party || 'Unknown').trim();
+        if (!vendorSpendMap[p]) vendorSpendMap[p] = { paid: 0, count: 0 };
+        vendorSpendMap[p].paid += Number(t.amount) || 0;
+        vendorSpendMap[p].count += 1;
+      });
+      const topVendorsPaid = Object.entries(vendorSpendMap)
+        .map(([vendor, s]) => ({ vendor, paid: s.paid, payouts: s.count }))
+        .sort((a, b) => b.paid - a.paid)
+        .slice(0, 20);
+
+      const guestBalancesDue = active
+        .map(b => ({ id: b.id, guest: b.clientName, startDate: b.startDate, selling: Number(b.sellingPrice) || 0, paid: Number(b.clientPaid) || 0, due: Math.max(0, (Number(b.sellingPrice) || 0) - (Number(b.clientPaid) || 0)) }))
+        .filter(x => x.due > 0)
+        .sort((a, b) => b.due - a.due)
+        .slice(0, 20);
+
+      const openCredits = (state.creditNotes || [])
+        .map(c => ({ id: c.id, vendor: c.vendorName, sourceBooking: c.bookingId, remaining: Number(c.remainingAmount) || 0, total: Number(c.amount) || 0 }))
+        .filter(c => c.remaining > 0)
+        .slice(0, 25);
+
+      const cabMovements = [];
+      cabSheets.forEach(s => {
+        (s.duties || []).forEach(d => {
+          if (d.date === TODAY || d.date === tomorrow) {
+            cabMovements.push({ sheetId: s.id, bookingId: s.bookingId, guest: s.clientName, island: s.island, vendor: s.vendorName, date: d.date, time: d.pickupTime || '', vehicle: d.vehicle || '', route: d.route || '' });
+          }
+        });
+      });
+
+      const pendingRefunds = cancelled.map(b => {
+        const t = typeof computeCancellationTotals === 'function' ? computeCancellationTotals(b) : { cashLeftWithUs: 0, creditNotes: 0, walletRefunds: 0, pendingCount: 0 };
+        return { id: b.id, guest: b.clientName, cashLeft: t.cashLeftWithUs, credits: t.creditNotes + t.walletRefunds, pendingRecoveries: t.pendingCount };
+      });
+
+      const recentBookings = active.slice(0, 35).map(b => ({
+        id: b.id, guest: b.clientName, phone: b.clientPhone || '', exec: b.salesExec || '',
+        start: b.startDate, end: b.endDate, selling: Number(b.sellingPrice) || 0,
+        paid: Number(b.clientPaid) || 0, isLegacy: Boolean(b.isLegacy)
+      }));
+
+      const pendingCabSheets = cabSheets
+        .filter(s => s.status !== 'cleared')
+        .slice(0, 25)
+        .map(s => ({ id: s.id, bookingId: s.bookingId, guest: s.clientName, vendor: s.vendorName, island: s.island, status: s.status, duties: (s.duties || []).length, totalCost: Number(s.totalCost) || 0, locked: Boolean(s.isLocked) }));
+
+      return {
+        today: TODAY,
+        tomorrow,
+        kpis: {
+          activeBookings: active.length,
+          cancelledBookings: cancelled.length,
+          totalSelling,
+          totalCollected,
+          guestReceivable: Math.max(0, totalSelling - totalCollected),
+          totalVendorCost,
+          totalVendorPaid,
+          vendorPayablesDue: Math.max(0, totalVendorCost - totalVendorPaid),
+          estimatedMargin: totalSelling - totalVendorCost,
+          ledgerInflows: ledger.filter(t => t.type === 'inflow').reduce((s, t) => s + (Number(t.amount) || 0), 0),
+          ledgerOutflows: ledger.filter(t => t.type === 'outflow').reduce((s, t) => s + (Number(t.amount) || 0), 0),
+        },
+        salesExecSummary: execMap,
+        overdueAndUpcomingVendorDues: vendorDues.slice(0, 25),
+        guestBalancesDue,
+        openCredits,
+        topVendorsPaid,
+        cabMovementsTodayAndTomorrow: cabMovements.slice(0, 25),
+        pendingCabSheets,
+        pendingRefunds,
+        recentBookings,
+      };
+    }
+
+    async function askSalesOpsAssistant(question) {
+      const q = String(question || '').trim();
+      if (!q) return;
+      const sendBtn = document.getElementById('btnSendAiCopilot');
+      appendCopilotMsg(q, true);
+      const loadingEl = appendCopilotMsg('Checking live data…', false, 'loading');
+      if (sendBtn) sendBtn.disabled = true;
+
+      try {
+        const contextSummary = buildSalesOpsAiContext();
+        const edgeRes = await callSalesOpsAiEdge(
+          { action: 'assistant_chat', question: q, history: aiCopilotHistory.slice(-6), contextSummary },
+          { timeoutMs: 18000, retries: 1 }
+        );
+        if (loadingEl) loadingEl.remove();
+        if (edgeRes && edgeRes.reply) {
+          aiCopilotHistory.push({ role: 'user', text: q });
+          aiCopilotHistory.push({ role: 'model', text: edgeRes.reply });
+          if (aiCopilotHistory.length > 12) aiCopilotHistory = aiCopilotHistory.slice(-12);
+          appendCopilotMsg(edgeRes.reply, false, edgeRes.modelUsed ? `Gemini • ${edgeRes.modelUsed}` : 'Gemini • Live Data');
+        } else {
+          const fallback = answerSalesOpsQueryLocal(q);
+          appendCopilotMsg(fallback, false, 'Local snapshot (deploy Salesops-ai to enable full AI chat)');
+        }
+      } catch (err) {
+        if (loadingEl) loadingEl.remove();
+        appendCopilotMsg(answerSalesOpsQueryLocal(q), false, 'Local snapshot fallback');
+      } finally {
+        if (sendBtn) sendBtn.disabled = false;
+      }
     }
 
     // Wire Paste-to-Handover
@@ -7537,11 +7717,14 @@ TryTrabby Team`;
     document.getElementById('btnCloseAiCopilot')?.addEventListener('click', () => {
       document.getElementById('aiCopilotPanel')?.classList.add('hidden');
     });
+    document.getElementById('btnClearAiCopilot')?.addEventListener('click', () => {
+      aiCopilotHistory = [];
+      const box = document.getElementById('aiCopilotMessages');
+      if (box) box.innerHTML = '<div class="bg-slate-100 rounded-xl px-3 py-2.5 text-slate-700 leading-relaxed">Chat cleared. Ask anything about your bookings, payouts, credits, cabs, margins, or draft a WhatsApp message.</div>';
+    });
     document.querySelectorAll('[data-ai-prompt]').forEach(btn => {
       btn.addEventListener('click', () => {
-        const q = btn.dataset.aiPrompt;
-        appendCopilotMsg(q, true);
-        appendCopilotMsg(answerSalesOpsQueryLocal(q), false);
+        askSalesOpsAssistant(btn.dataset.aiPrompt);
       });
     });
     document.getElementById('formAiCopilot')?.addEventListener('submit', async (e) => {
@@ -7550,8 +7733,7 @@ TryTrabby Team`;
       const q = inp?.value.trim() || '';
       if (!q) return;
       inp.value = '';
-      appendCopilotMsg(q, true);
-      appendCopilotMsg(answerSalesOpsQueryLocal(q), false);
+      await askSalesOpsAssistant(q);
     });
 
 
