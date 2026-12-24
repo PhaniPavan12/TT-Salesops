@@ -310,7 +310,7 @@ function getLocalTodayStr() {
       return Array.from(map.values());
     }
 
-    const APP_BUILD_VERSION = '1798131231';
+    const APP_BUILD_VERSION = '1798132734';
     const UNSAVED_FLAG_KEY = 'tt_has_unsaved_changes';
     let _hasUnsavedChanges = false;
     try { _hasUnsavedChanges = localStorage.getItem(UNSAVED_FLAG_KEY) === '1'; } catch (_) {}
@@ -3804,17 +3804,60 @@ ${url}`;
       document.getElementById('badgeCabPending').textContent = String(pendingCnt);
       document.getElementById('mobBadgeCabs').textContent = String(pendingCnt);
 
-      const f = document.getElementById('cabStatusFilter').value;
-      const islFilter = document.getElementById('cabIslandFilter').value;
-      const rows = state.cabSheets.filter(c => {
-        const matchStatus = f === 'all' || c.status === f;
+      // Populate Vendor dropdown dynamically while preserving selection
+      const vSel = document.getElementById('cabVendorFilter');
+      if (vSel) {
+        const prevV = vSel.value || 'all';
+        const vendors = Array.from(new Set((state.cabSheets || []).map(c => (c.vendorName || '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b));
+        vSel.innerHTML = '<option value="all">All Vendors</option>' + vendors.map(v => `<option value="${escapeAttr(v)}">${escapeAttr(v)}</option>`).join('');
+        vSel.value = vendors.includes(prevV) ? prevV : 'all';
+      }
+
+      const q = (document.getElementById('cabSearchInput')?.value || '').trim().toLowerCase();
+      const f = document.getElementById('cabStatusFilter')?.value || 'all';
+      const islFilter = document.getElementById('cabIslandFilter')?.value || 'all';
+      const vendFilter = document.getElementById('cabVendorFilter')?.value || 'all';
+      const sortBy = document.getElementById('cabSortSelect')?.value || 'newest';
+      const nowIso = new Date().toISOString().slice(0, 10);
+
+      let rows = (state.cabSheets || []).filter(c => {
+        const isExpired = Boolean(c.expiresAt && String(c.expiresAt).slice(0, 10) < nowIso);
+        const matchStatus =
+          f === 'all' ? true :
+          f === 'locked' ? Boolean(c.isLocked) :
+          f === 'expired' ? isExpired :
+          c.status === f;
         const matchIsl = islFilter === 'all' || (c.island || 'Port Blair') === islFilter;
+        const matchVend = vendFilter === 'all' || (c.vendorName || '').trim() === vendFilter;
         const matchRange = !GLOBAL_RANGE.isRange || (c.duties || []).some(d => d.date >= GLOBAL_RANGE.from && d.date <= GLOBAL_RANGE.to);
-        return matchStatus && matchIsl && matchRange;
+        const matchQ = !q || [
+          c.id, c.bookingId, c.clientName, c.vendorName, c.island, c.driverInfo,
+          ...(c.duties || []).map(d => `${d.route || ''} ${d.vehicle || ''} ${d.date || ''}`)
+        ].join(' ').toLowerCase().includes(q);
+        return matchStatus && matchIsl && matchVend && matchRange && matchQ;
       });
+
+      const firstDutyDate = (c) => {
+        const ds = (c.duties || []).map(d => d.date).filter(Boolean).sort();
+        return ds[0] || '9999-12-31';
+      };
+      if (sortBy === 'duty_asc') {
+        rows = rows.slice().sort((a, b) => firstDutyDate(a).localeCompare(firstDutyDate(b)));
+      } else if (sortBy === 'cost_desc') {
+        rows = rows.slice().sort((a, b) => (Number(b.totalCost) || 0) - (Number(a.totalCost) || 0));
+      } else if (sortBy === 'guest_asc') {
+        rows = rows.slice().sort((a, b) => String(a.clientName || '').localeCompare(String(b.clientName || '')));
+      }
+
+      const cntEl = document.getElementById('cabResultCount');
+      if (cntEl) cntEl.textContent = `${rows.length}/${(state.cabSheets || []).length}`;
+      const clearBtn = document.getElementById('btnCabClearFilters');
+      const hasActiveFilter = Boolean(q) || f !== 'all' || islFilter !== 'all' || vendFilter !== 'all' || sortBy !== 'newest';
+      if (clearBtn) clearBtn.classList.toggle('hidden', !hasActiveFilter);
+
       const list = document.getElementById('cabSheetsList');
       if (!rows.length) {
-        list.innerHTML = '<div class="p-8 text-center text-sm text-slate-500">No cab duty sheets for this filter.</div>';
+        list.innerHTML = '<div class="p-8 text-center text-sm text-slate-500">No cab duty sheets match your search or filters.</div>';
         return;
       }
 
@@ -3861,6 +3904,9 @@ ${url}`;
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2 pt-1">
+            <button type="button" data-action="cab-edit-sheet" data-cab-id="${c.id}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 text-xs font-semibold">
+              <i data-lucide="pencil" class="w-3.5 h-3.5"></i> Edit Sheet
+            </button>
             <button type="button" data-action="cab-open-portal" data-cab-id="${c.id}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold">
               <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Open Vendor Form
             </button>
@@ -4172,7 +4218,8 @@ ${url}`;
         pendingReverseTxnKey = null;
         renderEditVendorPayments(b, v);
         document.getElementById('modalEditVendor').classList.remove('hidden');
-      } else if (action === 'cab-open-portal') {
+      } else if (action === 'cab-edit-sheet') { loadCabSheetIntoForm(cabId); return; }
+      if (action === 'cab-open-portal') {
         openCabPortalModal(btn.dataset.cabId);
       } else if (action === 'cab-copy-link') {
         const sheet = state.cabSheets.find(x => x.id === btn.dataset.cabId);
@@ -5423,6 +5470,17 @@ TryTrabby Team`;
     });
     document.getElementById('btnAddCabDutyRow').addEventListener('click', () => addCabDutyRow(TODAY, '', 'Cab 4 / Cab 7 Seater'));
     document.getElementById('cabStatusFilter').addEventListener('change', () => { renderCabs(); if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } }; });
+    document.getElementById('cabVendorFilter')?.addEventListener('change', renderCabs);
+    document.getElementById('cabSortSelect')?.addEventListener('change', renderCabs);
+    document.getElementById('cabSearchInput')?.addEventListener('input', renderCabs);
+    document.getElementById('btnCabClearFilters')?.addEventListener('click', () => {
+      const s = document.getElementById('cabSearchInput'); if (s) s.value = '';
+      const i = document.getElementById('cabIslandFilter'); if (i) i.value = 'all';
+      const v = document.getElementById('cabVendorFilter'); if (v) v.value = 'all';
+      const st = document.getElementById('cabStatusFilter'); if (st) st.value = 'all';
+      const so = document.getElementById('cabSortSelect'); if (so) so.value = 'newest';
+      renderCabs();
+    });
     document.getElementById('cabIslandFilter').addEventListener('change', () => { renderCabs(); if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } }; });
     ['dailyCabDate', 'dailyCabVendorFilter', 'dailyCabIslandFilter'].forEach(id => {
       document.getElementById(id)?.addEventListener('change', () => { renderDailyCabMovement(); if (window.lucide && typeof window.lucide.createIcons === "function") { try { window.lucide.createIcons(); } catch (e) { console.warn('SalesOps:', e?.message || e); } }; });
@@ -5454,23 +5512,159 @@ TryTrabby Team`;
       if (hidInp) hidInp.required = !isLegacy;
       if (legName) legName.required = isLegacy;
     }
-    document.getElementById('cabLegacyGuestChk')?.addEventListener('change', () => { syncCabLegacyUI(); refreshCabDutyPoolDropdowns(); });
+    document.getElementById('cabLegacyGuestChk')?.addEventListener('change', () => { syncCabLegacyUI(); refreshCabDutyPoolDropdowns(); renderCabExistingSheetsBanner(document.getElementById('cabBookingSelect')?.value || ''); });
+
+    let editingCabSheetId = null;
+
+    function resetCabSheetFormMode() {
+      editingCabSheetId = null;
+      const titleEl = document.getElementById('cabFormTitle');
+      const cancelBtn = document.getElementById('btnCabCancelEdit');
+      const submitLbl = document.getElementById('btnCabSubmitLabel');
+      if (titleEl) titleEl.textContent = 'New Cab Duty Sheet';
+      if (cancelBtn) cancelBtn.classList.add('hidden');
+      if (submitLbl) submitLbl.textContent = 'Save & Generate Vendor Billing Link';
+    }
+
+    function renderCabExistingSheetsBanner(bookingId) {
+      const banner = document.getElementById('cabExistingSheetsBanner');
+      if (!banner) return;
+      const isLegacy = Boolean(document.getElementById('cabLegacyGuestChk')?.checked);
+      if (isLegacy || !bookingId || editingCabSheetId) {
+        banner.classList.add('hidden');
+        banner.innerHTML = '';
+        return;
+      }
+      const existing = (state.cabSheets || []).filter(s => s.bookingId === bookingId);
+      if (!existing.length) {
+        banner.classList.add('hidden');
+        banner.innerHTML = '';
+        return;
+      }
+      const statusBadge = (st) => {
+        if (st === 'cleared') return 'bg-emerald-100 text-emerald-800';
+        if (st === 'sent_for_payment') return 'bg-amber-100 text-amber-800';
+        return 'bg-slate-200 text-slate-700';
+      };
+      const statusLabel = (st) => st === 'cleared' ? 'Cleared' : st === 'sent_for_payment' ? 'Sent for Pay' : 'Pending';
+      banner.classList.remove('hidden');
+      banner.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-1.5">
+          <p class="text-[11px] font-bold text-brand-900">
+            ${existing.length} existing cab ${existing.length === 1 ? 'sheet' : 'sheets'} found for this guest
+          </p>
+          <span class="text-[10px] text-slate-600">Edit existing or keep adding a new sheet</span>
+        </div>
+        <div class="space-y-1.5">
+          ${existing.map(s => `
+            <div class="flex items-center justify-between gap-2 bg-white border border-cyan-200 rounded-lg px-2.5 py-2 text-xs">
+              <div class="min-w-0">
+                <div class="font-semibold text-slate-800 truncate">${escapeAttr(s.id)} • ${escapeAttr(s.island || '')} • ${escapeAttr(s.vendorName || '')}</div>
+                <div class="text-[11px] text-slate-500 flex flex-wrap items-center gap-1.5 mt-0.5">
+                  <span>${(s.duties || []).length} ${(s.duties || []).length === 1 ? 'duty' : 'duties'}</span>
+                  <span>•</span>
+                  <span class="tabular-nums font-medium">${formatINR(Number(s.totalCost) || 0)}</span>
+                  <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold ${statusBadge(s.status)}">${statusLabel(s.status)}</span>
+                </div>
+              </div>
+              <button type="button" data-edit-cab-sheet="${escapeAttr(s.id)}" class="shrink-0 px-2.5 py-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold transition">Edit</button>
+            </div>
+          `).join('')}
+        </div>
+      `;
+      banner.querySelectorAll('[data-edit-cab-sheet]').forEach(btn => {
+        btn.addEventListener('click', () => loadCabSheetIntoForm(btn.getAttribute('data-edit-cab-sheet')));
+      });
+    }
+
+    function loadCabSheetIntoForm(sheetId) {
+      const sheet = (state.cabSheets || []).find(x => x.id === sheetId);
+      if (!sheet) return;
+      editingCabSheetId = sheet.id;
+      const titleEl = document.getElementById('cabFormTitle');
+      const cancelBtn = document.getElementById('btnCabCancelEdit');
+      const submitLbl = document.getElementById('btnCabSubmitLabel');
+      if (titleEl) titleEl.textContent = `Edit Cab Duty Sheet (${sheet.id})`;
+      if (cancelBtn) cancelBtn.classList.remove('hidden');
+      if (submitLbl) submitLbl.textContent = `Save Changes (${sheet.id})`;
+
+      // Ensure legacy mode is off when loading a booking-linked sheet
+      const legChk = document.getElementById('cabLegacyGuestChk');
+      if (legChk) legChk.checked = false;
+      syncCabLegacyUI();
+
+      const b = (state.bookings || []).find(x => x.id === sheet.bookingId);
+      const hid = document.getElementById('cabBookingSelect');
+      const srch = document.getElementById('cabBookingSearch');
+      if (hid) hid.value = sheet.bookingId || '';
+      if (srch) srch.value = b ? `${b.id} — ${b.clientName}` : `${sheet.bookingId} — ${sheet.clientName || ''}`;
+
+      const islSel = document.getElementById('cabIslandSelect');
+      if (islSel && sheet.island) islSel.value = sheet.island;
+      populateCabVendors();
+      const vendSel = document.getElementById('cabVendorName');
+      const vendCustom = document.getElementById('cabVendorCustom');
+      if (vendSel) {
+        const hasOpt = Array.from(vendSel.options).some(o => o.value === sheet.vendorName);
+        if (hasOpt) {
+          vendSel.value = sheet.vendorName;
+          if (vendCustom) { vendCustom.classList.add('hidden'); vendCustom.value = ''; }
+        } else {
+          vendSel.value = '__custom__';
+          if (vendCustom) { vendCustom.classList.remove('hidden'); vendCustom.value = sheet.vendorName || ''; }
+        }
+      }
+      const chgInp = document.getElementById('cabClientCharged');
+      if (chgInp) chgInp.value = Number(sheet.chargedAmount) || 0;
+
+      const box = document.getElementById('cabDutyRows');
+      if (box) box.innerHTML = '';
+      (sheet.duties || []).forEach(d => {
+        const poolVal = d.billingScope === 'addon' && d.addonPoolId ? `addon:${d.addonPoolId}` : (d.billingScope === 'addon' ? 'addon:__new__' : 'package');
+        addCabDutyRow(d.date || TODAY, d.route || '', d.vehicle || 'Cab 4 / Cab 7 Seater', d.pickupTime || '', poolVal);
+        const lastRow = box?.lastElementChild;
+        if (lastRow) {
+          lastRow.dataset.existingCost = String(Number(d.cost) || 0);
+          lastRow.dataset.isAdditional = d.isAdditional ? '1' : '';
+        }
+      });
+      if (!(sheet.duties || []).length) {
+        addCabDutyRow(TODAY, 'Airport Pickup → Hotel', 'Cab 4 / Cab 7 Seater');
+      }
+      renderCabExistingSheetsBanner('');
+      document.getElementById('formCabSheet')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    document.getElementById('btnCabCancelEdit')?.addEventListener('click', () => {
+      resetCabSheetFormMode();
+      const form = document.getElementById('formCabSheet');
+      if (form) form.reset();
+      syncCabLegacyUI();
+      const box = document.getElementById('cabDutyRows');
+      if (box) box.innerHTML = '';
+      populateCabVendors();
+      addCabDutyRow(TODAY, 'Airport Pickup → Hotel', 'Cab 4 / Cab 7 Seater');
+      renderCabExistingSheetsBanner('');
+    });
 
     document.getElementById('formCabSheet').addEventListener('submit', e => {
       e.preventDefault();
       const selectedBId = document.getElementById('cabLegacyGuestChk')?.checked ? '' : (document.getElementById('cabBookingSelect')?.value || '');
       const duties = Array.from(document.querySelectorAll('.cab-duty-row')).map(r => {
         const poolMeta = parsePoolSelectValue(r.querySelector('.cd-pool')?.value || 'package', selectedBId);
-        return {
+        const preservedCost = Number(r.dataset.existingCost) || 0;
+        const dutyObj = {
           date: r.querySelector('.cd-date').value,
           pickupTime: formatTime12h(r.querySelector('.cd-time')?.value || ''),
           route: r.querySelector('.cd-route').value.trim(),
           vehicle: r.querySelector('.cd-veh').value.trim(),
-          cost: 0,
+          cost: preservedCost,
           billingScope: poolMeta.billingScope,
           addonPoolId: poolMeta.addonPoolId,
           addonPoolName: poolMeta.addonPoolName
         };
+        if (r.dataset.isAdditional === '1') dutyObj.isAdditional = true;
+        return dutyObj;
       });
       if (!duties.length) { showToast('Add at least one cab duty.'); return; }
 
@@ -5511,9 +5705,64 @@ TryTrabby Team`;
         const bId = document.getElementById('cabBookingSelect').value;
         b = state.bookings.find(x => x.id === bId);
         if (!b) { showToast('Select a guest booking or tick Pre-App / Legacy Guest.'); return; }
-        if (cabCharged > 0) {
+        if (!editingCabSheetId && cabCharged > 0) {
           b.sellingPrice = (Number(b.sellingPrice) || 0) + cabCharged;
         }
+      }
+
+      const chosenVendor = document.getElementById('cabVendorName').value === '__custom__'
+        ? (document.getElementById('cabVendorCustom').value.trim() || 'Custom Cab Vendor')
+        : document.getElementById('cabVendorName').value;
+      const chosenIsland = document.getElementById('cabIslandSelect').value;
+
+      if (editingCabSheetId) {
+        const existingSheet = (state.cabSheets || []).find(x => x.id === editingCabSheetId);
+        if (existingSheet) {
+          const oldCharged = Number(existingSheet.chargedAmount) || 0;
+          if (!isLegacy && b && cabCharged !== oldCharged) {
+            b.sellingPrice = Math.max(0, (Number(b.sellingPrice) || 0) + (cabCharged - oldCharged));
+          }
+          existingSheet.bookingId = b.id;
+          existingSheet.clientName = b.clientName;
+          existingSheet.island = chosenIsland;
+          existingSheet.vendorName = chosenVendor;
+          existingSheet.duties = duties;
+          existingSheet.chargedAmount = cabCharged;
+          existingSheet.sellingApplied = cabCharged > 0;
+          existingSheet.totalCost = duties.reduce((s, d) => s + (Number(d.cost) || 0), 0);
+          existingSheet.updatedAt = Date.now();
+          if (typeof syncCabSheetsToVendors === 'function' && (existingSheet.status === 'sent_for_payment' || existingSheet.status === 'cleared')) {
+            syncCabSheetsToVendors();
+          }
+          saveState();
+          if (sbClient) {
+            try {
+              sbClient.from('trytrabby_cab_forms').upsert({
+                id: existingSheet.id,
+                booking_id: existingSheet.bookingId,
+                data: existingSheet,
+                expires_at: existingSheet.expiresAt || null,
+                pin_code: existingSheet.pinCode || null,
+                is_locked: !!existingSheet.isLocked,
+                updated_at: new Date().toISOString()
+              }).then(({ error }) => {
+                if (error) showToast('Saved locally — cloud sync error: ' + error.message);
+              }, () => {});
+            } catch (err) { console.warn('SalesOps:', err?.message || err); }
+          }
+          const updatedId = existingSheet.id;
+          resetCabSheetFormMode();
+          e.target.reset();
+          syncCabLegacyUI();
+          document.getElementById('cabDutyRows').innerHTML = '';
+          populateCabVendors();
+          addCabDutyRow(TODAY, 'Airport Pickup → Hotel', 'Cab 4 / Cab 7 Seater');
+          renderCabExistingSheetsBanner('');
+          renderAll();
+          showToast(`Updated ${updatedId} & synced to cloud!`);
+          return;
+        }
+        resetCabSheetFormMode();
       }
 
       const sheet = {
@@ -5526,8 +5775,8 @@ TryTrabby Team`;
         })(),
         bookingId: b.id,
         clientName: b.clientName,
-        island: document.getElementById('cabIslandSelect').value,
-        vendorName: document.getElementById('cabVendorName').value === '__custom__' ? (document.getElementById('cabVendorCustom').value.trim() || 'Custom Cab Vendor') : document.getElementById('cabVendorName').value,
+        island: chosenIsland,
+        vendorName: chosenVendor,
         vendorPhone: '', 
         status: 'pending_vendor',
         submittedAt: '',
@@ -5549,6 +5798,7 @@ TryTrabby Team`;
       document.getElementById('cabDutyRows').innerHTML = '';
       populateCabVendors();
       addCabDutyRow(TODAY, 'Airport Pickup → Hotel', 'Cab 4 / Cab 7 Seater');
+      renderCabExistingSheetsBanner('');
       renderAll();
       openShareCabModal(sheet);
       showToast(`Created ${sheet.id} & ready to share!`);
@@ -5845,10 +6095,19 @@ TryTrabby Team`;
           showToast('Save failed: ' + res.message);
           return;
         }
+        if (currentUser && Array.isArray(state.cabSheets)) {
+          const idx = state.cabSheets.findIndex(x => x.id === updated.id);
+          if (idx >= 0) state.cabSheets[idx] = updated;
+          if (typeof syncCabSheetsToVendors === 'function' && (updated.status === 'sent_for_payment' || updated.status === 'cleared')) {
+            syncCabSheetsToVendors();
+          }
+          saveState();
+          renderAll();
+        }
         const resumeUrl = getCabShareUrl(updated);
         document.getElementById('vpResumeLinkInput').value = resumeUrl;
         document.getElementById('vpDraftSavedBox').classList.remove('hidden');
-        showToast('Draft saved to cloud.');
+        showToast('Draft saved & synced to cloud!');
       });
       document.getElementById('btnCopyVpResume').addEventListener('click', () => {
         const inp = document.getElementById('vpResumeLinkInput');
@@ -5864,6 +6123,13 @@ TryTrabby Team`;
         if (!res.ok) {
           showToast('Submit failed: ' + res.message);
           return;
+        }
+        if (currentUser && Array.isArray(state.cabSheets)) {
+          const idx = state.cabSheets.findIndex(x => x.id === updated.id);
+          if (idx >= 0) state.cabSheets[idx] = updated;
+          if (typeof syncCabSheetsToVendors === 'function') syncCabSheetsToVendors();
+          saveState();
+          renderAll();
         }
         const base = window.location.href.split('?')[0].split('#')[0];
         const payload = btoa(unescape(encodeURIComponent(JSON.stringify(updated))));
@@ -6060,7 +6326,10 @@ TryTrabby Team`;
     }
 
     setupBookingSearchPicker('pettyBookingSearch', 'pettyBookingSelect', 'pettyBookingResults');
-    setupBookingSearchPicker('cabBookingSearch', 'cabBookingSelect', 'cabBookingResults', () => refreshCabDutyPoolDropdowns());
+    setupBookingSearchPicker('cabBookingSearch', 'cabBookingSelect', 'cabBookingResults', (b) => {
+      refreshCabDutyPoolDropdowns();
+      renderCabExistingSheetsBanner(b ? b.id : (document.getElementById('cabBookingSelect')?.value || ''));
+    });
     setupBookingSearchPicker('clientReceiptBookingSearch', 'clientReceiptBooking', 'clientReceiptBookingResults', b => {
       document.getElementById('clientReceiptAmt').value = Math.max(0, b.sellingPrice - b.clientPaid);
       updateClientReceiptGst();
