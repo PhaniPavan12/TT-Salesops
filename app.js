@@ -310,7 +310,7 @@ function getLocalTodayStr() {
       return Array.from(map.values());
     }
 
-    const APP_BUILD_VERSION = '1798113689';
+    const APP_BUILD_VERSION = '1798117930';
     const UNSAVED_FLAG_KEY = 'tt_has_unsaved_changes';
     let _hasUnsavedChanges = false;
     try { _hasUnsavedChanges = localStorage.getItem(UNSAVED_FLAG_KEY) === '1'; } catch (_) {}
@@ -4363,6 +4363,10 @@ TryTrabby Team`;
         const cr = state.vendorCredits.find(c => c.id === appliedCreditId);
         if (cr) {
           const prevRem = cr.remainingAmount !== undefined ? Number(cr.remainingAmount) : (Number(cr.amount) || 0);
+          if (amt > prevRem + 0.01) {
+            showToast(`Amount (${formatINR(amt)}) exceeds available credit balance (${formatINR(prevRem)}).`);
+            return;
+          }
           const nextRem = Math.max(0, prevRem - amt);
           cr.remainingAmount = nextRem;
           cr.status = nextRem <= 0 ? 'used' : 'open';
@@ -7414,27 +7418,73 @@ TryTrabby Team`;
     function renderPayVendorCreditBanner(v) {
       const box = document.getElementById('payVendorCreditBanner');
       if (!box) return;
-      const matches = getMatchingOpenCredits(v?.name || '');
-      if (!matches.length) {
+      const target = String(v?.name || '').trim().toLowerCase();
+      const allOpen = (Array.isArray(state.vendorCredits) ? state.vendorCredits : [])
+        .filter(c => c.status !== 'used' && getCreditRemaining(c) > 0)
+        .map(c => {
+          const vn = String(c.vendorName || '').trim().toLowerCase();
+          const isMatch = Boolean(target && vn && (vn === target || vn.includes(target) || target.includes(vn)));
+          return { credit: c, isMatch, rem: getCreditRemaining(c) };
+        })
+        .sort((a, b) => (b.isMatch - a.isMatch) || (b.rem - a.rem));
+
+      if (!allOpen.length) {
         box.classList.add('hidden');
         box.innerHTML = '';
         return;
       }
-      const best = matches[0];
-      const rem = getCreditRemaining(best);
+
       const owed = Math.max(0, (Number(v.totalCost) || 0) - (Number(v.paidAmount) || 0));
-      const applyAmt = owed > 0 ? Math.min(rem, owed) : rem;
+      const first = allOpen[0];
+      const defaultUse = owed > 0 ? Math.min(first.rem, owed) : first.rem;
+      const matchCount = allOpen.filter(x => x.isMatch).length;
+
       box.classList.remove('hidden');
       box.innerHTML = `
-        <div>
-          <span class="font-bold">Credit Available: ${formatINR(rem)}</span>
-          <span class="text-emerald-800 ml-1">(${escapeHtml(best.vendorName)}${best.bookingId ? ' • ' + escapeHtml(best.bookingId) : ''}${matches.length > 1 ? ` • +${matches.length - 1} more` : ''})</span>
+        <div class="w-full space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-1">
+            <span class="font-bold text-emerald-900">Use Credit Pool (${allOpen.length} open${matchCount ? ` • ${matchCount} matching` : ''})</span>
+            <span id="payCreditRemHint" class="text-[10px] font-semibold text-emerald-700">Available: ${formatINR(first.rem)}</span>
+          </div>
+          <select id="payCreditSelect" class="w-full px-2.5 py-1.5 text-xs border border-emerald-300 rounded-lg bg-white text-slate-900 font-semibold">
+            ${allOpen.map(x => `<option value="${escapeAttr(x.credit.id)}">${x.isMatch ? '★ ' : ''}${escapeHtml(x.credit.vendorName)}${x.credit.bookingId ? ' • ' + escapeHtml(x.credit.bookingId) : ''} — ${formatINR(x.rem)} left</option>`).join('')}
+          </select>
+          <div class="flex items-center gap-2">
+            <input id="payCreditAmtInput" type="number" min="1" step="any" max="${first.rem}" value="${defaultUse}" placeholder="Amount to use" class="flex-1 px-2.5 py-1.5 text-xs border border-emerald-300 rounded-lg bg-white text-slate-900 font-semibold" />
+            <button id="btnApplyVendorCredit" type="button" class="shrink-0 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs transition">
+              Apply Credit
+            </button>
+          </div>
         </div>
-        <button id="btnApplyVendorCredit" type="button" class="px-2.5 py-1 rounded-md bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[10px] transition">
-          Apply ${formatINR(applyAmt)}
-        </button>
       `;
+
+      const sel = document.getElementById('payCreditSelect');
+      const amtUseInp = document.getElementById('payCreditAmtInput');
+      const remHint = document.getElementById('payCreditRemHint');
+
+      sel?.addEventListener('change', () => {
+        const picked = allOpen.find(x => x.credit.id === sel.value);
+        if (!picked) return;
+        const suggested = owed > 0 ? Math.min(picked.rem, owed) : picked.rem;
+        if (remHint) remHint.textContent = `Available: ${formatINR(picked.rem)}`;
+        if (amtUseInp) {
+          amtUseInp.max = String(picked.rem);
+          amtUseInp.value = String(suggested);
+        }
+      });
+
       document.getElementById('btnApplyVendorCredit')?.addEventListener('click', () => {
+        const picked = allOpen.find(x => x.credit.id === (sel?.value || first.credit.id));
+        if (!picked) return;
+        const chosenAmt = Math.round((Number(amtUseInp?.value) || 0) * 100) / 100;
+        if (chosenAmt <= 0) {
+          showToast('Enter a valid credit amount greater than ₹0.');
+          return;
+        }
+        if (chosenAmt > picked.rem) {
+          showToast(`Only ${formatINR(picked.rem)} is available in this credit note.`);
+          return;
+        }
         const modeSel = document.getElementById('payModeSelect');
         if (modeSel && !Array.from(modeSel.options).some(o => o.value === 'Credit Note / Wallet')) {
           const opt = document.createElement('option');
@@ -7444,11 +7494,11 @@ TryTrabby Team`;
         }
         if (modeSel) modeSel.value = 'Credit Note / Wallet';
         const amtInp = document.getElementById('payAmountInput');
-        if (amtInp) amtInp.value = String(applyAmt);
+        if (amtInp) amtInp.value = String(chosenAmt);
         const utrInp = document.getElementById('payUtrInput');
-        if (utrInp) utrInp.value = 'CREDIT-' + best.id;
-        modalContext.appliedCreditId = best.id;
-        showToast(`Applied ${formatINR(applyAmt)} from ${best.vendorName} credit — click Record Payment to save.`);
+        if (utrInp) utrInp.value = 'CREDIT-' + picked.credit.id;
+        modalContext.appliedCreditId = picked.credit.id;
+        showToast(`Applied ${formatINR(chosenAmt)} from ${picked.credit.vendorName} credit — click Save Payment to post.`);
       });
     }
 
