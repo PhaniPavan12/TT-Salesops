@@ -310,7 +310,7 @@ function getLocalTodayStr() {
       return Array.from(map.values());
     }
 
-    const APP_BUILD_VERSION = '1798130942';
+    const APP_BUILD_VERSION = '1798131231';
     const UNSAVED_FLAG_KEY = 'tt_has_unsaved_changes';
     let _hasUnsavedChanges = false;
     try { _hasUnsavedChanges = localStorage.getItem(UNSAVED_FLAG_KEY) === '1'; } catch (_) {}
@@ -1685,6 +1685,12 @@ function getLocalTodayStr() {
       const startDt = document.getElementById('saleStartDate').value || TODAY;
       const { gst, gross, isGst } = computeGstBreakdown(grossInput, recIn);
       document.getElementById('saleGstAmount').value = formatINR(gst);
+      const _remBox = document.getElementById('saleRemainingBalanceBox');
+      if (_remBox) {
+        const _sell = Number(document.getElementById('saleSellingPrice')?.value) || 0;
+        _remBox.value = formatINR(Math.max(0, _sell - gross));
+      }
+      if (typeof syncSalePaymentDateUI === 'function') syncSalePaymentDateUI();
       const bal = Math.max(0, selling - gross);
       const arrPill = document.getElementById('saleArrivalBalancePill');
       if (arrPill) arrPill.textContent = `Balance on Arrival (${formatDateShort(startDt)}): ${formatINR(bal)}`;
@@ -2132,6 +2138,8 @@ function getLocalTodayStr() {
         submitLbl.textContent = 'Handover to Operations';
         document.getElementById('salesHandoverForm').reset();
         document.getElementById('saleStartDate').value = TODAY;
+        const _pdNew = document.getElementById('salePaymentDate');
+        if (_pdNew) _pdNew.value = TODAY;
         document.getElementById('saleDurationSelect').value = '5';
         document.getElementById('saleCustomNights').classList.add('hidden');
             updateTripDatesAndBounds();
@@ -2178,6 +2186,11 @@ function getLocalTodayStr() {
       document.getElementById('saleSellingPrice').value = b.sellingPrice || '';
       document.getElementById('saleReceivedIn').value = b.receivedIn || 'Savings Account';
       document.getElementById('saleClientAdvance').value = b.clientPaid || 0;
+      const _pdEdit = document.getElementById('salePaymentDate');
+      if (_pdEdit) {
+        const _saleTxnEdit = (state.ledger || []).find(t => t.bookingId === b.id && t.ref === 'SALE_' + b.id);
+        _pdEdit.value = b.advancePaymentDate || _saleTxnEdit?.date || b.createdAt || TODAY;
+      }
       document.getElementById('saleAdults').value = b.adults || 2;
       document.getElementById('saleChildren512').value = b.children512 || 0;
       document.getElementById('saleChildrenUnder5').value = b.childrenUnder5 || 0;
@@ -4581,7 +4594,32 @@ TryTrabby Team`;
     });
     document.getElementById('saleCustomNights').addEventListener('input', updateTripDatesAndBounds);
     document.getElementById('saleReceivedIn').addEventListener('change', updateSaleGstDisplay);
+    function syncSalePaymentDateUI() {
+      const inp = document.getElementById('salePaymentDate');
+      const wrap = document.getElementById('salePaymentDateWrap');
+      const hint = document.getElementById('salePaymentDateHint');
+      if (!inp || !wrap || !hint) return;
+      const amt = Number(document.getElementById('saleClientAdvance')?.value) || 0;
+      const isLegacy = Boolean(document.getElementById('saleLegacyGuestChk')?.checked);
+      const val = inp.value || TODAY;
+      wrap.classList.toggle('opacity-60', amt <= 0);
+      inp.classList.toggle('border-amber-400', isLegacy && amt > 0);
+      inp.classList.toggle('bg-amber-50/40', isLegacy && amt > 0);
+      if (isLegacy && amt > 0) {
+        hint.className = 'mt-1 text-[11px] font-medium text-amber-700 leading-tight';
+        hint.textContent = 'Pre-App / Legacy — select the actual date collected.';
+      } else if (amt > 0 && val && val !== TODAY) {
+        hint.className = 'mt-1 text-[11px] font-medium text-brand-700 leading-tight';
+        hint.textContent = 'Logged in Accounting under selected payment date.';
+      } else {
+        hint.className = 'mt-1 text-[11px] text-slate-500 leading-tight';
+        hint.textContent = amt > 0 ? 'Defaults to today — change if collected earlier.' : 'Used once Collected Now is above ₹0.';
+      }
+    }
     document.getElementById('saleClientAdvance').addEventListener('input', () => { updateSaleGstDisplay(); updateInstallmentSummary(); });
+    document.getElementById('salePaymentDate')?.addEventListener('change', syncSalePaymentDateUI);
+    document.getElementById('saleLegacyGuestChk')?.addEventListener('change', syncSalePaymentDateUI);
+    document.getElementById('saleSellingPrice')?.addEventListener('input', updateSaleGstDisplay);
     document.getElementById('saleSellingPrice').addEventListener('input', () => { updateSaleGstDisplay(); updateInstallmentSummary(); });
     document.querySelectorAll('.sale-adv-pct').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -4924,6 +4962,7 @@ TryTrabby Team`;
         nights,
         sellingPrice,
         clientPaid: gross,
+        advancePaymentDate: (document.getElementById('salePaymentDate')?.value || existingBooking?.advancePaymentDate || TODAY),
         receivedIn: recIn,
         adults: Number(adults),
         children512: Number(ch512),
@@ -4945,15 +4984,29 @@ TryTrabby Team`;
         vendors
       };
 
+      const salePayDate = bookingPayload.advancePaymentDate || TODAY;
       if (editingId) {
         const idx = state.bookings.findIndex(x => x.id === editingId);
         if (idx >= 0) state.bookings[idx] = bookingPayload;
         const saleTxn = state.ledger.find(t => t.bookingId === bId && t.ref === 'SALE_' + bId);
         if (saleTxn && gross > 0) {
+          saleTxn.date = salePayDate;
           saleTxn.party = clientName;
           saleTxn.mode = recIn;
           saleTxn.amount = gross;
           saleTxn.description = isGst ? `Initial Advance (Net ${formatINR(net)} + 5% GST ${formatINR(gst)})` : 'Initial Advance (Non-GST)';
+        } else if (!saleTxn && gross > 0) {
+          state.ledger.unshift({
+            id: generateId('TXN'),
+            date: salePayDate,
+            type: 'inflow',
+            bookingId: bId,
+            party: clientName,
+            description: isGst ? `Initial Advance (Net ${formatINR(net)} + 5% GST ${formatINR(gst)})` : 'Initial Advance (Non-GST)',
+            mode: recIn,
+            ref: 'SALE_' + bId,
+            amount: gross
+          });
         }
         (state.cabSheets || []).forEach(c => { if (c.bookingId === bId) c.clientName = clientName; });
         (state.pettyExpenses || []).forEach(p => { if (p.bookingId === bId) p.clientName = clientName; });
@@ -4963,7 +5016,7 @@ TryTrabby Team`;
         if (gross > 0) {
           state.ledger.unshift({
             id: generateId('TXN'),
-            date: TODAY,
+            date: salePayDate,
             type: 'inflow',
             bookingId: bId,
             party: clientName,
