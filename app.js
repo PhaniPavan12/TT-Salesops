@@ -310,6 +310,80 @@ function getLocalTodayStr() {
       return Array.from(map.values());
     }
 
+    const APP_BUILD_VERSION = '1798113689';
+    const UNSAVED_FLAG_KEY = 'tt_has_unsaved_changes';
+    let _hasUnsavedChanges = false;
+    try { _hasUnsavedChanges = localStorage.getItem(UNSAVED_FLAG_KEY) === '1'; } catch (_) {}
+
+    function updateUnsavedBanner(show, msg, actionLabel, isAuthIssue) {
+      const banner = document.getElementById('ttUnsavedBanner');
+      const msgEl = document.getElementById('ttUnsavedBannerMsg');
+      const btn = document.getElementById('btnTtUnsavedAction');
+      if (!banner) return;
+      if (!show) {
+        banner.classList.add('hidden');
+        return;
+      }
+      if (msgEl && msg) msgEl.textContent = msg;
+      if (btn) {
+        btn.textContent = actionLabel || (isAuthIssue ? 'Sign In to Sync' : 'Retry Sync');
+        btn.dataset.mode = isAuthIssue ? 'login' : 'retry';
+      }
+      banner.classList.remove('hidden');
+    }
+
+    function markUnsavedChanges(reason, isAuthIssue = false) {
+      _hasUnsavedChanges = true;
+      try { localStorage.setItem(UNSAVED_FLAG_KEY, '1'); } catch (_) {}
+      setSyncStatus('error', isAuthIssue ? 'Session Expired' : 'Unsaved');
+      updateUnsavedBanner(true, reason || 'Unsaved changes on this device — retry sync to save to cloud.', isAuthIssue ? 'Sign In to Sync' : 'Retry Sync', isAuthIssue);
+    }
+
+    function clearUnsavedChanges() {
+      _hasUnsavedChanges = false;
+      try { localStorage.removeItem(UNSAVED_FLAG_KEY); } catch (_) {}
+      updateUnsavedBanner(false);
+    }
+
+    window.addEventListener('beforeunload', (e) => {
+      if (_hasUnsavedChanges) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
+
+    document.getElementById('btnTtUnsavedAction')?.addEventListener('click', () => {
+      const btn = document.getElementById('btnTtUnsavedAction');
+      if (btn?.dataset.mode === 'login') {
+        if (typeof openStaffLoginModal === 'function') openStaffLoginModal();
+      } else {
+        syncStateToCloud();
+      }
+    });
+
+    // Lightweight version.json checker so open tabs prompt to refresh after new deploys
+    let _updateBannerShown = false;
+    async function checkForAppUpdate() {
+      if (_updateBannerShown) return;
+      try {
+        const res = await fetch(`version.json?_=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const info = await res.json();
+        if (info && info.version && String(info.version) !== APP_BUILD_VERSION) {
+          _updateBannerShown = true;
+          document.getElementById('ttUpdateBanner')?.classList.remove('hidden');
+        }
+      } catch (_) {}
+    }
+    document.getElementById('btnTtReloadApp')?.addEventListener('click', () => {
+      window.location.reload();
+    });
+    setTimeout(checkForAppUpdate, 4000);
+    setInterval(checkForAppUpdate, 120000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) checkForAppUpdate();
+    });
+
     async function hasValidCloudSession() {
       if (!sbClient) return false;
       const cfg = getSbConfig();
@@ -327,7 +401,12 @@ function getLocalTodayStr() {
 
     async function syncStateToCloud() {
       if (!sbClient) return;
-      if (!(await hasValidCloudSession())) return;
+      if (!(await hasValidCloudSession())) {
+        if (currentUser) {
+          markUnsavedChanges('Session expired — changes are saved locally. Sign in again to sync to the cloud.', true);
+        }
+        return;
+      }
       if (_cloudSyncInFlight) {
         _cloudSyncPending = true;
         return;
@@ -400,10 +479,17 @@ function getLocalTodayStr() {
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { console.warn('SalesOps:', e?.message || e); }
         const { error } = await sbClient.from('trytrabby_app_state').upsert({ id: 'main', data: payload, updated_at: new Date().toISOString() });
         if (error) {
-          setSyncStatus('error', 'Sync Error');
+          const isAuth = error.code === '42501' || /jwt|auth|permission|row-level/i.test(error.message || '');
+          markUnsavedChanges(
+            isAuth
+              ? 'Session expired or blocked — changes are only on this device. Sign in to sync.'
+              : ('Cloud sync failed: ' + error.message + ' — click Retry Sync.'),
+            isAuth
+          );
           showToast('Cloud sync error: ' + error.message);
           return;
         }
+        clearUnsavedChanges();
         setSyncStatus('synced', 'Synced');
         snapshotHashes(state);
         if (Array.isArray(state.cabSheets) && state.cabSheets.length) {
@@ -411,7 +497,13 @@ function getLocalTodayStr() {
           await sbClient.from('trytrabby_cab_forms').upsert(rows);
         }
       } catch (e) {
-        setSyncStatus(navigator.onLine ? 'error' : 'offline', navigator.onLine ? 'Sync Error' : 'Offline');
+        markUnsavedChanges(
+          navigator.onLine
+            ? 'Network error — changes are saved locally. Click Retry Sync.'
+            : 'You are offline — changes will sync when back online.',
+          false
+        );
+        setSyncStatus(navigator.onLine ? 'error' : 'offline', navigator.onLine ? 'Unsaved' : 'Offline');
         showToast('Cloud sync failed');
       } finally {
         _cloudSyncInFlight = false;
@@ -4000,6 +4092,8 @@ ${url}`;
         modalContext = { bookingId: bId, vendorId: null, payStage: null };
         document.getElementById('onTripBookingLabel').textContent = `${b.id} • ${b.clientName} (${b.packageTitle})`;
         document.getElementById('formOnTrip').reset();
+        const otChg = document.getElementById('onTripCharged');
+        if (otChg) { otChg.readOnly = false; otChg.classList.remove('bg-slate-100', 'text-slate-500'); }
         document.getElementById('onTripDate').value = TODAY;
         document.getElementById('onTripPayFields').classList.add('hidden');
         document.getElementById('onTripPaidBy').value = 'company';
@@ -4881,7 +4975,9 @@ TryTrabby Team`;
       const cat = document.getElementById('onTripCategory').value;
       const dt = document.getElementById('onTripDate').value;
       const vendor = document.getElementById('onTripVendor').value.trim();
-      const charged = Number(document.getElementById('onTripCharged').value) || 0;
+      const otScopePre = document.getElementById('onTripBillingScope')?.value || 'addon';
+      const isOtIncluded = otScopePre === 'included';
+      const charged = isOtIncluded ? 0 : (Number(document.getElementById('onTripCharged').value) || 0);
       const cost = Number(document.getElementById('onTripCost').value) || 0;
       const notes = document.getElementById('onTripNotes').value.trim();
       const paidNow = document.getElementById('onTripPaidNow').checked;
@@ -4943,13 +5039,13 @@ TryTrabby Team`;
         id: 'V-OT-' + Date.now(),
         type: 'extra',
         isOnTrip: true,
-        billingScope: isOtAddon ? 'addon' : 'package',
+        billingScope: isOtAddon ? 'addon' : (isOtIncluded ? 'included' : 'package'),
         addonPoolId: otPoolId,
         addonPoolName: otPoolName,
         paidBy: paidNow ? paidBy : 'unpaid',
         name: `${vendor} (${cat.split('(')[0].trim()})`,
         email: 'ops@trytrabby.com',
-        location: isOtAddon ? `Add-On Pool: ${otPoolName}` : 'On-Trip (Package Inc.)',
+        location: isOtAddon ? `Add-On Pool: ${otPoolName}` : (isOtIncluded ? 'Package Included (Cost Only)' : 'Package Upgrade (Billed)'),
         checkIn: dt,
         nightsOrRoute: notes,
         chargedAmount: charged,
@@ -4961,7 +5057,7 @@ TryTrabby Team`;
         confRef: paidNow ? ref : ''
       };
       b.vendors.push(newV);
-      if (!isOtAddon && charged > 0) {
+      if (otScope === 'package' && charged > 0) {
         b.sellingPrice = (Number(b.sellingPrice) || 0) + charged;
       }
 
@@ -6562,6 +6658,9 @@ TryTrabby Team`;
       try {
         await syncStaffProfilesFromCloud(true);
       } catch (_) {}
+      if (_hasUnsavedChanges) {
+        try { await syncStateToCloud(); } catch (_) {}
+      }
       completeUserLogin(matched, { animate: true });
     });
 
@@ -7541,8 +7640,20 @@ TryTrabby Team`;
       renderPipeline();
     });
     document.getElementById('onTripBillingScope')?.addEventListener('change', (e) => {
+      const val = e.target.value;
       const wrap = document.getElementById('onTripAddonPoolWrap');
-      if (wrap) wrap.classList.toggle('hidden', e.target.value !== 'addon');
+      if (wrap) wrap.classList.toggle('hidden', val !== 'addon');
+      const chargedInput = document.getElementById('onTripCharged');
+      if (chargedInput) {
+        if (val === 'included') {
+          chargedInput.value = '0';
+          chargedInput.readOnly = true;
+          chargedInput.classList.add('bg-slate-100', 'text-slate-500');
+        } else {
+          chargedInput.readOnly = false;
+          chargedInput.classList.remove('bg-slate-100', 'text-slate-500');
+        }
+      }
     });
     document.getElementById('onTripPoolSelect')?.addEventListener('change', (e) => {
       const inp = document.getElementById('onTripNewPoolName');

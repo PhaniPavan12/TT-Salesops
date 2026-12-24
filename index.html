@@ -42,7 +42,7 @@
       }
     };
   </script>
-  <link rel="stylesheet" href="styles.css?v=1798044456" />
+  <link rel="stylesheet" href="styles.css?v=1798113689" />
 </head>
 <body class="min-h-screen flex flex-col overflow-x-hidden">
   <!-- Top Header -->
@@ -1558,7 +1558,8 @@
           <label class="block text-[11px] font-bold text-slate-800">Billing Scope *</label>
           <select id="onTripBillingScope" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white font-semibold">
             <option value="addon">Non-Inclusive Add-On (Separate Pool — Keeps Core GST Clean)</option>
-            <option value="package">Package Inclusive (Adds to Core Package)</option>
+            <option value="included">Already Included in Package (₹0 Extra to Guest — Cost Only)</option>
+            <option value="package">Billable Upgrade (Adds to Core Package Invoice)</option>
           </select>
           <div id="onTripAddonPoolWrap" class="space-y-2 pt-1">
             <div class="grid grid-cols-2 gap-2">
@@ -2209,6 +2210,25 @@
     <span id="toastMsg">Saved</span>
   </div>
 
-  <script src="app.js?v=1798044456"></script>
+  <script src="app.js?v=1798113689"></script>
+  <!-- Persistent Unsaved / Session-Expired Warning Banner -->
+  <div id="ttUnsavedBanner" class="hidden fixed top-0 inset-x-0 z-40 px-3 pt-2 pointer-events-none" style="padding-top: max(8px, env(safe-area-inset-top));">
+    <div class="pointer-events-auto max-w-2xl mx-auto flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-2xl bg-amber-600 text-white shadow-xl border border-amber-400/50 text-xs font-semibold">
+      <div class="flex items-center gap-2 min-w-0">
+        <span aria-hidden="true">&#9888;</span>
+        <span id="ttUnsavedBannerMsg" class="leading-snug">Unsaved changes on this device &mdash; please sign in or retry sync.</span>
+      </div>
+      <button id="btnTtUnsavedAction" type="button" class="shrink-0 px-3 py-1 rounded-xl bg-white text-amber-800 hover:bg-amber-50 font-bold text-xs cursor-pointer">Retry Sync</button>
+    </div>
+  </div>
+
+  <!-- Automatic New App Version Update Banner -->
+  <div id="ttUpdateBanner" class="hidden fixed bottom-20 md:bottom-5 left-1/2 -translate-x-1/2 z-40 px-3 w-full max-w-sm pointer-events-none">
+    <div class="pointer-events-auto flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-slate-900/95 text-white shadow-2xl border border-white/15 backdrop-blur text-xs font-semibold">
+      <span class="truncate">New update available</span>
+      <button id="btnTtReloadApp" type="button" class="shrink-0 px-3 py-1 rounded-xl bg-teal-400 hover:bg-teal-300 text-slate-950 font-bold text-xs cursor-pointer">Refresh Now</button>
+    </div>
+  </div>
+
 </body>
 </html>
