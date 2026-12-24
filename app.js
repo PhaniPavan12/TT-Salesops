@@ -310,7 +310,7 @@ function getLocalTodayStr() {
       return Array.from(map.values());
     }
 
-    const APP_BUILD_VERSION = '1798118397';
+    const APP_BUILD_VERSION = '1798130259';
     const UNSAVED_FLAG_KEY = 'tt_has_unsaved_changes';
     let _hasUnsavedChanges = false;
     try { _hasUnsavedChanges = localStorage.getItem(UNSAVED_FLAG_KEY) === '1'; } catch (_) {}
@@ -7451,6 +7451,9 @@ TryTrabby Team`;
         })
         .sort((a, b) => (b.isMatch - a.isMatch) || (b.rem - a.rem));
 
+      const matched = allOpen.filter(x => x.isMatch);
+      const others = allOpen.filter(x => !x.isMatch);
+
       if (!allOpen.length) {
         box.classList.add('hidden');
         box.innerHTML = '';
@@ -7458,71 +7461,116 @@ TryTrabby Team`;
       }
 
       const owed = Math.max(0, (Number(v.totalCost) || 0) - (Number(v.paidAmount) || 0));
-      const first = allOpen[0];
-      const defaultUse = owed > 0 ? Math.min(first.rem, owed) : first.rem;
-      const matchCount = allOpen.filter(x => x.isMatch).length;
 
-      box.classList.remove('hidden');
-      box.innerHTML = `
-        <div class="w-full space-y-2">
-          <div class="flex flex-wrap items-center justify-between gap-1">
-            <span class="font-bold text-emerald-900">Use Credit Pool (${allOpen.length} open${matchCount ? ` • ${matchCount} matching` : ''})</span>
-            <span id="payCreditRemHint" class="text-[10px] font-semibold text-emerald-700">Available: ${formatINR(first.rem)}</span>
-          </div>
-          <select id="payCreditSelect" class="w-full px-2.5 py-1.5 text-xs border border-emerald-300 rounded-lg bg-white text-slate-900 font-semibold">
-            ${allOpen.map(x => `<option value="${escapeAttr(x.credit.id)}">${x.isMatch ? '★ ' : ''}${escapeHtml(x.credit.vendorName)}${x.credit.bookingId ? ' • ' + escapeHtml(x.credit.bookingId) : ''} — ${formatINR(x.rem)} left</option>`).join('')}
-          </select>
-          <div class="flex items-center gap-2">
-            <input id="payCreditAmtInput" type="number" min="1" step="any" max="${first.rem}" value="${defaultUse}" placeholder="Amount to use" class="flex-1 px-2.5 py-1.5 text-xs border border-emerald-300 rounded-lg bg-white text-slate-900 font-semibold" />
-            <button id="btnApplyVendorCredit" type="button" class="shrink-0 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs transition">
-              Apply Credit
-            </button>
-          </div>
-        </div>
-      `;
-
-      const sel = document.getElementById('payCreditSelect');
-      const amtUseInp = document.getElementById('payCreditAmtInput');
-      const remHint = document.getElementById('payCreditRemHint');
-
-      sel?.addEventListener('change', () => {
-        const picked = allOpen.find(x => x.credit.id === sel.value);
-        if (!picked) return;
-        const suggested = owed > 0 ? Math.min(picked.rem, owed) : picked.rem;
-        if (remHint) remHint.textContent = `Available: ${formatINR(picked.rem)}`;
-        if (amtUseInp) {
-          amtUseInp.max = String(picked.rem);
-          amtUseInp.value = String(suggested);
-        }
-      });
-
-      document.getElementById('btnApplyVendorCredit')?.addEventListener('click', () => {
-        const picked = allOpen.find(x => x.credit.id === (sel?.value || first.credit.id));
-        if (!picked) return;
-        const chosenAmt = Math.round((Number(amtUseInp?.value) || 0) * 100) / 100;
-        if (chosenAmt <= 0) {
-          showToast('Enter a valid credit amount greater than ₹0.');
+      function mountPicker(list, showOtherToggle, isExpandedOther) {
+        if (!list.length) {
+          box.classList.remove('hidden');
+          box.className = 'text-xs';
+          box.innerHTML = `
+            <div class="flex justify-end">
+              <button id="btnToggleOtherVendorCredits" type="button" class="text-[11px] font-semibold text-slate-500 hover:text-emerald-700 underline underline-offset-2 cursor-pointer">
+                Use credit from another vendor? (${others.length} open)
+              </button>
+            </div>
+          `;
+          document.getElementById('btnToggleOtherVendorCredits')?.addEventListener('click', () => {
+            mountPicker(allOpen, false, true);
+          });
           return;
         }
-        if (chosenAmt > picked.rem) {
-          showToast(`Only ${formatINR(picked.rem)} is available in this credit note.`);
-          return;
-        }
-        const modeSel = document.getElementById('payModeSelect');
-        if (modeSel && !Array.from(modeSel.options).some(o => o.value === 'Credit Note / Wallet')) {
-          const opt = document.createElement('option');
-          opt.value = 'Credit Note / Wallet';
-          opt.textContent = 'Credit Note / Wallet';
-          modeSel.appendChild(opt);
-        }
-        if (modeSel) modeSel.value = 'Credit Note / Wallet';
-        const amtInp = document.getElementById('payAmountInput');
-        if (amtInp) amtInp.value = String(chosenAmt);
-        const utrInp = document.getElementById('payUtrInput');
-        if (utrInp) utrInp.value = 'CREDIT-' + picked.credit.id;
-        modalContext.appliedCreditId = picked.credit.id;
-        showToast(`Applied ${formatINR(chosenAmt)} from ${picked.credit.vendorName} credit — click Save Payment to post.`);
-      });
+
+        const first = list[0];
+        const defaultUse = owed > 0 ? Math.min(first.rem, owed) : first.rem;
+        box.classList.remove('hidden');
+        box.className = 'rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs';
+        box.innerHTML = `
+          <div class="w-full space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-1">
+              <span class="font-bold text-emerald-900">${isExpandedOther ? 'All Open Credits' : `Credit Available (${list.length} matching)`}</span>
+              <span id="payCreditRemHint" class="text-[10px] font-semibold text-emerald-700">Available: ${formatINR(first.rem)}</span>
+            </div>
+            <select id="payCreditSelect" class="w-full px-2.5 py-1.5 text-xs border border-emerald-300 rounded-lg bg-white text-slate-900 font-semibold">
+              ${list.map(x => `<option value="${escapeAttr(x.credit.id)}">${x.isMatch ? '★ ' : ''}${escapeHtml(x.credit.vendorName)}${x.credit.bookingId ? ' • ' + escapeHtml(x.credit.bookingId) : ''} — ${formatINR(x.rem)} left</option>`).join('')}
+            </select>
+            <div class="flex items-center gap-2">
+              <input id="payCreditAmtInput" type="number" min="1" step="any" max="${first.rem}" value="${defaultUse}" placeholder="Amount to use" class="flex-1 px-2.5 py-1.5 text-xs border border-emerald-300 rounded-lg bg-white text-slate-900 font-semibold" />
+              <button id="btnApplyVendorCredit" type="button" class="shrink-0 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs transition cursor-pointer">
+                Apply Credit
+              </button>
+            </div>
+            ${showOtherToggle && others.length ? `
+              <div class="flex justify-end pt-0.5">
+                <button id="btnToggleOtherVendorCredits" type="button" class="text-[10px] font-semibold text-emerald-800/80 hover:text-emerald-950 underline underline-offset-2 cursor-pointer">
+                  + Use credit from another vendor (${others.length} more)
+                </button>
+              </div>
+            ` : (isExpandedOther && matched.length ? `
+              <div class="flex justify-end pt-0.5">
+                <button id="btnCollapseOtherVendorCredits" type="button" class="text-[10px] font-semibold text-slate-600 hover:text-slate-900 underline underline-offset-2 cursor-pointer">
+                  Show matching vendor only
+                </button>
+              </div>
+            ` : '')}
+          </div>
+        `;
+
+        const sel = document.getElementById('payCreditSelect');
+        const amtUseInp = document.getElementById('payCreditAmtInput');
+        const remHint = document.getElementById('payCreditRemHint');
+
+        sel?.addEventListener('change', () => {
+          const picked = list.find(x => x.credit.id === sel.value);
+          if (!picked) return;
+          const suggested = owed > 0 ? Math.min(picked.rem, owed) : picked.rem;
+          if (remHint) remHint.textContent = `Available: ${formatINR(picked.rem)}`;
+          if (amtUseInp) {
+            amtUseInp.max = String(picked.rem);
+            amtUseInp.value = String(suggested);
+          }
+        });
+
+        document.getElementById('btnToggleOtherVendorCredits')?.addEventListener('click', () => {
+          mountPicker(allOpen, false, true);
+        });
+
+        document.getElementById('btnCollapseOtherVendorCredits')?.addEventListener('click', () => {
+          mountPicker(matched, true, false);
+        });
+
+        document.getElementById('btnApplyVendorCredit')?.addEventListener('click', () => {
+          const picked = list.find(x => x.credit.id === (sel?.value || first.credit.id));
+          if (!picked) return;
+          const chosenAmt = Math.round((Number(amtUseInp?.value) || 0) * 100) / 100;
+          if (chosenAmt <= 0) {
+            showToast('Enter a valid credit amount greater than ₹0.');
+            return;
+          }
+          if (chosenAmt > picked.rem) {
+            showToast(`Only ${formatINR(picked.rem)} is available in this credit note.`);
+            return;
+          }
+          const modeSel = document.getElementById('payModeSelect');
+          if (modeSel && !Array.from(modeSel.options).some(o => o.value === 'Credit Note / Wallet')) {
+            const opt = document.createElement('option');
+            opt.value = 'Credit Note / Wallet';
+            opt.textContent = 'Credit Note / Wallet';
+            modeSel.appendChild(opt);
+          }
+          if (modeSel) modeSel.value = 'Credit Note / Wallet';
+          const amtInp = document.getElementById('payAmountInput');
+          if (amtInp) amtInp.value = String(chosenAmt);
+          const utrInp = document.getElementById('payUtrInput');
+          if (utrInp) utrInp.value = 'CREDIT-' + picked.credit.id;
+          modalContext.appliedCreditId = picked.credit.id;
+          showToast(`Applied ${formatINR(chosenAmt)} from ${picked.credit.vendorName} credit — click Save Payment to post.`);
+        });
+      }
+
+      if (matched.length > 0) {
+        mountPicker(matched, others.length > 0, false);
+      } else {
+        mountPicker([], true, false);
+      }
     }
 
     function renderDataSafetyAndControls() {
