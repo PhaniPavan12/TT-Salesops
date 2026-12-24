@@ -310,7 +310,7 @@ function getLocalTodayStr() {
       return Array.from(map.values());
     }
 
-    const APP_BUILD_VERSION = '1798132734';
+    const APP_BUILD_VERSION = '1798133295';
     const UNSAVED_FLAG_KEY = 'tt_has_unsaved_changes';
     let _hasUnsavedChanges = false;
     try { _hasUnsavedChanges = localStorage.getItem(UNSAVED_FLAG_KEY) === '1'; } catch (_) {}
@@ -4218,7 +4218,7 @@ ${url}`;
         pendingReverseTxnKey = null;
         renderEditVendorPayments(b, v);
         document.getElementById('modalEditVendor').classList.remove('hidden');
-      } else if (action === 'cab-edit-sheet') { loadCabSheetIntoForm(cabId); return; }
+      } else if (action === 'cab-edit-sheet') { loadCabSheetIntoForm(btn.dataset.cabId); return; }
       if (action === 'cab-open-portal') {
         openCabPortalModal(btn.dataset.cabId);
       } else if (action === 'cab-copy-link') {
