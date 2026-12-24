@@ -310,7 +310,7 @@ function getLocalTodayStr() {
       return Array.from(map.values());
     }
 
-    const APP_BUILD_VERSION = '1798133703';
+    const APP_BUILD_VERSION = '1798134518';
     const UNSAVED_FLAG_KEY = 'tt_has_unsaved_changes';
     let _hasUnsavedChanges = false;
     try { _hasUnsavedChanges = localStorage.getItem(UNSAVED_FLAG_KEY) === '1'; } catch (_) {}
@@ -762,6 +762,8 @@ function getLocalTodayStr() {
       const user = currentUser || TEAM_DIRECTORY['Rishab Kumar Nandi'];
       if (!user.allowedTabs.includes(tabName)) tabName = user.allowedTabs[0];
       activeTab = tabName;
+      try { localStorage.setItem('trytrabby_active_tab', tabName); } catch (e) {}
+      try { if (window.location.hash !== '#' + tabName) history.replaceState(null, '', '#' + tabName); } catch (e) {}
       document.querySelectorAll('.nav-tab').forEach(btn => {
         if (btn.dataset.tab === tabName) {
           btn.classList.remove('tab-inactive');
@@ -6893,7 +6895,11 @@ TryTrabby Team`;
       try { localStorage.setItem(ACTIVE_USER_KEY, currentUser.name); } catch (e) { console.warn('SalesOps:', e?.message || e); }
       applyRolePermissions();
       updateDashboardGreeting();
-      switchTab(currentUser.allowedTabs[0]);
+      const _hashTab = (window.location.hash || '').replace('#', '').trim();
+      let _savedTab = '';
+      try { _savedTab = localStorage.getItem('trytrabby_active_tab') || ''; } catch (e) {}
+      const _preferredTab = [_hashTab, _savedTab].find(t => t && currentUser.allowedTabs.includes(t));
+      switchTab(_preferredTab || currentUser.allowedTabs[0]);
 
       const modal = document.getElementById('modalStaffLogin');
       const overlay = document.getElementById('loginSuccessOverlay');
@@ -7525,8 +7531,12 @@ TryTrabby Team`;
         .sort((a, b) => b.due - a.due)
         .slice(0, 20);
 
-      const openCredits = (state.creditNotes || [])
-        .map(c => ({ id: c.id, vendor: c.vendorName, sourceBooking: c.bookingId, remaining: Number(c.remainingAmount) || 0, total: Number(c.amount) || 0 }))
+      const openCredits = (state.vendorCredits || [])
+        .filter(c => c && c.status !== 'used')
+        .map(c => {
+          const rem = c.remainingAmount !== undefined ? Number(c.remainingAmount) : (Number(c.amount) || 0);
+          return { id: c.id, type: c.type || '', vendor: c.vendorName || '', sourceBooking: c.bookingId || '', remaining: Math.max(0, rem), total: Number(c.amount) || 0 };
+        })
         .filter(c => c.remaining > 0)
         .slice(0, 25);
 
@@ -7588,7 +7598,7 @@ TryTrabby Team`;
       if (!q) return;
       const sendBtn = document.getElementById('btnSendAiCopilot');
       appendCopilotMsg(q, true);
-      const loadingEl = appendCopilotMsg('Checking live data…', false, 'loading');
+      const loadingEl = appendCopilotMsg('Milo is checking live data…', false, 'loading');
       if (sendBtn) sendBtn.disabled = true;
 
       try {
@@ -7602,7 +7612,7 @@ TryTrabby Team`;
           aiCopilotHistory.push({ role: 'user', text: q });
           aiCopilotHistory.push({ role: 'model', text: edgeRes.reply });
           if (aiCopilotHistory.length > 12) aiCopilotHistory = aiCopilotHistory.slice(-12);
-          appendCopilotMsg(edgeRes.reply, false, edgeRes.modelUsed ? `Gemini • ${edgeRes.modelUsed}` : 'Gemini • Live Data');
+          appendCopilotMsg(edgeRes.reply, false, edgeRes.modelUsed ? `Milo • ${edgeRes.modelUsed}` : 'Gemini • Live Data');
         } else {
           const fallback = answerSalesOpsQueryLocal(q);
           appendCopilotMsg(fallback, false, 'Local snapshot (deploy Salesops-ai to enable full AI chat)');
@@ -7720,7 +7730,7 @@ TryTrabby Team`;
     document.getElementById('btnClearAiCopilot')?.addEventListener('click', () => {
       aiCopilotHistory = [];
       const box = document.getElementById('aiCopilotMessages');
-      if (box) box.innerHTML = '<div class="bg-slate-100 rounded-xl px-3 py-2.5 text-slate-700 leading-relaxed">Chat cleared. Ask anything about your bookings, payouts, credits, cabs, margins, or draft a WhatsApp message.</div>';
+      if (box) box.innerHTML = '<div class="bg-slate-100 rounded-xl px-3 py-2.5 text-slate-700 leading-relaxed">Meow! Chat cleared. Ask Milo about bookings, payouts, credits, cabs, margins, or draft a WhatsApp message.</div>';
     });
     document.querySelectorAll('[data-ai-prompt]').forEach(btn => {
       btn.addEventListener('click', () => {
