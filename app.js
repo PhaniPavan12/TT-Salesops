@@ -310,7 +310,7 @@ function getLocalTodayStr() {
       return Array.from(map.values());
     }
 
-    const APP_BUILD_VERSION = '1798117930';
+    const APP_BUILD_VERSION = '1798118397';
     const UNSAVED_FLAG_KEY = 'tt_has_unsaved_changes';
     let _hasUnsavedChanges = false;
     try { _hasUnsavedChanges = localStorage.getItem(UNSAVED_FLAG_KEY) === '1'; } catch (_) {}
@@ -375,8 +375,31 @@ function getLocalTodayStr() {
         }
       } catch (_) {}
     }
-    document.getElementById('btnTtReloadApp')?.addEventListener('click', () => {
-      window.location.reload();
+    async function forceFreshAppReload() {
+      const btn = document.getElementById('btnTtReloadApp');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Refreshing…';
+      }
+      try {
+        if ('caches' in window && typeof caches.keys === 'function') {
+          const keys = await caches.keys();
+          await Promise.all(keys.map(k => caches.delete(k)));
+        }
+      } catch (_) {}
+      try {
+        const u = new URL(window.location.href);
+        u.searchParams.set('r', String(Date.now()));
+        window.location.replace(u.toString());
+      } catch (_) {
+        window.location.reload();
+      }
+    }
+    document.addEventListener('click', (e) => {
+      if (e.target && e.target.closest && e.target.closest('#btnTtReloadApp')) {
+        e.preventDefault();
+        forceFreshAppReload();
+      }
     });
     setTimeout(checkForAppUpdate, 4000);
     setInterval(checkForAppUpdate, 120000);

@@ -875,3 +875,39 @@ button:active {
     animation: none !important;
   }
 }
+
+/* === Universal Modal Scroll & Sticky Close Header (Phones, Tablets & Short Screens) === */
+div.fixed.inset-0.z-50:not(#modalStaffLogin):not(#modalMobileMore):not(.hidden) {
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+div.fixed.inset-0.z-50:not(#modalStaffLogin):not(#modalMobileMore) > div,
+div.fixed.inset-0.z-50:not(#modalStaffLogin):not(#modalMobileMore) > form {
+  max-height: 90dvh !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  margin-top: auto;
+  margin-bottom: auto;
+}
+
+/* Keep the modal header & X close button pinned while scrolling tall forms */
+div.fixed.inset-0.z-50:not(#modalStaffLogin):not(#modalMobileMore) > div > div:has(> button[data-close-modal]),
+div.fixed.inset-0.z-50:not(#modalStaffLogin):not(#modalMobileMore) > form > div:has(> button[data-close-modal]) {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: #ffffff;
+}
+
+@media (max-width: 639px) {
+  div.fixed.inset-0.z-50:not(#modalStaffLogin):not(#modalMobileMore) > div,
+  div.fixed.inset-0.z-50:not(#modalStaffLogin):not(#modalMobileMore) > form {
+    max-height: calc(100dvh - max(20px, env(safe-area-inset-top))) !important;
+    margin-top: auto;
+    margin-bottom: 0;
+    padding-bottom: max(20px, env(safe-area-inset-bottom)) !important;
+  }
+}
