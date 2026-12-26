@@ -1375,7 +1375,10 @@ function getLocalTodayStr() {
                     <span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${p.taxType === 'gst' ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-600'}">${p.taxType === 'gst' ? 'GST' : 'Non-GST'}</span>
                   </div>
                   <div class="text-slate-600 tabular-nums">Collected: <b class="text-emerald-700">${formatINR(p.collected)}</b> • Debited: <b class="text-rose-700">${formatINR(p.debited)}</b></div>
-                  <div class="font-bold tabular-nums ${p.balance >= 0 ? 'text-emerald-800' : 'text-rose-700'}">Pool Left: ${formatINR(p.balance)} (${escapeHtml(p.mode)})</div>
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-bold tabular-nums ${p.balance >= 0 ? 'text-emerald-800' : 'text-rose-700'}">Pool Left: ${formatINR(p.balance)} (${escapeHtml(p.mode)})</span>
+                    ${currentUser?.canEditOps ? `<button type="button" data-action="create-pool" data-booking="${escapeAttr(booking.id)}" data-pool="${escapeAttr(p.id)}" class="px-1.5 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 text-[9px] font-bold">+ Top Up</button>` : ''}
+                  </div>
                 </div>
               `).join('')}
             </div>
@@ -1515,6 +1518,7 @@ function getLocalTodayStr() {
                 ${!isCancelled ? `
                   ${clientDue > 0 ? `<button data-action="wa-remind" data-booking="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-semibold whitespace-nowrap transition">Remind (${formatINR(clientDue)})</button>` : '<span class="px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-200">Client Paid</span>'}
                   ${(currentUser?.role === 'super_admin' || currentUser?.role === 'ops' || (currentUser?.role === 'sales' && booking.salesExec === currentUser.name)) ? `<button data-action="edit-in-sales" data-booking="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold whitespace-nowrap transition"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i> Edit Trip</button>` : ''}
+                  ${currentUser?.canEditOps ? `<button data-action="create-pool" data-booking="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-semibold whitespace-nowrap transition"><i data-lucide="wallet" class="w-3.5 h-3.5"></i> + Collect Pool</button>` : ''}
                   ${currentUser?.canEditOps ? `<button data-action="add-ontrip" data-booking="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white hover:bg-amber-50 text-amber-800 border border-amber-300 text-xs font-semibold whitespace-nowrap transition"><i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> On-Trip Add-On</button>` : ''}
                   ${(currentUser?.role === 'super_admin' || currentUser?.role === 'ops' || currentUser?.canEditOps) ? `<button type="button" data-v2-mark-complete="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-semibold whitespace-nowrap transition"><i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> Mark Completed</button>` : ''}
                   ${currentUser?.canEditOps ? `<button data-action="cancel-trip" data-booking="${booking.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold whitespace-nowrap transition"><i data-lucide="x-circle" class="w-3.5 h-3.5"></i> Cancel Trip</button>` : ''}
@@ -4180,6 +4184,22 @@ ${url}`;
         loadBookingIntoSalesForm(bId);
       } else if (action === 'cancel-trip') {
         openCancelTripModal(bId);
+      } else if (action === 'create-pool') {
+        const b = state.bookings.find(x => x.id === bId);
+        if (!b) return;
+        modalContext = { bookingId: bId, vendorId: null, payStage: null };
+        document.getElementById('createPoolBookingLabel').textContent = `${b.id} • ${b.clientName} (${b.packageTitle})`;
+        document.getElementById('formCreatePool').reset();
+        document.getElementById('cpDate').value = TODAY;
+        document.getElementById('cpAmount').value = '0';
+        const cpSel = document.getElementById('cpPoolSelect');
+        populatePoolDropdown(cpSel, b);
+        const targetPoolId = btn.dataset.pool || '__new__';
+        if (targetPoolId !== '__new__' && [...cpSel.options].some(o => o.value === targetPoolId)) {
+          cpSel.value = targetPoolId;
+        }
+        document.getElementById('cpNewPoolNameWrap').classList.toggle('hidden', cpSel.value !== '__new__');
+        document.getElementById('modalCreatePool').classList.remove('hidden');
       } else if (action === 'add-ontrip') {
         const b = state.bookings.find(x => x.id === bId);
         if (!b) return;
@@ -4204,6 +4224,13 @@ ${url}`;
         }
         populatePoolDropdown(document.getElementById('onTripPoolSelect'), b);
         document.getElementById('onTripNewPoolName')?.classList.remove('hidden');
+        const _otCabSel = document.getElementById('onTripCabSheetSelect');
+        if (_otCabSel) {
+          const _bSheets = (state.cabSheets || []).filter(s => s.bookingId === b.id);
+          _otCabSel.innerHTML = '<option value="__new__">+ New Cab Vendor Sheet</option>' +
+            _bSheets.map(s => `<option value="${escapeAttr(s.id)}">${escapeHtml(s.id)} • ${escapeHtml(s.vendorName)} (${escapeHtml(s.island || 'PB')})</option>`).join('');
+        }
+        if (typeof syncOnTripCabLinkUI === 'function') syncOnTripCabLinkUI();
         document.getElementById('modalOnTrip').classList.remove('hidden');
       } else if (action === 'edit-vendor') {
         const b = state.bookings.find(x => x.id === bId);
@@ -5107,6 +5134,154 @@ TryTrabby Team`;
     document.getElementById('onTripPaidNow').addEventListener('change', syncOnTripPaidByUI);
     document.getElementById('onTripPaidBy').addEventListener('change', syncOnTripPaidByUI);
 
+    function normalizeCabIslandForCatalog(island) {
+      const raw = String(island || 'Port Blair').trim();
+      if (CAB_VENDOR_CATALOG[raw]) return raw;
+      const stripped = raw.replace(/\s*Island$/i, '').trim();
+      if (CAB_VENDOR_CATALOG[stripped]) return stripped;
+      return raw;
+    }
+
+    function normalizeCabIslandForSelect(island) {
+      const raw = String(island || 'Port Blair').trim();
+      if (/^neil$/i.test(raw)) return 'Neil Island';
+      return raw;
+    }
+
+    function populateOnTripCabVendorCatalog() {
+      const islSel = document.getElementById('onTripCabIsland');
+      const vCatSel = document.getElementById('onTripCabVendorSelect');
+      const vInput = document.getElementById('onTripVendor');
+      if (!vCatSel) return;
+      const catKey = normalizeCabIslandForCatalog(islSel?.value || 'Port Blair');
+      const list = CAB_VENDOR_CATALOG[catKey] || ['Arasu'];
+      const prevVal = vCatSel.value;
+      vCatSel.innerHTML = list.map(v => `<option value="${escapeAttr(v)}">${escapeHtml(v)}</option>`).join('') +
+        '<option value="__custom__">+ Other Vendor (type below)</option>';
+      if (prevVal && [...vCatSel.options].some(o => o.value === prevVal)) {
+        vCatSel.value = prevVal;
+      } else {
+        vCatSel.value = list[0];
+      }
+      if (vInput && vCatSel.value !== '__custom__') {
+        vInput.value = vCatSel.value;
+      }
+    }
+
+    function syncOnTripCabLinkUI() {
+      const cat = document.getElementById('onTripCategory')?.value || '';
+      const wrap = document.getElementById('onTripCabLinkWrap');
+      const chk = document.getElementById('onTripLinkCabSheet');
+      const fields = document.getElementById('onTripCabSheetFields');
+      const sheetSel = document.getElementById('onTripCabSheetSelect');
+      const catWrap = document.getElementById('onTripCabVendorCatalogWrap');
+      const islSel = document.getElementById('onTripCabIsland');
+      const vInput = document.getElementById('onTripVendor');
+      const isExtraCab = cat === 'Extra Cab / Transfer';
+      if (wrap) wrap.classList.toggle('hidden', !isExtraCab);
+      const active = isExtraCab && Boolean(chk?.checked);
+      if (fields) fields.classList.toggle('hidden', !active);
+      if (!active) return;
+      const selVal = sheetSel?.value || '__new__';
+      if (selVal === '__new__') {
+        if (catWrap) catWrap.classList.remove('hidden');
+        populateOnTripCabVendorCatalog();
+      } else {
+        if (catWrap) catWrap.classList.add('hidden');
+        const sheet = (state.cabSheets || []).find(s => s.id === selVal);
+        if (sheet) {
+          if (islSel) {
+            const normIsl = normalizeCabIslandForSelect(sheet.island);
+            if ([...islSel.options].some(o => o.value === normIsl)) islSel.value = normIsl;
+          }
+          if (vInput && sheet.vendorName) vInput.value = sheet.vendorName;
+        }
+      }
+    }
+
+    document.getElementById('onTripCategory')?.addEventListener('change', syncOnTripCabLinkUI);
+    document.getElementById('onTripLinkCabSheet')?.addEventListener('change', syncOnTripCabLinkUI);
+    document.getElementById('onTripCabSheetSelect')?.addEventListener('change', syncOnTripCabLinkUI);
+    document.getElementById('onTripCabIsland')?.addEventListener('change', () => {
+      if ((document.getElementById('onTripCabSheetSelect')?.value || '__new__') === '__new__') {
+        populateOnTripCabVendorCatalog();
+      }
+    });
+    document.getElementById('onTripCabVendorSelect')?.addEventListener('change', (e) => {
+      const vInput = document.getElementById('onTripVendor');
+      if (!vInput) return;
+      if (e.target.value === '__custom__') {
+        vInput.value = '';
+        vInput.focus();
+      } else {
+        vInput.value = e.target.value;
+      }
+    });
+
+    document.getElementById('cpPoolSelect')?.addEventListener('change', (e) => {
+      document.getElementById('cpNewPoolNameWrap')?.classList.toggle('hidden', e.target.value !== '__new__');
+    });
+
+    document.getElementById('formCreatePool')?.addEventListener('submit', e => {
+      e.preventDefault();
+      const b = state.bookings.find(x => x.id === modalContext.bookingId);
+      if (!b) return;
+      if (!Array.isArray(b.addonPools)) b.addonPools = [];
+      const selP = document.getElementById('cpPoolSelect')?.value || '__new__';
+      const amt = Math.max(0, Number(document.getElementById('cpAmount')?.value) || 0);
+      const dt = document.getElementById('cpDate')?.value || TODAY;
+      const taxType = document.getElementById('cpTaxType')?.value || 'non_gst';
+      const mode = document.getElementById('cpMode')?.value || 'Cash';
+      const notes = (document.getElementById('cpNotes')?.value || '').trim();
+      let poolId = '';
+      let poolName = '';
+      let isNew = false;
+      if (selP === '__new__') {
+        poolName = (document.getElementById('cpPoolName')?.value || '').trim();
+        if (!poolName) {
+          showToast('Please enter a pool name.');
+          document.getElementById('cpPoolName')?.focus();
+          return;
+        }
+        poolId = generateId('POOL');
+        b.addonPools.push({ id: poolId, name: poolName, taxType, mode, createdAt: Date.now() });
+        isNew = true;
+      } else {
+        poolId = selP;
+        const ep = b.addonPools.find(p => p.id === selP);
+        poolName = ep?.name || 'Add-On Pool';
+      }
+      if (amt > 0) {
+        const gst = taxType === 'gst' ? Math.round(amt * 0.05) : 0;
+        const gross = amt + gst;
+        state.ledger.unshift({
+          id: generateId('TXN'),
+          date: dt,
+          type: 'inflow',
+          bookingId: b.id,
+          party: b.clientName,
+          description: `Add-On Pool Collected (${poolName})${notes ? ': ' + notes : ''}${taxType === 'gst' ? ` (Net ${formatINR(amt)} + 5% GST ${formatINR(gst)})` : ' (Non-GST)'}`,
+          mode,
+          ref: notes || 'POOL',
+          amount: gross,
+          netAmount: amt,
+          gstAmount: gst,
+          taxType,
+          fundingSource: 'addon_pool',
+          addonPoolId: poolId,
+          addonPoolName: poolName
+        });
+      }
+      b.updatedAt = Date.now();
+      recordAudit(isNew ? 'Add-On Pool Created' : 'Add-On Pool Topped Up', `${poolName}${amt > 0 ? ' • ' + formatINR(amt) : ' (empty pool)'}`, b.id);
+      saveState();
+      document.getElementById('modalCreatePool')?.classList.add('hidden');
+      renderAll();
+      showToast(isNew
+        ? (amt > 0 ? `Created pool "${poolName}" with ${formatINR(amt)} collected!` : `Created empty pool "${poolName}"!`)
+        : (amt > 0 ? `Added ${formatINR(amt)} to pool "${poolName}"!` : `Pool "${poolName}" updated.`));
+    });
+
     document.getElementById('formOnTrip').addEventListener('submit', e => {
       e.preventDefault();
       const b = state.bookings.find(x => x.id === modalContext.bookingId);
@@ -5143,6 +5318,7 @@ TryTrabby Team`;
           otPoolName = (document.getElementById('onTripNewPoolName')?.value || '').trim() || cat.split('(')[0].trim() || 'On-Trip Add-On';
           otPoolId = generateId('POOL');
           b.addonPools.push({ id: otPoolId, name: otPoolName, taxType: otTaxType, mode: otCollectMode, createdAt: Date.now() });
+          b.updatedAt = Date.now();
         } else {
           otPoolId = selP;
           const ep = b.addonPools.find(p => p.id === selP);
@@ -5172,6 +5348,121 @@ TryTrabby Team`;
           });
           recordAudit('Add-On Collected', `Collected ${formatINR(collectedAmt)} (${otTaxType}) for ${otPoolName}`, b.id);
         }
+      }
+
+      const isExtraCab = cat === 'Extra Cab / Transfer';
+      const linkToCabSheet = isExtraCab && Boolean(document.getElementById('onTripLinkCabSheet')?.checked);
+      if (linkToCabSheet) {
+        if (!Array.isArray(state.cabSheets)) state.cabSheets = [];
+        const selSheetId = document.getElementById('onTripCabSheetSelect')?.value || '__new__';
+        const cabIsland = document.getElementById('onTripCabIsland')?.value || 'Port Blair';
+        const catVendorVal = document.getElementById('onTripCabVendorSelect')?.value || '';
+        const dirVendor = (selSheetId === '__new__' && catVendorVal && catVendorVal !== '__custom__')
+          ? catVendorVal
+          : (vendor || 'Local Cab Vendor');
+        let sheet = selSheetId !== '__new__' ? state.cabSheets.find(s => s.id === selSheetId) : null;
+        if (!sheet) {
+          sheet = {
+            id: generateId('CAB'),
+            bookingId: b.id,
+            clientName: b.clientName,
+            vendorName: dirVendor,
+            island: normalizeCabIslandForCatalog(cabIsland),
+            driverInfo: '',
+            duties: [],
+            chargedAmount: 0,
+            totalCost: 0,
+            dueBy: dt || TODAY,
+            status: 'sent_for_payment',
+            updatedAt: Date.now()
+          };
+          state.cabSheets.unshift(sheet);
+        } else if (sheet.status === 'draft') {
+          sheet.status = 'sent_for_payment';
+        }
+        if (!Array.isArray(sheet.duties)) sheet.duties = [];
+        const dutyRoute = (notes || 'Extra On-Trip Cab').trim();
+        const normRoute = dutyRoute.toLowerCase();
+        const dupDuty = sheet.duties.find(d =>
+          d &&
+          String(d.date || '') === String(dt || '') &&
+          Number(d.cost || 0) === Number(cost || 0) &&
+          String(d.route || '').trim().toLowerCase() === normRoute &&
+          String(d.addonPoolId || '') === String(otPoolId || '')
+        );
+        if (dupDuty) {
+          showToast(`Duplicate skipped — matching duty already exists on Cab Sheet ${sheet.id}.`);
+          return;
+        }
+        sheet.duties.push({
+          id: 'D-OT-' + Date.now(),
+          date: dt,
+          route: dutyRoute,
+          description: `${dirVendor || sheet.vendorName} — ${notes}`,
+          vehicle: 'Extra Cab',
+          cost: cost,
+          isAdditional: true,
+          billingScope: isOtAddon ? 'addon' : (isOtIncluded ? 'included' : 'package'),
+          addonPoolId: otPoolId,
+          addonPoolName: otPoolName
+        });
+        sheet.totalCost = sheet.duties.reduce((sum, d) => sum + (Number(d.cost) || 0), 0);
+        sheet.updatedAt = Date.now();
+        b.updatedAt = Date.now();
+        if (otScope === 'package' && charged > 0) {
+          b.sellingPrice = (Number(b.sellingPrice) || 0) + charged;
+        }
+        if (typeof syncCabSheetsToVendors === 'function') syncCabSheetsToVendors();
+        const linkedVId = isOtAddon ? `V-CAB-${sheet.id}-${otPoolId}` : `V-CAB-${sheet.id}`;
+        const linkedV = (b.vendors || []).find(v => v.id === linkedVId);
+        if (paidNow && !isOpsPaid && cost > 0) {
+          if (linkedV) {
+            linkedV.paidAmount = (Number(linkedV.paidAmount) || 0) + cost;
+            linkedV.status = linkedV.paidAmount >= linkedV.totalCost ? 'settled' : 'balance_due';
+          }
+          if (typeof syncCabSheetsToVendors === 'function') syncCabSheetsToVendors();
+          sheet.updatedAt = Date.now();
+          state.ledger.unshift({
+            id: generateId('TXN'),
+            date: dt,
+            type: 'outflow',
+            vendorType: 'cab',
+            bookingId: b.id,
+            vendorId: linkedVId,
+            party: sheet.vendorName,
+            description: isOtAddon ? `Extra Cab (${otPoolName}): ${notes}` : `Extra Cab: ${notes}`,
+            mode: isOtAddon ? otCollectMode : mode,
+            ref,
+            amount: cost,
+            fundingSource: isOtAddon ? 'addon_pool' : 'package_pool',
+            addonPoolId: otPoolId,
+            addonPoolName: otPoolName
+          });
+        } else if (isOpsPaid && cost > 0) {
+          if (!state.pettyExpenses) state.pettyExpenses = [];
+          state.pettyExpenses.unshift({
+            id: generateId('PET'),
+            bookingId: b.id,
+            clientName: b.clientName,
+            opsName,
+            category: 'Extra Cab',
+            notes: `${vendor || sheet.vendorName} — ${notes}${ref ? ' (' + ref + ')' : ''}`,
+            date: dt,
+            submittedAt: TODAY,
+            dueBy: addDays(TODAY, 2),
+            chargedAmount: charged,
+            amount: cost,
+            status: 'claimed',
+            refundRef: '',
+            linkedVendorId: linkedVId
+          });
+        }
+        recordAudit('Extra Cab Logged', `Added directly to Cab Sheet ${sheet.id} (single entry, no duplicate)`, b.id);
+        saveState();
+        document.getElementById('modalOnTrip').classList.add('hidden');
+        renderAll();
+        showToast(`Extra Cab added to Cab Sheet ${sheet.id} (single entry — no duplicate)!`);
+        return;
       }
 
       const newV = {
