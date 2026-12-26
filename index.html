@@ -42,7 +42,7 @@
       }
     };
   </script>
-  <link rel="stylesheet" href="styles.css?v=1798275578" />
+  <link rel="stylesheet" href="styles.css?v=1798276599" />
 </head>
 <body class="min-h-screen flex flex-col overflow-x-hidden">
   <!-- Top Header -->
@@ -960,9 +960,9 @@
             </select>
           </div>
         </div>
-        <div class="overflow-x-auto">
+        <div class="overflow-x-auto overflow-y-auto max-h-[300px] border-t border-slate-100">
           <table class="w-full text-left border-collapse">
-            <thead>
+            <thead class="sticky top-0 z-10 bg-slate-50 shadow-[0_1px_0_0_#e2e8f0]">
               <tr class="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-200">
                 <th class="px-4 py-3">Date</th>
                 <th class="px-4 py-3">Type</th>
@@ -1077,13 +1077,22 @@
           <span id="vendorCreditsTotalBadge" class="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-700">Available: ₹0</span>
         </div>
         <div class="p-4 sm:p-5 space-y-3">
-          <form id="formAddVendorCredit" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 items-end">
+          <form id="formAddVendorCredit" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2.5 items-end">
             <div>
               <label class="block text-[11px] font-semibold text-slate-600 mb-1">Type</label>
               <select id="vcType" class="w-full text-xs border border-slate-300 rounded-lg px-2.5 py-2 bg-white">
                 <option value="hotel">Hotel Credit Note</option>
                 <option value="ferry">Ferry Wallet</option>
                 <option value="cab">Cab Credit</option>
+              </select>
+            </div>
+            <div id="vcIslandWrap">
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Island</label>
+              <select id="vcIsland" class="w-full text-xs border border-slate-300 rounded-lg px-2.5 py-2 bg-white">
+                <option value="all">All Islands</option>
+                <option value="Port Blair">Port Blair</option>
+                <option value="Havelock">Havelock</option>
+                <option value="Neil">Neil Island</option>
               </select>
             </div>
             <div>
@@ -1104,7 +1113,7 @@
               <label class="block text-[11px] font-semibold text-slate-600 mb-1">Notes</label>
               <input id="vcNote" type="text" placeholder="e.g. Refund for cancelled leg" class="w-full text-xs border border-slate-300 rounded-lg px-2.5 py-2" />
             </div>
-            <button type="submit" class="px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">Add Credit</button>
+            <button type="submit" class="w-full sm:col-span-2 lg:col-span-1 px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">Add Credit</button>
           </form>
           <div id="vendorCreditsList" class="divide-y divide-slate-100 border border-slate-200/80 rounded-xl overflow-hidden"></div>
         </div>
@@ -2443,6 +2452,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=1798275578"></script>
+  <script src="app.js?v=1798276599"></script>
 </body>
 </html>

@@ -310,7 +310,7 @@ function getLocalTodayStr() {
       return Array.from(map.values());
     }
 
-    const APP_BUILD_VERSION = '1798275578';
+    const APP_BUILD_VERSION = '1798276599';
     const UNSAVED_FLAG_KEY = 'tt_has_unsaved_changes';
     let _hasUnsavedChanges = false;
     try { _hasUnsavedChanges = localStorage.getItem(UNSAVED_FLAG_KEY) === '1'; } catch (_) {}
@@ -8460,17 +8460,8 @@ TryTrabby Team`;
     }
 
     function renderDataSafetyAndControls() {
-      // Populate live vendor & booking datalists for Add Credit form
-      const vDl = document.getElementById('vcVendorDatalist');
-      if (vDl) {
-        const vSet = new Set(['Green Ocean', 'Makruzz', 'Nautika']);
-        if (typeof HOTEL_CATALOG === 'object') {
-          Object.values(HOTEL_CATALOG).forEach(hObj => Object.keys(hObj || {}).forEach(h => vSet.add(h)));
-        }
-        (state.bookings || []).forEach(b => (b.vendors || []).forEach(v => { if (v.name) vSet.add(v.name); }));
-        (state.cabSheets || []).forEach(c => { if (c.vendorName) vSet.add(c.vendorName); });
-        vDl.innerHTML = Array.from(vSet).sort().map(n => `<option value="${escapeAttr(n)}"></option>`).join('');
-      }
+      // Populate live vendor & booking datalists filtered strictly by Type & Island
+      if (typeof populateVendorCreditDatalist === 'function') populateVendorCreditDatalist();
       const bDl = document.getElementById('vcBookingDatalist');
       if (bDl) {
         bDl.innerHTML = (state.bookings || []).map(b => `<option value="${escapeAttr(b.id)}">${escapeHtml(b.clientName || '')}</option>`).join('');
@@ -8605,6 +8596,94 @@ TryTrabby Team`;
       saveState();
       renderDataSafetyAndControls();
     });
+    function normalizeCreditIsland(raw) {
+      const s = String(raw || '').trim().toLowerCase();
+      if (!s || s === 'all' || s === 'all islands') return 'all';
+      if (s.includes('havelock') || s === 'hl' || s.includes('swaraj')) return 'Havelock';
+      if (s.includes('neil') || s === 'nl' || s.includes('shaheed')) return 'Neil';
+      if (s.includes('port blair') || s === 'pb' || s.includes('sri vijaya')) return 'Port Blair';
+      return String(raw || '').trim();
+    }
+
+    function populateVendorCreditDatalist() {
+      const typeSel = document.getElementById('vcType');
+      const islWrap = document.getElementById('vcIslandWrap');
+      const islSel = document.getElementById('vcIsland');
+      const vDl = document.getElementById('vcVendorDatalist');
+      const vInput = document.getElementById('vcVendorName');
+      const vcType = typeSel?.value || 'hotel';
+      const showIsland = vcType === 'hotel' || vcType === 'cab';
+      if (islWrap) islWrap.classList.toggle('hidden', !showIsland);
+      const selectedIsl = showIsland ? normalizeCreditIsland(islSel?.value || 'all') : 'all';
+
+      if (vInput) {
+        vInput.placeholder = vcType === 'hotel'
+          ? (selectedIsl !== 'all' ? `Search ${selectedIsl} hotel...` : 'Select or type hotel...')
+          : vcType === 'cab'
+            ? (selectedIsl !== 'all' ? `Search ${selectedIsl} cab vendor...` : 'Select or type cab vendor...')
+            : 'Select or type ferry...';
+      }
+
+      if (!vDl) return;
+      const vSet = new Set();
+
+      if (vcType === 'hotel') {
+        if (typeof HOTEL_CATALOG === 'object' && HOTEL_CATALOG) {
+          Object.entries(HOTEL_CATALOG).forEach(([catIsl, hObj]) => {
+            const normCat = normalizeCreditIsland(catIsl);
+            if (selectedIsl === 'all' || normCat === selectedIsl) {
+              Object.keys(hObj || {}).forEach(h => { if (h) vSet.add(h); });
+            }
+          });
+        }
+        (state.bookings || []).forEach(b => (b.vendors || []).forEach(v => {
+          if (!v || !v.name || v.type !== 'hotel') return;
+          const vIsl = normalizeCreditIsland(v.location || '');
+          if (selectedIsl === 'all' || vIsl === selectedIsl) vSet.add(v.name);
+        }));
+      } else if (vcType === 'cab') {
+        if (typeof CAB_VENDOR_CATALOG === 'object' && CAB_VENDOR_CATALOG) {
+          if (selectedIsl === 'all') {
+            Object.values(CAB_VENDOR_CATALOG).forEach(arr => (arr || []).forEach(n => { if (n) vSet.add(n); }));
+          } else {
+            (CAB_VENDOR_CATALOG[selectedIsl] || []).forEach(n => { if (n) vSet.add(n); });
+          }
+        }
+        (state.cabSheets || []).forEach(c => {
+          if (!c || !c.vendorName) return;
+          const cIsl = normalizeCreditIsland(c.island || '');
+          if (selectedIsl === 'all' || cIsl === selectedIsl) vSet.add(c.vendorName);
+        });
+        (state.bookings || []).forEach(b => (b.vendors || []).forEach(v => {
+          if (!v || !v.name || v.type !== 'cab') return;
+          const vIsl = normalizeCreditIsland(v.location || '');
+          if (selectedIsl === 'all' || vIsl === selectedIsl) {
+            const cleanName = String(v.name).replace(/\s*\(Cab.*$/i, '').trim();
+            if (cleanName) vSet.add(cleanName);
+          }
+        }));
+      } else if (vcType === 'ferry') {
+        const defaultFerries = (typeof FERRY_CATALOG === 'object' && FERRY_CATALOG)
+          ? Object.keys(FERRY_CATALOG)
+          : ['Green Ocean', 'Makruzz', 'Nautika'];
+        defaultFerries.forEach(n => { if (n) vSet.add(n); });
+        (state.bookings || []).forEach(b => (b.vendors || []).forEach(v => {
+          if (v && v.name && v.type === 'ferry') vSet.add(v.name);
+        }));
+      }
+
+      vDl.innerHTML = Array.from(vSet).sort().map(n => `<option value="${escapeAttr(n)}"></option>`).join('');
+    }
+
+    document.getElementById('vcType')?.addEventListener('change', () => {
+      const vInput = document.getElementById('vcVendorName');
+      if (vInput) vInput.value = '';
+      populateVendorCreditDatalist();
+    });
+    document.getElementById('vcIsland')?.addEventListener('change', () => {
+      populateVendorCreditDatalist();
+    });
+
     document.getElementById('formAddVendorCredit')?.addEventListener('submit', (e) => {
       e.preventDefault();
       const vendorName = document.getElementById('vcVendorName').value.trim();
@@ -8617,6 +8696,7 @@ TryTrabby Team`;
         vendorName,
         amount,
         remainingAmount: amount,
+        island: (document.getElementById('vcType').value === 'ferry') ? '' : (document.getElementById('vcIsland')?.value || 'all'),
         bookingId: document.getElementById('vcBookingId').value.trim(),
         note: document.getElementById('vcNote').value.trim(),
         status: 'open',
