@@ -310,7 +310,7 @@ function getLocalTodayStr() {
       return Array.from(map.values());
     }
 
-    const APP_BUILD_VERSION = '1798272709';
+    const APP_BUILD_VERSION = '1798273038';
     const UNSAVED_FLAG_KEY = 'tt_has_unsaved_changes';
     let _hasUnsavedChanges = false;
     try { _hasUnsavedChanges = localStorage.getItem(UNSAVED_FLAG_KEY) === '1'; } catch (_) {}
@@ -7947,7 +7947,7 @@ TryTrabby Team`;
       const file = fileInput?.files?.[0];
       if (!file) return;
       const startedAt = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
-      if (statusEl) { statusEl.classList.remove('hidden'); statusEl.textContent = 'Compressing screenshot…'; }
+      if (statusEl) { statusEl.classList.remove('hidden'); statusEl.textContent = 'Compressing image…'; }
       try {
         let imgPayload;
         try {
@@ -7994,7 +7994,9 @@ TryTrabby Team`;
       }
     }
     document.getElementById('payReceiptFile')?.addEventListener('change', (e) => handleReceiptScan(e.target, document.getElementById('payScanStatus'), 'pay'));
+    document.getElementById('payReceiptCamera')?.addEventListener('change', (e) => handleReceiptScan(e.target, document.getElementById('payScanStatus'), 'pay'));
     document.getElementById('crReceiptFile')?.addEventListener('change', (e) => handleReceiptScan(e.target, document.getElementById('crScanStatus'), 'cr'));
+    document.getElementById('crReceiptCamera')?.addEventListener('change', (e) => handleReceiptScan(e.target, document.getElementById('crScanStatus'), 'cr'));
 
     document.getElementById('btnPayParseText')?.addEventListener('click', () => {
       const r = parseReceiptTextLocal(document.getElementById('payReceiptText')?.value || '');

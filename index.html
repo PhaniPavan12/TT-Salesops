@@ -42,7 +42,7 @@
       }
     };
   </script>
-  <link rel="stylesheet" href="styles.css?v=1798272709" />
+  <link rel="stylesheet" href="styles.css?v=1798273038" />
 </head>
 <body class="min-h-screen flex flex-col overflow-x-hidden">
   <!-- Top Header -->
@@ -1352,10 +1352,16 @@
         <div class="rounded-lg border border-indigo-200 bg-indigo-50/50 p-2.5 space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="text-[11px] font-bold text-indigo-900">Smart Receipt Scanner <span class="font-normal text-slate-500">(in-memory only • 0 MB DB used)</span></span>
-            <label class="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-indigo-300 text-indigo-700 hover:bg-indigo-50 text-[11px] font-semibold">
-              <span>Scan Screenshot</span>
-              <input id="payReceiptFile" type="file" accept="image/*" class="hidden" />
-            </label>
+            <div class="inline-flex items-center gap-1.5">
+              <label title="Capture photo with camera" aria-label="Capture receipt photo" class="cursor-pointer inline-flex items-center justify-center px-2 py-1 rounded-md bg-white border border-indigo-300 text-indigo-700 hover:bg-indigo-50 text-[11px] font-semibold">
+                <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+                <input id="payReceiptCamera" type="file" accept="image/*" capture="environment" class="hidden" />
+              </label>
+              <label class="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-indigo-300 text-indigo-700 hover:bg-indigo-50 text-[11px] font-semibold">
+                <span>Scan Screenshot</span>
+                <input id="payReceiptFile" type="file" accept="image/*" class="hidden" />
+              </label>
+            </div>
           </div>
           <div class="flex gap-1.5">
             <input id="payReceiptText" type="text" placeholder="Or paste UPI / bank SMS text to auto-fill amount &amp; UTR..." class="flex-1 min-w-0 px-2.5 py-1.5 text-[11px] border border-indigo-200 rounded-md bg-white" />
@@ -1415,10 +1421,16 @@
         <div class="rounded-lg border border-indigo-200 bg-indigo-50/50 p-2.5 space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="text-[11px] font-bold text-indigo-900">Smart Receipt Scanner <span class="font-normal text-slate-500">(0 MB stored)</span></span>
-            <label class="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-indigo-300 text-indigo-700 hover:bg-indigo-50 text-[11px] font-semibold">
-              <span>Scan Screenshot</span>
-              <input id="crReceiptFile" type="file" accept="image/*" class="hidden" />
-            </label>
+            <div class="inline-flex items-center gap-1.5">
+              <label title="Capture photo with camera" aria-label="Capture receipt photo" class="cursor-pointer inline-flex items-center justify-center px-2 py-1 rounded-md bg-white border border-indigo-300 text-indigo-700 hover:bg-indigo-50 text-[11px] font-semibold">
+                <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+                <input id="crReceiptCamera" type="file" accept="image/*" capture="environment" class="hidden" />
+              </label>
+              <label class="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-indigo-300 text-indigo-700 hover:bg-indigo-50 text-[11px] font-semibold">
+                <span>Scan Screenshot</span>
+                <input id="crReceiptFile" type="file" accept="image/*" class="hidden" />
+              </label>
+            </div>
           </div>
           <div class="flex gap-1.5">
             <input id="crReceiptText" type="text" placeholder="Or paste bank/UPI SMS text..." class="flex-1 min-w-0 px-2.5 py-1.5 text-[11px] border border-indigo-200 rounded-md bg-white" />
@@ -2354,7 +2366,7 @@
     <span id="toastMsg">Saved</span>
   </div>
 
-  <script src="app.js?v=1798272709"></script>
+  <script src="app.js?v=1798273038"></script>
   <!-- Persistent Unsaved / Session-Expired Warning Banner -->
   <div id="ttUnsavedBanner" class="hidden fixed top-0 inset-x-0 z-40 px-3 pt-2 pointer-events-none" style="padding-top: max(8px, env(safe-area-inset-top));">
     <div class="pointer-events-auto max-w-2xl mx-auto flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-2xl bg-amber-600 text-white shadow-xl border border-amber-400/50 text-xs font-semibold">
