@@ -310,7 +310,7 @@ function getLocalTodayStr() {
       return Array.from(map.values());
     }
 
-    const APP_BUILD_VERSION = '1798724264';
+    const APP_BUILD_VERSION = '1798726785';
     const UNSAVED_FLAG_KEY = 'tt_has_unsaved_changes';
     let _hasUnsavedChanges = false;
     try { _hasUnsavedChanges = localStorage.getItem(UNSAVED_FLAG_KEY) === '1'; } catch (_) {}
@@ -1577,7 +1577,7 @@ function getLocalTodayStr() {
                         ${statusBadgeHTML(v.status, v.type)}
                         ${v.confRef ? `<span class="text-[11px] text-slate-500 font-mono">Ref: ${v.confRef}</span>` : ''}
                       </div>
-                      <p class="text-xs text-slate-600">${escapeHtml(v.location)} • ${escapeHtml(cleanVendorSpec(v.nightsOrRoute))}</p>
+                      <p class="text-xs text-slate-600">${escapeHtml(v.location)} • ${escapeHtml(cleanVendorSpec(v.nightsOrRoute))}</p>${v.salesNote ? `<p class="mt-1 text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200/80 rounded-md px-2 py-0.5 inline-block">💬 Sales Note: ${escapeHtml(v.salesNote)}</p>` : ''}
                       <p class="text-[11px] text-slate-500">${getVendorDateLabel(v.type)}: <span class="font-medium text-slate-700">${formatDateShort(v.checkIn)}</span> • Bal Due: <span class="font-medium text-slate-700">${formatDateShort(effectiveBalanceDueDate(v))}</span></p>
                     </div>
                     <div class="flex items-center justify-between md:justify-end gap-3 pt-2 md:pt-0 border-t md:border-t-0 border-slate-100 shrink-0">
@@ -2008,6 +2008,9 @@ function getLocalTodayStr() {
               <span class="sv-recheckin-summary hidden text-[11px] font-semibold text-purple-800 bg-purple-50 border border-purple-200 rounded-full px-2.5 py-0.5"></span>
             </div>
             <div class="sv-recheckin-list space-y-1.5"></div>
+            <div>
+              <input type="text" class="sv-note w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white placeholder:text-slate-400 focus:ring-1 focus:ring-purple-400 focus:outline-none" placeholder="Sales comment for Ops / Hotel (optional — e.g., early check-in, honeymoon decor, sea view)" value="${escapeAttr(prefill?.note || '')}" />
+            </div>
           </div>
         `;
 
@@ -2122,6 +2125,9 @@ function getLocalTodayStr() {
                 <i data-lucide="trash-2" class="w-4 h-4"></i>
               </button>
             </div>
+            <div class="col-span-2 sm:col-span-12 pt-1 border-t border-slate-200/70">
+              <input type="text" class="sv-note w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white placeholder:text-slate-400 focus:ring-1 focus:ring-cyan-400 focus:outline-none" placeholder="Sales comment for Ops / Ferry (optional — e.g., window seats together, lower deck for seniors)" value="${escapeAttr(prefill?.note || '')}" />
+            </div>
           </div>
         `;
         const opSel = row.querySelector('.sv-ferry-op');
@@ -2230,6 +2236,9 @@ function getLocalTodayStr() {
                 ${getCabPoolOptionsHtml(editingBookingId || '', (prefill?.billingScope === 'addon' && prefill?.addonPoolId) ? ('addon:' + prefill.addonPoolId) : 'package')}
               </select>
               <span class="text-[10px] text-slate-400">Choose <b>Package Inclusive</b> for GST core items, or an <b>Add-On Pool</b> to debit separately.</span>
+            </div>
+            <div class="col-span-2 sm:col-span-12">
+              <input type="text" class="sv-note w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white placeholder:text-slate-400 focus:ring-1 focus:ring-brand-400 focus:outline-none" placeholder="Sales comment for Ops / Vendor (optional — e.g., dietary prefs, sunset slot, surprise cake)" value="${escapeAttr(prefill?.note || '')}" />
             </div>
           </div>
         `;
@@ -2362,13 +2371,14 @@ function getLocalTodayStr() {
             hotel: v.name,
             checkIn: v.checkIn,
             charged: v.chargedAmount ?? '',
-            cost: v.totalCost
+            cost: v.totalCost,
+            note: v.salesNote || ''
           });
         } else if (v.type === 'ferry') {
           const parts = (v.nightsOrRoute || '').split('•').map(s => s.trim());
-          addSalesVendorRow('ferry', { name: v.name, loc: v.location, cls: parts[0] || '', timing: parts[1] || '', checkIn: v.checkIn, charged: v.chargedAmount ?? '', cost: v.totalCost });
+          addSalesVendorRow('ferry', { name: v.name, loc: v.location, cls: parts[0] || '', timing: parts[1] || '', checkIn: v.checkIn, charged: v.chargedAmount ?? '', cost: v.totalCost, note: v.salesNote || '' });
         } else if (v.type === 'extra') {
-          addSalesVendorRow('extra', { name: v.name, loc: v.location, checkIn: v.checkIn, charged: v.chargedAmount ?? '', cost: v.totalCost, spec: stripTrailingPax(v.nightsOrRoute), billingScope: v.billingScope || 'package', addonPoolId: v.addonPoolId || '', addonPoolName: v.addonPoolName || '' });
+          addSalesVendorRow('extra', { name: v.name, loc: v.location, checkIn: v.checkIn, charged: v.chargedAmount ?? '', cost: v.totalCost, spec: stripTrailingPax(v.nightsOrRoute), billingScope: v.billingScope || 'package', addonPoolId: v.addonPoolId || '', addonPoolName: v.addonPoolName || '', note: v.salesNote || '' });
         }
       });
       loadSaleInstallments(b.installments || []);
@@ -4757,6 +4767,7 @@ TryTrabby Team`;
       const checkIn = row.querySelector('.sv-date').value;
       const charged = Number(row.querySelector('.sv-charged')?.value) || 0;
       const cost = Number(row.querySelector('.sv-cost').value) || 0;
+      const salesNote = (row.querySelector('.sv-note')?.value || '').trim();
       if (type === 'hotel') {
         const loc = row.querySelector('.sv-island').value;
         const rawHotel = row.querySelector('.sv-hotel').value;
@@ -4782,7 +4793,7 @@ TryTrabby Team`;
         const totalNights = nights + recheckins.reduce((sum, rc) => sum + rc.nights, 0);
         return {
           type, name, loc, checkIn, checkOut, nights, rooms, roomCat, meal, extTxt,
-          recheckins, totalNights, charged, cost,
+          recheckins, totalNights, charged, cost, salesNote,
           spec: `${nights}N • ${rooms} Rm (${roomCat}) • ${meal}${extTxt}`
         };
       }
@@ -4797,7 +4808,7 @@ TryTrabby Team`;
           checkIn,
           charged,
           cost,
-          spec: `${cls} • ${timing}`
+          spec: `${cls} • ${timing}`, salesNote
         };
       }
       const rawExtraName = row.querySelector('.sv-name').value;
@@ -4814,7 +4825,7 @@ TryTrabby Team`;
         checkIn,
         charged,
         cost,
-        spec: row.querySelector('.sv-spec').value
+        spec: row.querySelector('.sv-spec').value, salesNote
       };
     }
 
@@ -5056,9 +5067,9 @@ TryTrabby Team`;
         if (d.type === 'hotel' && Array.isArray(d.recheckins) && d.recheckins.length) {
           const allStays = [{ checkIn: d.checkIn, checkOut: d.checkOut, nights: d.nights }, ...d.recheckins];
           const staysStr = allStays.map((s, si) => `${si === 0 ? 'Stay 1' : `Re-check-in ${si + 1}`}: ${formatDateShort(s.checkIn)} → ${formatDateShort(s.checkOut)} (${s.nights}N)`).join(' ; ');
-          lines.push(`${idx + 1}. [HOTEL] ${d.name} (${d.loc}) — ${d.totalNights}N total (${allStays.length} stays) | ${staysStr} | ${d.rooms} Rm (${d.roomCat}) • ${d.meal}${d.extTxt || ''}${d.charged > 0 ? ` | Charged: ${formatINR(d.charged)}` : ``} | Vendor Cost: ${formatINR(d.cost)}`);
+          lines.push(`${idx + 1}. [HOTEL] ${d.name} (${d.loc}) — ${d.totalNights}N total (${allStays.length} stays) | ${staysStr} | ${d.rooms} Rm (${d.roomCat}) • ${d.meal}${d.extTxt || ''}${d.charged > 0 ? ` | Charged: ${formatINR(d.charged)}` : ``} | Vendor Cost: ${formatINR(d.cost)}${d.salesNote ? ` | Note: ${d.salesNote}` : ``}`);
         } else {
-          lines.push(`${idx + 1}. [${d.type.toUpperCase()}] ${d.name} (${d.loc}) — ${formatDateShort(d.checkIn)} | ${d.spec}${d.charged > 0 ? ` | Charged: ${formatINR(d.charged)}` : ``} | Vendor Cost: ${formatINR(d.cost)}`);
+          lines.push(`${idx + 1}. [${d.type.toUpperCase()}] ${d.name} (${d.loc}) — ${formatDateShort(d.checkIn)} | ${d.spec}${d.charged > 0 ? ` | Charged: ${formatINR(d.charged)}` : ``} | Vendor Cost: ${formatINR(d.cost)}${d.salesNote ? ` | Note: ${d.salesNote}` : ``}`);
         }
       });
       const text = lines.join('\n');
@@ -5234,7 +5245,8 @@ TryTrabby Team`;
               verifiedBy: prev?.verifiedBy || '',
               billingScope: prev?.billingScope || 'package',
               addonPoolId: prev?.addonPoolId || '',
-              addonPoolName: prev?.addonPoolName || ''
+              addonPoolName: prev?.addonPoolName || '',
+              salesNote: d.salesNote || prev?.salesNote || ''
             };
           });
         }
@@ -5269,7 +5281,8 @@ TryTrabby Team`;
           verifiedBy: prev?.verifiedBy || '',
           billingScope: d.type === 'extra' ? (d.billingScope || prev?.billingScope || 'package') : (prev?.billingScope || 'package'),
           addonPoolId: d.type === 'extra' ? (d.addonPoolId || '') : (prev?.addonPoolId || ''),
-          addonPoolName: d.type === 'extra' ? (d.addonPoolName || '') : (prev?.addonPoolName || '')
+          addonPoolName: d.type === 'extra' ? (d.addonPoolName || '') : (prev?.addonPoolName || ''),
+          salesNote: d.salesNote || prev?.salesNote || ''
         }];
       });
       // Keep any linked cab logistics items when editing in Sales
