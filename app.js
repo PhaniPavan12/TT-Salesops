@@ -1780,6 +1780,132 @@ function getLocalTodayStr() {
         }
         coInp.value = addDays(ci, nights);
       }
+      row.querySelectorAll('.sv-recheckin-row').forEach(sr => syncHotelRecheckinRow(sr, false));
+      updateHotelRecheckinSummary(row);
+    }
+
+    function syncHotelRecheckinRow(subRow, fromCheckout = false) {
+      const start = document.getElementById('saleStartDate').value || TODAY;
+      const tripEnd = document.getElementById('saleEndDate').value || addDays(start, 5);
+      const maxCheckIn = addDays(tripEnd, -1) >= start ? addDays(tripEnd, -1) : start;
+      const ciInp = subRow.querySelector('.sv-rc-in');
+      const coInp = subRow.querySelector('.sv-rc-out');
+      const nInp = subRow.querySelector('.sv-rc-nights');
+      if (!ciInp || !coInp || !nInp) return;
+
+      ciInp.min = start;
+      ciInp.max = maxCheckIn;
+      let ci = ciInp.value || start;
+      if (ci < start) ci = start;
+      if (ci > maxCheckIn) ci = maxCheckIn;
+      ciInp.value = ci;
+
+      const minCo = addDays(ci, 1);
+      const maxCo = tripEnd >= minCo ? tripEnd : minCo;
+      coInp.min = minCo;
+      coInp.max = maxCo;
+      const maxNights = Math.max(1, diffDays(ci, maxCo));
+      nInp.max = maxNights;
+
+      if (fromCheckout && coInp.value) {
+        let co = coInp.value;
+        if (co < minCo) {
+          co = minCo;
+          showToast('Re-check-out must be at least 1 day after Re-check-in.');
+        }
+        if (co > maxCo) co = maxCo;
+        coInp.value = co;
+        nInp.value = Math.max(1, diffDays(ci, co));
+      } else {
+        let nights = Math.max(1, Number(nInp.value) || 1);
+        if (nights > maxNights) {
+          nights = maxNights;
+          nInp.value = nights;
+        }
+        coInp.value = addDays(ci, nights);
+      }
+      const parent = subRow.closest('.sale-vendor-row');
+      if (parent) updateHotelRecheckinSummary(parent);
+    }
+
+    function updateHotelRecheckinSummary(row) {
+      if (!row || row.dataset.type !== 'hotel') return;
+      const sumEl = row.querySelector('.sv-recheckin-summary');
+      const rcRows = Array.from(row.querySelectorAll('.sv-recheckin-row'));
+      rcRows.forEach((sr, i) => {
+        const badge = sr.querySelector('.sv-rc-badge');
+        if (badge) badge.textContent = `Re-check-in #${i + 2}`;
+      });
+      if (!sumEl) return;
+      if (!rcRows.length) {
+        sumEl.classList.add('hidden');
+        sumEl.textContent = '';
+        return;
+      }
+      const baseN = Math.max(1, Number(row.querySelector('.sv-nights')?.value) || 1);
+      const extraN = rcRows.reduce((s, sr) => s + Math.max(1, Number(sr.querySelector('.sv-rc-nights')?.value) || 1), 0);
+      const totalN = baseN + extraN;
+      sumEl.textContent = `Total: ${totalN}N across ${rcRows.length + 1} stays (cost split by nights)`;
+      sumEl.classList.remove('hidden');
+    }
+
+    function addHotelRecheckinRow(hotelRow, prefill = null) {
+      const list = hotelRow.querySelector('.sv-recheckin-list');
+      if (!list) return;
+      const start = document.getElementById('saleStartDate').value || TODAY;
+      const tripEnd = document.getElementById('saleEndDate').value || addDays(start, 5);
+      const maxCheckIn = addDays(tripEnd, -1) >= start ? addDays(tripEnd, -1) : start;
+
+      // Default next check-in after the last stay's check-out (+1 day gap if within trip)
+      const prevRows = list.querySelectorAll('.sv-recheckin-row');
+      const lastCo = prevRows.length
+        ? prevRows[prevRows.length - 1].querySelector('.sv-rc-out')?.value
+        : hotelRow.querySelector('.sv-checkout')?.value;
+      let defaultCi = prefill?.checkIn || (lastCo ? addDays(lastCo, 1) : start);
+      if (defaultCi > maxCheckIn) defaultCi = maxCheckIn;
+      if (defaultCi < start) defaultCi = start;
+      const defaultNights = Math.max(1, Number(prefill?.nights) || 1);
+
+      const sr = document.createElement('div');
+      sr.className = 'sv-recheckin-row flex flex-wrap sm:grid sm:grid-cols-12 gap-2 items-end bg-purple-50/60 border border-purple-200/80 rounded-lg px-2.5 py-2';
+      sr.innerHTML = `
+        <div class="sm:col-span-3 flex items-center h-8">
+          <span class="sv-rc-badge inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-100 text-purple-800 border border-purple-200">Re-check-in</span>
+        </div>
+        <div class="flex-1 sm:col-span-3">
+          <label class="block text-[10px] font-medium text-purple-900 mb-0.5">Re-check-in *</label>
+          <input type="date" min="${start}" max="${maxCheckIn}" value="${defaultCi}" class="sv-rc-in w-full px-2 py-1 text-xs border border-purple-300 rounded-lg bg-white" required />
+        </div>
+        <div class="flex-1 sm:col-span-3">
+          <label class="block text-[10px] font-medium text-purple-900 mb-0.5">Re-check-out *</label>
+          <input type="date" min="${addDays(defaultCi, 1)}" max="${tripEnd}" class="sv-rc-out w-full px-2 py-1 text-xs border border-purple-300 rounded-lg bg-white" required />
+        </div>
+        <div class="w-16 sm:col-span-2">
+          <label class="block text-[10px] font-medium text-purple-900 mb-0.5">Nights</label>
+          <input type="number" min="1" value="${defaultNights}" class="sv-rc-nights w-full px-2 py-1 text-xs border border-purple-300 rounded-lg bg-white" required />
+        </div>
+        <div class="sm:col-span-1 flex justify-end">
+          <button type="button" class="sv-rc-remove p-1 text-purple-400 hover:text-rose-600 rounded-lg" title="Remove re-check-in">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      `;
+      list.appendChild(sr);
+      sr.querySelector('.sv-rc-in').addEventListener('change', () => syncHotelRecheckinRow(sr, false));
+      sr.querySelector('.sv-rc-nights').addEventListener('input', () => syncHotelRecheckinRow(sr, false));
+      sr.querySelector('.sv-rc-out').addEventListener('change', () => syncHotelRecheckinRow(sr, true));
+      sr.querySelector('.sv-rc-remove').addEventListener('click', () => {
+        sr.remove();
+        updateHotelRecheckinSummary(hotelRow);
+      });
+      syncHotelRecheckinRow(sr, false);
+      if (prefill?.checkOut) {
+        sr.querySelector('.sv-rc-out').value = prefill.checkOut;
+        syncHotelRecheckinRow(sr, true);
+      }
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        try { window.lucide.createIcons(); } catch (e) {}
+      }
     }
 
     function addSalesVendorRow(type, prefill = null) {
@@ -1797,7 +1923,8 @@ function getLocalTodayStr() {
         const existingHotels = container.querySelectorAll('.sale-vendor-row');
         if (existingHotels.length > 0) {
           const lastRow = existingHotels[existingHotels.length - 1];
-          const lastCo = lastRow.querySelector('.sv-checkout')?.value;
+          const allCos = [lastRow.querySelector('.sv-checkout')?.value, ...Array.from(lastRow.querySelectorAll('.sv-rc-out')).map(el => el.value)].filter(Boolean).sort();
+          const lastCo = allCos[allCos.length - 1];
           if (lastCo && lastCo < tripEnd) defaultDate = lastCo;
         }
       }
@@ -1873,6 +2000,15 @@ function getLocalTodayStr() {
               <input type="number" min="0" placeholder="Vendor ₹" value="${prefill?.cost ?? ''}" class="sv-cost w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" required />
             </div>
           </div>
+          <div class="sv-recheckin-wrap pt-1.5 border-t border-slate-200/70 space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <button type="button" class="sv-add-recheckin inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 transition" title="Add another check-in/out stay at the same hotel without creating a duplicate card">
+                <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i> + Re-check-in (same hotel)
+              </button>
+              <span class="sv-recheckin-summary hidden text-[11px] font-semibold text-purple-800 bg-purple-50 border border-purple-200 rounded-full px-2.5 py-0.5"></span>
+            </div>
+            <div class="sv-recheckin-list space-y-1.5"></div>
+          </div>
         `;
 
         const islandSel = row.querySelector('.sv-island');
@@ -1912,6 +2048,10 @@ function getLocalTodayStr() {
         row.querySelector('.sv-date').addEventListener('change', () => syncHotelCheckout(row, false));
         row.querySelector('.sv-nights').addEventListener('input', () => syncHotelCheckout(row, false));
         row.querySelector('.sv-checkout').addEventListener('change', () => syncHotelCheckout(row, true));
+        row.querySelector('.sv-add-recheckin').addEventListener('click', () => addHotelRecheckinRow(row));
+        if (prefill && Array.isArray(prefill.recheckins)) {
+          prefill.recheckins.forEach(rc => addHotelRecheckinRow(row, rc));
+        }
         populateHotels();
 
         if (prefill) {
@@ -4627,14 +4767,22 @@ TryTrabby Team`;
           saveCustomCatalogEntry(loc, name, roomCat);
         }
         const meal = row.querySelector('.sv-meal').value;
-        const nights = row.querySelector('.sv-nights').value;
+        const nights = Math.max(1, Number(row.querySelector('.sv-nights').value) || 1);
+        const checkOut = row.querySelector('.sv-checkout')?.value || addDays(checkIn, nights);
         const rooms = row.querySelector('.sv-rooms').value;
         const extA = Number(row.querySelector('.sv-ext-adult').value) || 0;
         const extC = Number(row.querySelector('.sv-ext-child').value) || 0;
         let extTxt = '';
         if (extA > 0 || extC > 0) extTxt = ` | Ext Mattress: ${extA} Adult, ${extC} Child`;
+        const recheckins = Array.from(row.querySelectorAll('.sv-recheckin-row')).map(sr => ({
+          checkIn: sr.querySelector('.sv-rc-in')?.value || '',
+          checkOut: sr.querySelector('.sv-rc-out')?.value || '',
+          nights: Math.max(1, Number(sr.querySelector('.sv-rc-nights')?.value) || 1)
+        })).filter(rc => rc.checkIn && rc.checkOut);
+        const totalNights = nights + recheckins.reduce((sum, rc) => sum + rc.nights, 0);
         return {
-          type, name, loc, checkIn, charged, cost,
+          type, name, loc, checkIn, checkOut, nights, rooms, roomCat, meal, extTxt,
+          recheckins, totalNights, charged, cost,
           spec: `${nights}N • ${rooms} Rm (${roomCat}) • ${meal}${extTxt}`
         };
       }
@@ -4905,7 +5053,13 @@ TryTrabby Team`;
       ];
       rowEls.forEach((row, idx) => {
         const d = extractSaleRowData(row);
-        lines.push(`${idx + 1}. [${d.type.toUpperCase()}] ${d.name} (${d.loc}) — ${formatDateShort(d.checkIn)} | ${d.spec}${d.charged > 0 ? ` | Charged: ${formatINR(d.charged)}` : ``} | Vendor Cost: ${formatINR(d.cost)}`);
+        if (d.type === 'hotel' && Array.isArray(d.recheckins) && d.recheckins.length) {
+          const allStays = [{ checkIn: d.checkIn, checkOut: d.checkOut, nights: d.nights }, ...d.recheckins];
+          const staysStr = allStays.map((s, si) => `${si === 0 ? 'Stay 1' : `Re-check-in ${si + 1}`}: ${formatDateShort(s.checkIn)} → ${formatDateShort(s.checkOut)} (${s.nights}N)`).join(' ; ');
+          lines.push(`${idx + 1}. [HOTEL] ${d.name} (${d.loc}) — ${d.totalNights}N total (${allStays.length} stays) | ${staysStr} | ${d.rooms} Rm (${d.roomCat}) • ${d.meal}${d.extTxt || ''}${d.charged > 0 ? ` | Charged: ${formatINR(d.charged)}` : ``} | Vendor Cost: ${formatINR(d.cost)}`);
+        } else {
+          lines.push(`${idx + 1}. [${d.type.toUpperCase()}] ${d.name} (${d.loc}) — ${formatDateShort(d.checkIn)} | ${d.spec}${d.charged > 0 ? ` | Charged: ${formatINR(d.charged)}` : ``} | Vendor Cost: ${formatINR(d.cost)}`);
+        }
       });
       const text = lines.join('\n');
       const ta = document.getElementById('digestTextarea');
@@ -4955,6 +5109,46 @@ TryTrabby Team`;
             errBox.classList.remove('hidden');
             return;
           }
+          const rcRows = row.querySelectorAll('.sv-recheckin-row');
+          for (let rci = 0; rci < rcRows.length; rci++) {
+            const rIn = rcRows[rci].querySelector('.sv-rc-in')?.value || '';
+            const rOut = rcRows[rci].querySelector('.sv-rc-out')?.value || '';
+            if (!rIn || !rOut) {
+              errBox.textContent = `Please fill both Re-check-in and Re-check-out dates for Re-check-in #${rci + 2}.`;
+              errBox.classList.remove('hidden');
+              return;
+            }
+            if (rIn < startDate || rIn > endDate) {
+              errBox.textContent = `Re-check-in date (${formatDateShort(rIn)}) must be between Trip Start (${formatDateShort(startDate)}) and Trip End (${formatDateShort(endDate)}).`;
+              errBox.classList.remove('hidden');
+              return;
+            }
+            if (rOut <= rIn) {
+              errBox.textContent = `Re-check-out date must be after Re-check-in date (minimum 1 night) for Re-check-in #${rci + 2}.`;
+              errBox.classList.remove('hidden');
+              return;
+            }
+            if (rOut > endDate) {
+              errBox.textContent = `Re-check-out (${formatDateShort(rOut)}) cannot exceed Trip End Date (${formatDateShort(endDate)}).`;
+              errBox.classList.remove('hidden');
+              return;
+            }
+          }
+          // Reject overlapping or duplicate dates within the same hotel card
+          if (rcRows.length > 0) {
+            const stayRanges = [{ ci: dt, co, label: 'Stay 1' }];
+            rcRows.forEach((rc, rci) => {
+              stayRanges.push({ ci: rc.querySelector('.sv-rc-in').value, co: rc.querySelector('.sv-rc-out').value, label: `Re-check-in #${rci + 2}` });
+            });
+            stayRanges.sort((a, b) => a.ci.localeCompare(b.ci));
+            for (let si = 1; si < stayRanges.length; si++) {
+              if (stayRanges[si].ci < stayRanges[si - 1].co) {
+                errBox.textContent = `Overlapping dates on the same hotel: ${stayRanges[si - 1].label} (${formatDateShort(stayRanges[si - 1].ci)} → ${formatDateShort(stayRanges[si - 1].co)}) overlaps ${stayRanges[si].label} (${formatDateShort(stayRanges[si].ci)} → ${formatDateShort(stayRanges[si].co)}).`;
+                errBox.classList.remove('hidden');
+                return;
+              }
+            }
+          }
         }
       }
 
@@ -4981,13 +5175,75 @@ TryTrabby Team`;
 
       const existingBooking = editingId ? state.bookings.find(x => x.id === editingId) : null;
       const existingVendors = existingBooking ? existingBooking.vendors : [];
-      const vendors = Array.from(rowEls).map((row, idx) => {
+      const splitByNights = (total, stays) => {
+        const totN = stays.reduce((s, x) => s + x.nights, 0) || 1;
+        let used = 0;
+        return stays.map((st, si) => {
+          if (si === stays.length - 1) return Math.max(0, Math.round(total - used));
+          const part = Math.round((total * st.nights) / totN);
+          used += part;
+          return part;
+        });
+      };
+      let vSeq = 0;
+      const usedPrevIds = new Set();
+      const claimPrev = (pred) => {
+        const hit = existingVendors.find(ev => !usedPrevIds.has(ev.id) && pred(ev));
+        if (hit) usedPrevIds.add(hit.id);
+        return hit || null;
+      };
+      const vendors = Array.from(rowEls).flatMap((row) => {
         const d = extractSaleRowData(row);
-        const prev = existingVendors.find(ev => ev.type === d.type && ev.name === d.name && ev.checkIn === d.checkIn);
+        if (d.type === 'hotel' && Array.isArray(d.recheckins) && d.recheckins.length) {
+          const allStays = [{ checkIn: d.checkIn, checkOut: d.checkOut, nights: d.nights }, ...d.recheckins];
+          const costParts = splitByNights(d.cost, allStays);
+          const chargedParts = splitByNights(d.charged, allStays);
+          return allStays.map((stay, si) => {
+            const idx = vSeq++;
+            const stayCost = costParts[si];
+            const stayCharged = chargedParts[si];
+            const prev = claimPrev(ev => ev.type === 'hotel' && ev.name === d.name && ev.checkIn === stay.checkIn);
+            const paid = prev ? (Number(prev.paidAmount) || 0) : 0;
+            let st = prev ? prev.status : 'pending_verification';
+            if (stayCost > 0 && paid >= stayCost) st = 'settled';
+            const tag = si === 0 ? `Stay 1/${allStays.length}` : `Re-check-in ${si + 1}/${allStays.length}`;
+            const spec = `${stay.nights}N • ${d.rooms} Rm (${d.roomCat}) • ${d.meal}${d.extTxt || ''} • ${tag}`;
+            return {
+              id: prev ? prev.id : ('V-' + Date.now() + '-' + idx),
+              type: 'hotel',
+              isOnTrip: Boolean(prev?.isOnTrip),
+              vessel: prev?.vessel || '',
+              pnr: prev?.pnr || '',
+              slot: prev?.slot || '',
+              roomCategory: prev?.roomCategory || d.roomCat || '',
+              mealPlan: prev?.mealPlan || d.meal || '',
+              isDelayed: Boolean(prev?.isDelayed),
+              paidBy: prev?.paidBy || '',
+              name: d.name,
+              email: prev?.email || 'reservations@hotel.com',
+              location: d.loc,
+              checkIn: stay.checkIn,
+              nightsOrRoute: `${stripTrailingPax(spec)} • ${paxLabel}`,
+              chargedAmount: stayCharged,
+              totalCost: stayCost,
+              paidAmount: paid,
+              status: st,
+              advanceDueDate: prev?.advanceDueDate || TODAY,
+              balanceDueDate: addDays(stay.checkIn, -1),
+              confRef: prev?.confRef || '',
+              verifiedBy: prev?.verifiedBy || '',
+              billingScope: prev?.billingScope || 'package',
+              addonPoolId: prev?.addonPoolId || '',
+              addonPoolName: prev?.addonPoolName || ''
+            };
+          });
+        }
+        const idx = vSeq++;
+        const prev = claimPrev(ev => ev.type === d.type && ev.name === d.name && ev.checkIn === d.checkIn);
         const paid = prev ? (Number(prev.paidAmount) || 0) : 0;
         let st = prev ? prev.status : 'pending_verification';
         if (d.cost > 0 && paid >= d.cost) st = 'settled';
-        return {
+        return [{
           id: prev ? prev.id : ('V-' + Date.now() + '-' + idx),
           type: d.type,
           isOnTrip: Boolean(prev?.isOnTrip),
@@ -5014,7 +5270,7 @@ TryTrabby Team`;
           billingScope: d.type === 'extra' ? (d.billingScope || prev?.billingScope || 'package') : (prev?.billingScope || 'package'),
           addonPoolId: d.type === 'extra' ? (d.addonPoolId || '') : (prev?.addonPoolId || ''),
           addonPoolName: d.type === 'extra' ? (d.addonPoolName || '') : (prev?.addonPoolName || '')
-        };
+        }];
       });
       // Keep any linked cab logistics items when editing in Sales
       existingVendors.filter(ev => ev.cabSheetId).forEach(cv => vendors.push(cv));
