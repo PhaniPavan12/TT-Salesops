@@ -310,7 +310,7 @@ function getLocalTodayStr() {
       return Array.from(map.values());
     }
 
-    const APP_BUILD_VERSION = '1798726785';
+    const APP_BUILD_VERSION = '1798727223';
     const UNSAVED_FLAG_KEY = 'tt_has_unsaved_changes';
     let _hasUnsavedChanges = false;
     try { _hasUnsavedChanges = localStorage.getItem(UNSAVED_FLAG_KEY) === '1'; } catch (_) {}
@@ -5246,7 +5246,7 @@ TryTrabby Team`;
               billingScope: prev?.billingScope || 'package',
               addonPoolId: prev?.addonPoolId || '',
               addonPoolName: prev?.addonPoolName || '',
-              salesNote: d.salesNote || prev?.salesNote || ''
+              salesNote: d.salesNote
             };
           });
         }
@@ -5282,7 +5282,7 @@ TryTrabby Team`;
           billingScope: d.type === 'extra' ? (d.billingScope || prev?.billingScope || 'package') : (prev?.billingScope || 'package'),
           addonPoolId: d.type === 'extra' ? (d.addonPoolId || '') : (prev?.addonPoolId || ''),
           addonPoolName: d.type === 'extra' ? (d.addonPoolName || '') : (prev?.addonPoolName || ''),
-          salesNote: d.salesNote || prev?.salesNote || ''
+          salesNote: d.salesNote
         }];
       });
       // Keep any linked cab logistics items when editing in Sales
