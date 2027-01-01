@@ -310,7 +310,7 @@ function getLocalTodayStr() {
       return Array.from(map.values());
     }
 
-    const APP_BUILD_VERSION = '1798727223';
+    const APP_BUILD_VERSION = '1798783088';
     const UNSAVED_FLAG_KEY = 'tt_has_unsaved_changes';
     let _hasUnsavedChanges = false;
     try { _hasUnsavedChanges = localStorage.getItem(UNSAVED_FLAG_KEY) === '1'; } catch (_) {}
@@ -9698,6 +9698,347 @@ TryTrabby Team`;
     } catch (_) {}
   }
 
+  function genTempPassword() {
+    const digits = String(Math.floor(1000 + Math.random() * 9000));
+    const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz';
+    let tail = '';
+    for (let i = 0; i < 3; i++) tail += letters[Math.floor(Math.random() * letters.length)];
+    return `Tt@${digits}${tail}`;
+  }
+
+  function getAppRedirectUrl() {
+    try { return `${window.location.origin}${window.location.pathname}`; } catch (_) { return undefined; }
+  }
+
+  async function callStaffAdminEdge(payload) {
+    if (typeof sbClient === 'undefined' || !sbClient || !sbClient.functions || typeof sbClient.functions.invoke !== 'function') {
+      return { ok: false, notDeployed: true, error: 'Supabase cloud client is not active.' };
+    }
+    try {
+      const { data, error } = await sbClient.functions.invoke('staff-admin', {
+        method: 'POST',
+        body: payload
+      });
+      if (error) {
+        let msg = error.message || String(error);
+        let status = 0;
+        try {
+          if (error.context) {
+            status = error.context.status || 0;
+            if (typeof error.context.json === 'function') {
+              const ctxBody = await error.context.json();
+              if (ctxBody && (ctxBody.error || ctxBody.message)) msg = ctxBody.error || ctxBody.message;
+            }
+          }
+        } catch (_) {}
+        const notDeployed = status === 404 || /function not found|failed to send a request|ERR_NAME_NOT_RESOLVED/i.test(msg);
+        return { ok: false, notDeployed, error: msg };
+      }
+      if (data && data.ok) return data;
+      return { ok: false, error: (data && data.error) || 'Unexpected response from staff-admin.' };
+    } catch (err) {
+      const msg = err?.message || String(err);
+      const notDeployed = /not found|failed to fetch|network/i.test(msg);
+      return { ok: false, notDeployed, error: msg };
+    }
+  }
+
+  function openCredentialsReadyModal(title, email, password, fullName) {
+    let m = document.getElementById('modalStaffCreds');
+    if (!m) {
+      m = document.createElement('div');
+      m.id = 'modalStaffCreds';
+      m.className = 'fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4';
+      m.innerHTML = `
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200 space-y-3 text-xs">
+          <div class="flex items-center justify-between">
+            <h3 id="scTitle" class="text-sm font-bold text-slate-900">Login Ready</h3>
+            <button type="button" id="scClose" class="text-slate-400 hover:text-slate-700 font-bold text-lg leading-none">×</button>
+          </div>
+          <p class="text-[11px] text-slate-600">Share these login details with the staff member. They can change the password anytime using <b>Forgot password?</b> on the sign-in screen.</p>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1.5 font-mono text-[12px]">
+            <div><span class="text-slate-500 font-sans">Email:</span> <strong id="scEmail" class="text-slate-900"></strong></div>
+            <div><span class="text-slate-500 font-sans">Temp Password:</span> <strong id="scPass" class="text-brand-800 select-all"></strong></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button type="button" id="scCopy" class="py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 font-semibold text-slate-800">Copy Details</button>
+            <a id="scWa" target="_blank" rel="noopener" class="py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-center">Send on WhatsApp</a>
+          </div>
+          <button type="button" id="scDone" class="w-full py-2 rounded-xl bg-brand-700 hover:bg-brand-900 text-white font-semibold">Done</button>
+        </div>`;
+      document.body.appendChild(m);
+      m.querySelector('#scClose').addEventListener('click', () => m.classList.add('hidden'));
+      m.querySelector('#scDone').addEventListener('click', () => m.classList.add('hidden'));
+      m.querySelector('#scCopy').addEventListener('click', async () => {
+        const txt = m.dataset.shareText || '';
+        try {
+          if (typeof copyTextSafely === 'function') copyTextSafely(txt);
+          else if (navigator.clipboard) await navigator.clipboard.writeText(txt);
+          if (typeof showToast === 'function') showToast('Login details copied!');
+        } catch (_) {}
+      });
+    }
+    const appUrl = getAppRedirectUrl() || '';
+    const shareText = `TryTrabby SalesOps Login\nName: ${fullName || email}\nEmail: ${email}\nTemporary Password: ${password}${appUrl ? `\nLink: ${appUrl}` : ''}`;
+    m.dataset.shareText = shareText;
+    m.querySelector('#scTitle').textContent = title || 'Login Ready';
+    m.querySelector('#scEmail').textContent = email;
+    m.querySelector('#scPass').textContent = password;
+    m.querySelector('#scWa').href = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
+    m.classList.remove('hidden');
+  }
+
+  function openResetPasswordModal(sp) {
+    let m = document.getElementById('modalResetStaffPwd');
+    if (!m) {
+      m = document.createElement('div');
+      m.id = 'modalResetStaffPwd';
+      m.className = 'fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4';
+      m.innerHTML = `
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200 space-y-3.5 text-xs">
+          <div class="flex items-center justify-between">
+            <h3 id="rpTitle" class="text-sm font-bold text-slate-900">Reset Password</h3>
+            <button type="button" id="rpClose" class="text-slate-400 hover:text-slate-700 font-bold text-lg leading-none">×</button>
+          </div>
+          <div class="text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+            Staff: <strong id="rpStaffName" class="text-slate-900"></strong> (<span id="rpStaffEmail" class="font-mono"></span>)
+          </div>
+
+          <div class="border border-purple-200 bg-purple-50/40 rounded-xl p-3 space-y-2">
+            <div class="font-bold text-purple-950">Option 1: Set Temporary Password (WhatsApp-friendly)</div>
+            <div class="flex items-center gap-2">
+              <input id="rpTempPwd" type="text" placeholder="Min 6 characters" class="flex-1 px-2.5 py-2 border border-purple-300 rounded-lg bg-white font-mono text-xs" />
+              <button type="button" id="rpGenBtn" class="px-2.5 py-2 rounded-lg border border-purple-300 bg-white hover:bg-purple-100 text-purple-900 font-semibold whitespace-nowrap">Generate</button>
+            </div>
+            <button type="button" id="rpApplyTempBtn" class="w-full py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-semibold">Set Temp Password &amp; Share</button>
+          </div>
+
+          <div class="border border-teal-200 bg-teal-50/40 rounded-xl p-3 space-y-2">
+            <div class="font-bold text-teal-950">Option 2: Send Password Reset Email Link</div>
+            <p class="text-[11px] text-slate-600">Sends a secure reset link straight to their inbox so they can pick their own password.</p>
+            <button type="button" id="rpSendEmailBtn" class="w-full py-2 rounded-xl bg-brand-700 hover:bg-brand-900 text-white font-semibold">Send Reset Email Link</button>
+          </div>
+
+          <div id="rpStatus" class="hidden text-[11px] font-semibold rounded-xl px-3 py-2 border"></div>
+        </div>`;
+      document.body.appendChild(m);
+      m.querySelector('#rpClose').addEventListener('click', () => m.classList.add('hidden'));
+      m.querySelector('#rpGenBtn').addEventListener('click', () => {
+        m.querySelector('#rpTempPwd').value = genTempPassword();
+      });
+
+      m.querySelector('#rpApplyTempBtn').addEventListener('click', async () => {
+        const email = m.dataset.staffEmail || '';
+        const name = m.dataset.staffName || '';
+        const pwd = (m.querySelector('#rpTempPwd').value || '').trim();
+        const st = m.querySelector('#rpStatus');
+        const btn = m.querySelector('#rpApplyTempBtn');
+        if (pwd.length < 6) {
+          st.className = 'text-[11px] font-semibold rounded-xl px-3 py-2 border border-rose-200 bg-rose-50 text-rose-700';
+          st.textContent = 'Temporary password must be at least 6 characters.';
+          return;
+        }
+        btn.disabled = true;
+        btn.textContent = 'Updating password...';
+        const res = await callStaffAdminEdge({ action: 'reset_password', mode: 'temp', email, password: pwd });
+        btn.disabled = false;
+        btn.textContent = 'Set Temp Password & Share';
+        if (res && res.ok) {
+          if (typeof recordAudit === 'function') recordAudit('Staff Password Reset (Temp)', `${name} (${email})`, '');
+          m.classList.add('hidden');
+          openCredentialsReadyModal(`New Password Set — ${name}`, email, res.tempPassword || pwd, name);
+        } else {
+          st.className = 'text-[11px] font-semibold rounded-xl px-3 py-2 border border-rose-200 bg-rose-50 text-rose-700';
+          st.textContent = res.notDeployed
+            ? 'Temp password reset needs the "staff-admin" Edge Function deployed once in Supabase. You can still use Option 2 (Email Link) right now.'
+            : (res.error || 'Could not reset password.');
+        }
+      });
+
+      m.querySelector('#rpSendEmailBtn').addEventListener('click', async () => {
+        const email = m.dataset.staffEmail || '';
+        const name = m.dataset.staffName || '';
+        const st = m.querySelector('#rpStatus');
+        const btn = m.querySelector('#rpSendEmailBtn');
+        btn.disabled = true;
+        btn.textContent = 'Sending link...';
+        const redirectTo = getAppRedirectUrl();
+        let ok = false;
+        let errMsg = '';
+        const edgeRes = await callStaffAdminEdge({ action: 'reset_password', mode: 'email', email, redirectTo });
+        if (edgeRes && edgeRes.ok) {
+          ok = true;
+        } else if (typeof sbClient !== 'undefined' && sbClient && sbClient.auth && typeof sbClient.auth.resetPasswordForEmail === 'function') {
+          const { error } = await sbClient.auth.resetPasswordForEmail(email, redirectTo ? { redirectTo } : undefined);
+          if (!error) ok = true;
+          else errMsg = error.message;
+        } else {
+          errMsg = edgeRes.error || 'Could not send reset email.';
+        }
+        btn.disabled = false;
+        btn.textContent = 'Send Reset Email Link';
+        if (ok) {
+          if (typeof recordAudit === 'function') recordAudit('Staff Password Reset (Email)', `${name} (${email})`, '');
+          st.className = 'text-[11px] font-semibold rounded-xl px-3 py-2 border border-emerald-200 bg-emerald-50 text-emerald-800';
+          st.textContent = `Reset link sent to ${email}. Ask them to check inbox/spam.`;
+          if (typeof showToast === 'function') showToast(`Reset email sent to ${email}`);
+        } else {
+          st.className = 'text-[11px] font-semibold rounded-xl px-3 py-2 border border-rose-200 bg-rose-50 text-rose-700';
+          st.textContent = errMsg || 'Could not send reset email.';
+        }
+      });
+    }
+    m.dataset.staffEmail = sp.email;
+    m.dataset.staffName = sp.full_name;
+    m.querySelector('#rpTitle').textContent = `Reset Password — ${sp.full_name}`;
+    m.querySelector('#rpStaffName').textContent = sp.full_name;
+    m.querySelector('#rpStaffEmail').textContent = sp.email;
+    m.querySelector('#rpTempPwd').value = genTempPassword();
+    const st = m.querySelector('#rpStatus');
+    st.className = 'hidden';
+    st.textContent = '';
+    m.classList.remove('hidden');
+  }
+
+  function openSetNewPasswordModal() {
+    let m = document.getElementById('modalSetNewPassword');
+    if (!m) {
+      m = document.createElement('div');
+      m.id = 'modalSetNewPassword';
+      m.className = 'fixed inset-0 z-[70] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4';
+      m.innerHTML = `
+        <form id="formSetNewPassword" class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 space-y-3 text-xs">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-900">Set Your New Password</h3>
+            <button type="button" id="snpClose" class="text-slate-400 hover:text-slate-700 font-bold text-lg leading-none">×</button>
+          </div>
+          <p class="text-[11px] text-slate-600">Choose a new password (at least 6 characters) for your TryTrabby SalesOps account.</p>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-0.5">New Password *</label>
+            <input id="snpPwd1" type="password" minlength="6" required placeholder="Min 6 characters" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-0.5">Confirm New Password *</label>
+            <input id="snpPwd2" type="password" minlength="6" required placeholder="Re-enter new password" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+          </div>
+          <div id="snpErr" class="hidden text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></div>
+          <button id="snpSubmit" type="submit" class="w-full py-2.5 rounded-xl bg-brand-700 hover:bg-brand-900 text-white font-semibold">Save New Password</button>
+        </form>`;
+      document.body.appendChild(m);
+      m.querySelector('#snpClose').addEventListener('click', () => m.classList.add('hidden'));
+      m.querySelector('#formSetNewPassword').addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const p1 = m.querySelector('#snpPwd1').value;
+        const p2 = m.querySelector('#snpPwd2').value;
+        const err = m.querySelector('#snpErr');
+        const btn = m.querySelector('#snpSubmit');
+        err.classList.add('hidden');
+        if (p1.length < 6) {
+          err.textContent = 'Password must be at least 6 characters.';
+          err.classList.remove('hidden');
+          return;
+        }
+        if (p1 !== p2) {
+          err.textContent = 'Passwords do not match.';
+          err.classList.remove('hidden');
+          return;
+        }
+        btn.disabled = true;
+        btn.textContent = 'Saving...';
+        try {
+          const { error } = await sbClient.auth.updateUser({ password: p1 });
+          if (error) {
+            err.textContent = error.message;
+            err.classList.remove('hidden');
+          } else {
+            if (typeof showToast === 'function') showToast('Password updated! You can now sign in with your new password.');
+            m.classList.add('hidden');
+            try { history.replaceState(null, '', window.location.pathname); } catch (_) {}
+          }
+        } catch (e) {
+          err.textContent = e?.message || 'Could not update password.';
+          err.classList.remove('hidden');
+        }
+        btn.disabled = false;
+        btn.textContent = 'Save New Password';
+      });
+    }
+    m.querySelector('#snpPwd1').value = '';
+    m.querySelector('#snpPwd2').value = '';
+    m.querySelector('#snpErr').classList.add('hidden');
+    m.classList.remove('hidden');
+  }
+  window.openSetNewPasswordModal = openSetNewPasswordModal;
+
+  // Bind Forgot Password on Login Screen + PASSWORD_RECOVERY listener (safe once)
+  (function initPasswordResetHooks() {
+    const forgotBtn = document.getElementById('btnForgotPassword');
+    if (forgotBtn && !forgotBtn.dataset.bound) {
+      forgotBtn.dataset.bound = '1';
+      forgotBtn.addEventListener('click', async () => {
+        const emailEl = document.getElementById('loginEmail');
+        const errEl = document.getElementById('loginErrMsg');
+        const infoEl = document.getElementById('loginInfoMsg');
+        if (errEl) errEl.classList.add('hidden');
+        if (infoEl) infoEl.classList.add('hidden');
+        const email = (emailEl?.value || '').trim().toLowerCase();
+        if (!email) {
+          if (errEl) {
+            errEl.textContent = 'Enter your Staff Email above first, then click Forgot password?';
+            errEl.classList.remove('hidden');
+          }
+          emailEl?.focus();
+          return;
+        }
+        if (typeof sbClient === 'undefined' || !sbClient || !sbClient.auth) {
+          if (errEl) {
+            errEl.textContent = 'Cloud sign-in is not configured on this device.';
+            errEl.classList.remove('hidden');
+          }
+          return;
+        }
+        forgotBtn.disabled = true;
+        const origTxt = forgotBtn.textContent;
+        forgotBtn.textContent = 'Sending reset link...';
+        try {
+          const redirectTo = getAppRedirectUrl();
+          const { error } = await sbClient.auth.resetPasswordForEmail(email, redirectTo ? { redirectTo } : undefined);
+          if (error) {
+            if (errEl) { errEl.textContent = error.message; errEl.classList.remove('hidden'); }
+          } else if (infoEl) {
+            infoEl.textContent = `Password reset link sent to ${email}. Check your inbox or spam folder.`;
+            infoEl.classList.remove('hidden');
+          }
+        } catch (e) {
+          if (errEl) { errEl.textContent = e?.message || 'Could not send reset email.'; errEl.classList.remove('hidden'); }
+        }
+        forgotBtn.disabled = false;
+        forgotBtn.textContent = origTxt;
+      });
+    }
+
+    // Listen for Supabase PASSWORD_RECOVERY event when user clicks email reset link
+    if (!window.__ttPwdRecoveryBound) {
+      window.__ttPwdRecoveryBound = true;
+      const tryBind = () => {
+        if (typeof sbClient !== 'undefined' && sbClient && sbClient.auth && typeof sbClient.auth.onAuthStateChange === 'function') {
+          sbClient.auth.onAuthStateChange((event) => {
+            if (event === 'PASSWORD_RECOVERY') openSetNewPasswordModal();
+          });
+          return true;
+        }
+        return false;
+      };
+      if (!tryBind()) {
+        setTimeout(tryBind, 800);
+        setTimeout(tryBind, 2500);
+      }
+      if (/type=recovery/i.test(window.location.hash || '')) {
+        setTimeout(openSetNewPasswordModal, 600);
+      }
+    }
+  })();
+
   function openStaffModal(existing = null) {
     ensureV2State();
     let modal = document.getElementById('modalStaffMember');
@@ -9729,11 +10070,28 @@ TryTrabby Team`;
               <option value="super_admin">Super Admin</option>
             </select>
           </div>
-          <p class="text-[11px] text-slate-500">New staff also need a login created once in <b>Supabase → Authentication → Users</b> with this exact email.</p>
-          <button type="submit" class="w-full py-2.5 rounded-xl bg-brand-700 hover:bg-brand-900 text-white font-semibold">Save Staff Member</button>
+          <div id="staffLoginSetupWrap" class="border border-purple-200 bg-purple-50/40 rounded-xl p-3 space-y-2">
+            <label class="block font-bold text-purple-950">Login Creation Method</label>
+            <select id="staffAuthMode" class="w-full px-2.5 py-1.5 border border-purple-300 rounded-lg bg-white text-xs font-medium">
+              <option value="password">Set Temporary Password (share on WhatsApp)</option>
+              <option value="invite">Send Email Invite Link</option>
+            </select>
+            <div id="staffInitPwdWrap" class="flex items-center gap-2">
+              <input id="staffInitPwd" type="text" placeholder="Min 6 characters" class="flex-1 px-2.5 py-1.5 border border-purple-300 rounded-lg bg-white font-mono text-xs" />
+              <button type="button" id="staffGenPwdBtn" class="px-2.5 py-1.5 rounded-lg border border-purple-300 bg-white hover:bg-purple-100 text-purple-900 font-semibold whitespace-nowrap">Generate</button>
+            </div>
+            <p class="text-[11px] text-slate-600">Creates the login account automatically via <b>staff-admin</b>—no need to open Supabase Dashboard.</p>
+          </div>
+          <button id="staffSaveBtn" type="submit" class="w-full py-2.5 rounded-xl bg-brand-700 hover:bg-brand-900 text-white font-semibold">Save Staff Member</button>
         </form>`;
       document.body.appendChild(modal);
       modal.querySelector('#closeStaffModal').addEventListener('click', () => modal.classList.add('hidden'));
+      modal.querySelector('#staffGenPwdBtn').addEventListener('click', () => {
+        modal.querySelector('#staffInitPwd').value = genTempPassword();
+      });
+      modal.querySelector('#staffAuthMode').addEventListener('change', (ev) => {
+        modal.querySelector('#staffInitPwdWrap').classList.toggle('hidden', ev.target.value !== 'password');
+      });
       modal.querySelector('#formStaffMember').addEventListener('submit', async (ev) => {
         ev.preventDefault();
         if (currentUser?.role !== 'super_admin') {
@@ -9744,17 +10102,71 @@ TryTrabby Team`;
         const full_name = modal.querySelector('#staffFullName').value.trim();
         const email = modal.querySelector('#staffEmail').value.trim().toLowerCase();
         const role = modal.querySelector('#staffRole').value;
+        const authMode = modal.querySelector('#staffAuthMode').value;
+        const initPwd = (modal.querySelector('#staffInitPwd').value || '').trim();
+        const saveBtn = modal.querySelector('#staffSaveBtn');
         if (!full_name || !email) return;
+
+        if (!idVal && (state.staffProfiles || []).some(x => String(x.email || '').trim().toLowerCase() === email)) {
+          if (typeof showToast === 'function') showToast('A staff member with this email already exists. Use Edit Role or Reset Password instead.');
+          return;
+        }
+
+        if (!idVal && authMode === 'password' && initPwd.length < 6) {
+          if (typeof showToast === 'function') showToast('Temporary password must be at least 6 characters.');
+          return;
+        }
 
         let rec;
         if (idVal) {
           rec = (state.staffProfiles || []).find(x => x.id === idVal);
           if (rec) { rec.full_name = full_name; rec.email = email; rec.role = role; }
-        }
-        if (!rec) {
+        } else {
           const slug = full_name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 16) || Date.now();
           rec = { id: `staff-${slug}-${String(Date.now()).slice(-4)}`, full_name, email, role, is_active: true };
+        }
+
+        saveBtn.disabled = true;
+        saveBtn.textContent = idVal ? 'Saving...' : 'Creating account...';
+
+        // New staff: create Auth login + profile in one shot via Edge Function
+        if (!idVal) {
+          const edgeRes = await callStaffAdminEdge({
+            action: 'create_staff',
+            id: rec.id,
+            full_name: rec.full_name,
+            email: rec.email,
+            role: rec.role,
+            mode: authMode,
+            password: authMode === 'password' ? initPwd : '',
+            redirectTo: getAppRedirectUrl()
+          });
+
+          if (edgeRes && edgeRes.ok) {
+            state.staffProfiles.push(edgeRes.staff || rec);
+            if (typeof recordAudit === 'function') recordAudit('Staff Added', `${rec.full_name} (${rec.role}) • ${rec.email} [${authMode}]`, '');
+            if (typeof saveState === 'function') saveState();
+            modal.classList.add('hidden');
+            renderStaffProfiles();
+            saveBtn.disabled = false;
+            saveBtn.textContent = 'Save Staff Member';
+            if (authMode === 'password' && edgeRes.tempPassword) {
+              openCredentialsReadyModal(`Staff Added — ${rec.full_name}`, rec.email, edgeRes.tempPassword, rec.full_name);
+            } else if (typeof showToast === 'function') {
+              showToast(`${rec.full_name} added & invite email sent to ${rec.email}!`);
+            }
+            return;
+          }
+
+          if (!edgeRes.notDeployed) {
+            if (typeof showToast === 'function') showToast('Could not create login: ' + (edgeRes.error || 'Unknown error'));
+            saveBtn.disabled = false;
+            saveBtn.textContent = 'Save Staff Member';
+            return;
+          }
+          // Edge Function not deployed yet: gracefully save profile and notify admin
           state.staffProfiles.push(rec);
+          if (typeof showToast === 'function') showToast('Profile saved. Deploy "staff-admin" Edge Function once in Supabase for 1-click login creation.');
         }
 
         if (typeof sbClient !== 'undefined' && sbClient) {
@@ -9767,16 +10179,25 @@ TryTrabby Team`;
         }
         if (typeof recordAudit === 'function') recordAudit(idVal ? 'Staff Updated' : 'Staff Added', `${rec.full_name} (${rec.role}) • ${rec.email}`, '');
         if (typeof saveState === 'function') saveState();
-        if (typeof showToast === 'function') showToast(`${rec.full_name} saved (${rec.role}).`);
+        if (idVal && typeof showToast === 'function') showToast(`${rec.full_name} saved (${rec.role}).`);
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Save Staff Member';
         modal.classList.add('hidden');
         renderStaffProfiles();
       });
     }
-    modal.querySelector('#staffModalTitle').textContent = existing ? `Edit Staff — ${existing.full_name}` : 'Add Staff Member';
-    modal.querySelector('#staffEditId').value = existing ? existing.id : '';
-    modal.querySelector('#staffFullName').value = existing ? existing.full_name : '';
-    modal.querySelector('#staffEmail').value = existing ? existing.email : '';
-    modal.querySelector('#staffRole').value = existing ? existing.role : 'sales';
+    const isEdit = Boolean(existing);
+    modal.querySelector('#staffModalTitle').textContent = isEdit ? `Edit Staff — ${existing.full_name}` : 'Add Staff Member';
+    modal.querySelector('#staffEditId').value = isEdit ? existing.id : '';
+    modal.querySelector('#staffFullName').value = isEdit ? existing.full_name : '';
+    modal.querySelector('#staffEmail').value = isEdit ? existing.email : '';
+    modal.querySelector('#staffRole').value = isEdit ? existing.role : 'sales';
+    modal.querySelector('#staffLoginSetupWrap').classList.toggle('hidden', isEdit);
+    if (!isEdit) {
+      modal.querySelector('#staffAuthMode').value = 'password';
+      modal.querySelector('#staffInitPwdWrap').classList.remove('hidden');
+      modal.querySelector('#staffInitPwd').value = genTempPassword();
+    }
     modal.classList.remove('hidden');
   }
 
@@ -9786,20 +10207,23 @@ TryTrabby Team`;
     const list = document.getElementById('staffProfilesList');
     if (!list) return;
     const isAdmin = currentUser?.role === 'super_admin';
+    const esc = (s) => (typeof escapeHtml === 'function' ? escapeHtml(s) : String(s ?? ''));
+    const escA = (s) => (typeof escapeAttr === 'function' ? escapeAttr(s) : String(s ?? ''));
     list.innerHTML = (state.staffProfiles || []).map(sp => `
       <div class="py-2.5 flex flex-wrap items-center justify-between gap-2">
         <div class="min-w-0">
           <div class="flex flex-wrap items-center gap-1.5">
-            <span class="font-bold text-slate-900">${sp.full_name}</span>
-            <span class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-semibold text-slate-600 uppercase">${sp.role}</span>
+            <span class="font-bold text-slate-900">${esc(sp.full_name)}</span>
+            <span class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-semibold text-slate-600 uppercase">${esc(sp.role)}</span>
             <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold ${sp.is_active ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'}">${sp.is_active ? 'Active' : 'Disabled'}</span>
           </div>
-          <div class="text-[11px] text-slate-500 truncate">${sp.email}</div>
+          <div class="text-[11px] text-slate-500 truncate">${esc(sp.email)}</div>
         </div>
         ${isAdmin ? `
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" data-v2-staff-edit="${sp.id}" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700">Edit Role</button>
-            ${sp.role !== 'super_admin' ? `<button type="button" data-v2-staff-toggle="${sp.id}" class="px-2.5 py-1 rounded-lg border text-[11px] font-semibold ${sp.is_active ? 'border-rose-300 text-rose-700 bg-rose-50 hover:bg-rose-100' : 'border-emerald-300 text-emerald-700 bg-emerald-50 hover:bg-emerald-100'}">${sp.is_active ? 'Deactivate' : 'Activate'}</button>` : ''}
+          <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+            <button type="button" data-v2-staff-reset="${escA(sp.id)}" class="px-2.5 py-1 rounded-lg border border-purple-300 bg-purple-50 hover:bg-purple-100 text-[11px] font-semibold text-purple-800">Reset Password</button>
+            <button type="button" data-v2-staff-edit="${escA(sp.id)}" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700">Edit Role</button>
+            ${sp.role !== 'super_admin' ? `<button type="button" data-v2-staff-toggle="${escA(sp.id)}" class="px-2.5 py-1 rounded-lg border text-[11px] font-semibold ${sp.is_active ? 'border-rose-300 text-rose-700 bg-rose-50 hover:bg-rose-100' : 'border-emerald-300 text-emerald-700 bg-emerald-50 hover:bg-emerald-100'}">${sp.is_active ? 'Deactivate' : 'Activate'}</button>` : ''}
           </div>` : ''}
       </div>`).join('');
 
@@ -9807,7 +10231,7 @@ TryTrabby Team`;
     const sel = document.getElementById('localLoginUser');
     if (sel) {
       const currentVal = sel.value;
-      sel.innerHTML = (state.staffProfiles || []).filter(s => s.is_active).map(s => `<option value="${s.full_name}">${s.full_name} (${s.role})</option>`).join('');
+      sel.innerHTML = (state.staffProfiles || []).filter(s => s.is_active).map(s => `<option value="${escA(s.full_name)}">${esc(s.full_name)} (${esc(s.role)})</option>`).join('');
       if (currentVal) sel.value = currentVal;
     }
   }
@@ -9823,6 +10247,13 @@ TryTrabby Team`;
       openStaffModal(null);
       return;
     }
+    const resetBtn = e.target.closest('[data-v2-staff-reset]');
+    if (resetBtn) {
+      if (currentUser?.role !== 'super_admin') return;
+      const sp = (state.staffProfiles || []).find(x => x.id === resetBtn.dataset.v2StaffReset);
+      if (sp) openResetPasswordModal(sp);
+      return;
+    }
     const editBtn = e.target.closest('[data-v2-staff-edit]');
     if (editBtn) {
       if (currentUser?.role !== 'super_admin') return;
@@ -9834,15 +10265,25 @@ TryTrabby Team`;
     if (!t || currentUser?.role !== 'super_admin') return;
     const sp = (state.staffProfiles || []).find(x => x.id === t.dataset.v2StaffToggle);
     if (!sp) return;
-    sp.is_active = !sp.is_active;
-    if (typeof sbClient !== 'undefined' && sbClient) {
+    const nextActive = !sp.is_active;
+    sp.is_active = nextActive;
+
+    const edgeRes = await callStaffAdminEdge({
+      action: 'toggle_active',
+      id: sp.id,
+      email: sp.email,
+      is_active: nextActive
+    });
+    if ((!edgeRes || !edgeRes.ok) && typeof sbClient !== 'undefined' && sbClient) {
       try { await sbClient.from('staff_profiles').update({ is_active: sp.is_active }).eq('id', sp.id); } catch (_) {}
     }
     if (typeof recordAudit === 'function') recordAudit('Staff Access Toggled', `${sp.full_name} -> ${sp.is_active ? 'Active' : 'Disabled'}`, '');
     if (typeof saveState === 'function') saveState();
     renderStaffProfiles();
+    if (typeof showToast === 'function') {
+      showToast(`${sp.full_name} ${nextActive ? 'activated' : 'deactivated'}${edgeRes?.authSynced ? ' (login synced)' : ''}.`);
+    }
   });
-
 
   document.getElementById('btnRunCloudBackup')?.addEventListener('click', async () => {
     const st = document.getElementById('v2BackupStatus');
