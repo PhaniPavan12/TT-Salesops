@@ -371,7 +371,7 @@ function getLocalTodayStr() {
       return Array.from(map.values());
     }
 
-    const APP_BUILD_VERSION = '1798784011';
+    const APP_BUILD_VERSION = '1798789016';
     const UNSAVED_FLAG_KEY = 'tt_has_unsaved_changes';
     let _hasUnsavedChanges = false;
     try { _hasUnsavedChanges = localStorage.getItem(UNSAVED_FLAG_KEY) === '1'; } catch (_) {}
@@ -10527,3 +10527,180 @@ TryTrabby Team`;
       });
     });
   })();
+
+/* ═══════════════════════════════════════════════════════════════════════════
+ * Happy New Year 2027 — Side Margin Celebration Animation
+ * Auto-expires silently at 2027-01-02 20:00:00 IST (+05:30).
+ * Purely click-through (pointer-events: none), zero interference with UI.
+ * ═══════════════════════════════════════════════════════════════════════════ */
+(function initNewYear2027Sides() {
+  const EXPIRES_AT = new Date('2027-01-02T20:00:00+05:30').getTime();
+  if (Date.now() >= EXPIRES_AT) return;
+
+  const STYLE_ID = 'tt-ny2027-style';
+  const WRAP_ID = 'tt-ny2027-wrap';
+
+  function cleanup() {
+    document.getElementById(WRAP_ID)?.remove();
+    document.getElementById(STYLE_ID)?.remove();
+  }
+
+  function inject() {
+    if (document.getElementById(WRAP_ID)) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const style = document.createElement('style');
+    style.id = STYLE_ID;
+    style.textContent = `
+      #${WRAP_ID} {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 30;
+        overflow: hidden;
+      }
+      .tt-ny-rail {
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        width: clamp(46px, 7.5vw, 118px);
+        pointer-events: none;
+        overflow: hidden;
+      }
+      .tt-ny-rail.left { left: 0; }
+      .tt-ny-rail.right { right: 0; }
+      .tt-ny-piece {
+        position: absolute;
+        top: -24px;
+        opacity: 0;
+        border-radius: 2px;
+        will-change: transform, opacity;
+        animation: ttNyFall linear infinite;
+      }
+      .tt-ny-spark {
+        position: absolute;
+        width: 5px;
+        height: 5px;
+        border-radius: 999px;
+        box-shadow: 0 0 8px currentColor, 0 0 14px currentColor;
+        will-change: transform, opacity;
+        animation: ttNyTwinkle ease-in-out infinite;
+      }
+      .tt-ny-banner {
+        position: fixed;
+        top: 8px;
+        left: 50%;
+        transform: translateX(-50%);
+        font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        color: #92400e;
+        background: linear-gradient(135deg, #fef3c7 0%, #fde68a 55%, #fcd34d 100%);
+        border: 1px solid rgba(245, 158, 11, 0.55);
+        border-radius: 999px;
+        padding: 4px 14px;
+        box-shadow: 0 4px 14px rgba(245, 158, 11, 0.26);
+        animation: ttNyFloat 3.6s ease-in-out infinite;
+        white-space: nowrap;
+        opacity: 0.96;
+        z-index: 31;
+      }
+      @keyframes ttNyFall {
+        0% { transform: translateY(-20px) translateX(0) rotate(0deg); opacity: 0; }
+        8% { opacity: 0.85; }
+        50% { transform: translateY(50vh) translateX(var(--drift, 14px)) rotate(210deg); opacity: 0.78; }
+        90% { opacity: 0.65; }
+        100% { transform: translateY(108vh) translateX(calc(var(--drift, 14px) * -0.6)) rotate(460deg); opacity: 0; }
+      }
+      @keyframes ttNyTwinkle {
+        0%, 100% { transform: scale(0.4); opacity: 0.1; }
+        50% { transform: scale(1.25); opacity: 0.9; }
+      }
+      @keyframes ttNyFloat {
+        0%, 100% { transform: translateX(-50%) translateY(0); }
+        50% { transform: translateX(-50%) translateY(-5px); }
+      }
+      @media (max-width: 960px) {
+        .tt-ny-rail { display: none; }
+        .tt-ny-banner { top: 6px; font-size: 10px; padding: 3px 11px; }
+      }
+    `;
+    document.head.appendChild(style);
+
+    const wrap = document.createElement('div');
+    wrap.id = WRAP_ID;
+    wrap.setAttribute('aria-hidden', 'true');
+
+    const colors = ['#f59e0b', '#0d9488', '#0284c7', '#f43f5e', '#fbbf24', '#14b8a6', '#a855f7'];
+    const sparkColors = ['#f59e0b', '#0d9488', '#38bdf8', '#fbbf24'];
+
+    ['left', 'right'].forEach((side, sIdx) => {
+      const rail = document.createElement('div');
+      rail.className = `tt-ny-rail ${side}`;
+
+
+
+      // 14 light confetti ribbons per side
+      for (let i = 0; i < 14; i++) {
+        const p = document.createElement('span');
+        p.className = 'tt-ny-piece';
+        const isDot = i % 4 === 0;
+        const w = isDot ? 6 : (5 + (i % 3) * 2);
+        const h = isDot ? 6 : (10 + (i % 4) * 3);
+        const color = colors[(i + sIdx * 3) % colors.length];
+        const leftPct = 8 + ((i * 23 + sIdx * 11) % 80);
+        const dur = 6.5 + (i % 5) * 1.45;
+        const delay = (i * 0.72 + sIdx * 0.35) % dur;
+        const drift = (i % 2 === 0 ? 1 : -1) * (8 + (i % 4) * 5);
+        p.style.cssText = `
+          width:${w}px;height:${h}px;
+          ${isDot ? 'border-radius:999px;' : ''}
+          background:${color};
+          left:${leftPct}%;
+          --drift:${drift}px;
+          animation-duration:${dur.toFixed(2)}s;
+          animation-delay:-${delay.toFixed(2)}s;
+        `;
+        rail.appendChild(p);
+      }
+
+      // 6 twinkling sparkles per side
+      for (let j = 0; j < 6; j++) {
+        const sp = document.createElement('span');
+        sp.className = 'tt-ny-spark';
+        const c = sparkColors[(j + sIdx) % sparkColors.length];
+        const topPct = 14 + ((j * 15 + sIdx * 7) % 76);
+        const leftPct = 14 + ((j * 29 + sIdx * 13) % 72);
+        const dur = 2.6 + (j % 3) * 0.9;
+        const delay = (j * 0.55) % dur;
+        sp.style.cssText = `
+          color:${c};background:${c};
+          top:${topPct}%;left:${leftPct}%;
+          animation-duration:${dur.toFixed(2)}s;
+          animation-delay:-${delay.toFixed(2)}s;
+        `;
+        rail.appendChild(sp);
+      }
+
+      wrap.appendChild(rail);
+    });
+
+    const banner = document.createElement('div');
+    banner.className = 'tt-ny-banner';
+    banner.textContent = '★ Happy New Year 2027 !!';
+    wrap.appendChild(banner);
+    document.body.appendChild(wrap);
+  }
+
+  if (document.body) inject();
+  else document.addEventListener('DOMContentLoaded', inject, { once: true });
+
+  // Live auto-cutoff so open tabs also vanish right at 2 Jan 2027 8:00 PM IST
+  const timer = setInterval(() => {
+    if (Date.now() >= EXPIRES_AT) {
+      cleanup();
+      clearInterval(timer);
+    }
+  }, 60000);
+})();
