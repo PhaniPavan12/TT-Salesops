@@ -95,6 +95,67 @@ function getLocalTodayStr() {
       }
     };
 
+    // Role permission templates (used for dynamic staff_profiles logins across all 4 roles)
+    const ROLE_TEMPLATES = {
+      super_admin: {
+        role: 'super_admin',
+        roleLabel: 'Super Admin',
+        allowedTabs: ['radar', 'pipeline', 'sales', 'cabs', 'accounting', 'reports'],
+        canVerify: true,
+        canPay: true,
+        canEditOps: true,
+        canClearPetty: true,
+        canImportCsv: true,
+        canManageCloud: true
+      },
+      ops: {
+        role: 'ops',
+        roleLabel: 'Ops',
+        allowedTabs: ['radar', 'pipeline', 'sales', 'cabs', 'accounting'],
+        canVerify: true,
+        canPay: true,
+        canEditOps: true,
+        canClearPetty: false,
+        canImportCsv: false,
+        canManageCloud: false
+      },
+      accounts: {
+        role: 'accounts',
+        roleLabel: 'Accounts',
+        allowedTabs: ['accounting', 'reports', 'pipeline', 'radar'],
+        canVerify: false,
+        canPay: true,
+        canEditOps: false,
+        canClearPetty: true,
+        canImportCsv: false,
+        canManageCloud: false
+      },
+      sales: {
+        role: 'sales',
+        roleLabel: 'Sales',
+        allowedTabs: ['sales', 'pipeline', 'radar'],
+        canVerify: false,
+        canPay: false,
+        canEditOps: false,
+        canClearPetty: false,
+        canImportCsv: false,
+        canManageCloud: false
+      }
+    };
+
+    function buildUserFromStaffProfile(profile) {
+      if (!profile || !profile.full_name) return null;
+      const tpl = ROLE_TEMPLATES[profile.role] || ROLE_TEMPLATES.sales;
+      const userObj = {
+        name: profile.full_name,
+        email: profile.email || '',
+        pin: '',
+        ...tpl
+      };
+      TEAM_DIRECTORY[profile.full_name] = userObj;
+      return userObj;
+    }
+
     let currentUser = null;
     try {
       const savedUser = localStorage.getItem(ACTIVE_USER_KEY);
@@ -310,7 +371,7 @@ function getLocalTodayStr() {
       return Array.from(map.values());
     }
 
-    const APP_BUILD_VERSION = '1798783088';
+    const APP_BUILD_VERSION = '1798784011';
     const UNSAVED_FLAG_KEY = 'tt_has_unsaved_changes';
     let _hasUnsavedChanges = false;
     try { _hasUnsavedChanges = localStorage.getItem(UNSAVED_FLAG_KEY) === '1'; } catch (_) {}
@@ -7527,6 +7588,16 @@ TryTrabby Team`;
     function resolveStaffFromSupabaseUser(user, email) {
       const metaName = (user?.user_metadata?.full_name || '').trim().toLowerCase();
       const mail = (email || user?.email || '').trim().toLowerCase();
+      // 1. Check staff_profiles first so role updates (or newly added Accounts/Ops/Sales staff) apply immediately
+      const profiles = (typeof state !== 'undefined' && Array.isArray(state.staffProfiles)) ? state.staffProfiles : [];
+      const profHit = profiles.find(p => String(p.email || '').trim().toLowerCase() === mail) ||
+                      (metaName ? profiles.find(p => String(p.full_name || '').trim().toLowerCase() === metaName) : null);
+      if (profHit) {
+        if (profHit.is_active === false) return { blocked: true, name: profHit.full_name };
+        buildUserFromStaffProfile(profHit);
+        return profHit.full_name;
+      }
+      // 2. Fallback to built-in TEAM_DIRECTORY
       if (metaName) {
         const byMeta = Object.keys(TEAM_DIRECTORY).find(k => k.toLowerCase() === metaName);
         if (byMeta) return byMeta;
@@ -7561,7 +7632,29 @@ TryTrabby Team`;
         errEl.classList.remove('hidden');
         return;
       }
-      const matched = resolveStaffFromSupabaseUser(data.user, email);
+      try {
+        await syncStaffProfilesFromCloud(true);
+      } catch (_) {}
+      let matched = resolveStaffFromSupabaseUser(data.user, email);
+      if (!matched && sbClient) {
+        try {
+          const { data: oneProf } = await sbClient.from('staff_profiles').select('*').ilike('email', email.trim()).maybeSingle();
+          if (oneProf) {
+            if (oneProf.is_active === false) matched = { blocked: true, name: oneProf.full_name };
+            else {
+              buildUserFromStaffProfile(oneProf);
+              matched = oneProf.full_name;
+            }
+          }
+        } catch (_) {}
+      }
+      if (matched && typeof matched === 'object' && matched.blocked) {
+        setLoginSubmitLoading('btnSbLoginSubmit', false);
+        try { await sbClient.auth.signOut(); } catch (err) { console.warn('SalesOps:', err?.message || err); }
+        errEl.textContent = 'Your account has been deactivated. Contact your Super Admin.';
+        errEl.classList.remove('hidden');
+        return;
+      }
       if (!matched) {
         setLoginSubmitLoading('btnSbLoginSubmit', false);
         try { await sbClient.auth.signOut(); } catch (err) { console.warn('SalesOps:', err?.message || err); }
